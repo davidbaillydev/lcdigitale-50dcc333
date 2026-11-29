@@ -1,4 +1,4 @@
-import { assertItemAvailable, itemOrderDate, isValidSlot, isOpenNow, asapSlot, timingOf, modeEnabled, deliveryFee, pickupMinOrder, ordersPaused, ORDERS_PAUSED_MSG } from "./shop";
+import { assertItemAvailable, itemOrderDate, isValidSlot, isOpenNow, asapSlot, timingOf, modeEnabled, deliveryFee, pickupMinOrder, ordersPaused, ORDERS_PAUSED_MSG, type Restaurant } from "./shop";
 import { validateSelections, orderLine } from "./menu";
 import { formatMoney, currencyOf } from "./money";
 import { computeServiceFee } from "./service-fee";
@@ -18,7 +18,7 @@ export type VoiceQuoteArgs = {
   lines: { itemId: string; qty: number; sel?: Record<string, string[]>; notes?: string }[];
 };
 
-export function calculateVoiceQuote(r: any, catalog: Catalog, args: VoiceQuoteArgs, soldOut: Set<string>, now = new Date()) {
+export function calculateVoiceQuote(r: Restaurant, catalog: Catalog, args: VoiceQuoteArgs, soldOut: Set<string>, now = new Date()) {
   if (ordersPaused(r)) throw new Error(ORDERS_PAUSED_MSG);
   if (!modeEnabled(r, args.mode)) throw new Error(args.mode === "delivery" ? "La livraison n'est pas proposée." : "La vente à emporter n'est pas proposée.");
 
