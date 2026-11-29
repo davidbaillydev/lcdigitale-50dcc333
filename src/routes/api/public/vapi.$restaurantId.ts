@@ -89,6 +89,7 @@ export const Route = createFileRoute("/api/public/vapi/$restaurantId")({
               }));
             } else if (name === "quote_order" || name === "create_order") {
               const a = (name === "quote_order" ? quoteOrderArgs.parse(raw) : orderArgs.parse(raw)) as z.infer<typeof orderArgs>;
+              if (a.mode === "delivery") { const { featuresOf } = await import("@/lib/features"); if (!featuresOf(r.enabled_features).livraison) throw new Error("La livraison n’est pas activée pour ce restaurant."); }
               const normalizedArgs = quoteOrderArgs.parse(a);
               let quote = calculateVoiceQuote(r, catalog, a, soldOut);
               if (a.mode === "delivery") {
