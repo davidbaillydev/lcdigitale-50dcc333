@@ -62,7 +62,7 @@ export const Route = createFileRoute("/api/public/vapi/$restaurantId")({
         }
         if (msg.type !== "tool-calls") return Response.json({ ok: true });
 
-        const { RESTAURANT_COLUMNS, isItemAvailable } = await import("@/lib/shop");
+        const { RESTAURANT_COLUMNS, isItemAvailable, availableSlots, DELIVERY_FULL_MSG } = await import("@/lib/shop");
         const { getCatalog } = await import("@/lib/catalogs");
         const { calculateVoiceQuote } = await import("@/lib/voice-quote");
         const { loadOptionData, withOptions } = await import("@/lib/menu-options");
@@ -90,7 +90,16 @@ export const Route = createFileRoute("/api/public/vapi/$restaurantId")({
             } else if (name === "quote_order" || name === "create_order") {
               const a = (name === "quote_order" ? quoteOrderArgs.parse(raw) : orderArgs.parse(raw)) as z.infer<typeof orderArgs>;
               const normalizedArgs = quoteOrderArgs.parse(a);
-              const quote = calculateVoiceQuote(r, catalog, a, soldOut);
+              let quote = calculateVoiceQuote(r, catalog, a, soldOut);
+              if (a.mode === "delivery") {
+                const { deliveryLoad, isFull } = await import("@/lib/delivery-capacity.server");
+                const load = await deliveryLoad(supabaseAdmin, r);
+                if (isFull(load, quote.slot)) {
+                  const next = quote.asap ? availableSlots(r, "delivery").find((slot) => new Date(slot) > new Date(quote.slot) && !isFull(load, slot)) : undefined;
+                  if (!next) throw new Error(DELIVERY_FULL_MSG);
+                  quote = calculateVoiceQuote(r, catalog, { ...a, slot: next }, soldOut);
+                }
+              }
               const canonical = (value: unknown): string => {
                 if (value === undefined) return "null";
                 if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
