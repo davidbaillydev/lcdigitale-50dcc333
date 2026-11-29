@@ -73,8 +73,8 @@ export function VoiceChannelPanel({ restaurantId }: { restaurantId: string }) {
 
 const SCENARIOS = {
   menu: { label: "Lire la carte (get_menu)", body: { message: { type: "tool-calls", toolCallList: [{ id: "test-1", function: { name: "get_menu", arguments: {} } }] } } },
-  quote: { label: "Devis simulé (quote_order)", body: { message: { type: "tool-calls", toolCallList: [{ id: "test-quote", function: { name: "quote_order", arguments: { mode: "pickup", lines: [{ itemId: "REMPLACER_PAR_UN_ID", qty: 1 }], quote_token: "COLLER_LE_TOKEN_RETOURNE_PAR_QUOTE_ORDER" } } }] } } },
-  order: { label: "Commande simulée (create_order)", body: { message: { type: "tool-calls", call: { id: "test-call" }, toolCallList: [{ id: "test-2", function: { name: "create_order", arguments: { customer_name: "Test Agence", phone: "0600000000", mode: "pickup", lines: [{ itemId: "REMPLACER_PAR_UN_ID", qty: 1 }] } } }] } } },
+  quote: { label: "Devis simulé (quote_order)", body: { message: { type: "tool-calls", toolCallList: [{ id: "test-quote", function: { name: "quote_order", arguments: { mode: "pickup", lines: [{ itemId: "REMPLACER_PAR_UN_ID", qty: 1 }] } } }] } } },
+  order: { label: "Commande simulée (create_order)", body: { message: { type: "tool-calls", call: { id: "test-call" }, toolCallList: [{ id: "test-2", function: { name: "create_order", arguments: { customer_name: "Test Agence", phone: "0600000000", mode: "pickup", lines: [{ itemId: "REMPLACER_PAR_UN_ID", qty: 1 }], quote_token: "COLLER_LE_TOKEN_RETOURNE_PAR_QUOTE_ORDER" } } }] } } },
   end: { label: "Fin d'appel (end-of-call-report)", body: { message: { type: "end-of-call-report", durationSeconds: 42, endedReason: "customer-ended-call", call: { id: "test-call" } } } },
 } as const;
 
