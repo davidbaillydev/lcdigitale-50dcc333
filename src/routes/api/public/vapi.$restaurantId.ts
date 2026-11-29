@@ -5,7 +5,7 @@ import { createHash, createHmac, timingSafeEqual } from "crypto";
 /**
  * Webhook Vapi (assistant téléphonique IA) — un par restaurant.
  * Sécurité : en-tête x-vapi-secret comparé en temps constant à la clé du restaurant ; canal et restaurant doivent être actifs.
- * Outils exposés à l'assistant : get_menu, create_order. Les prix sont toujours recalculés ici.
+ * Outils exposés à l'assistant : get_menu, quote_order, create_order. Les prix sont toujours recalculés ici.
  */
 const lineSchema = z.object({ itemId: z.string().max(80), qty: z.number().int().min(1).max(50), sel: z.record(z.string(), z.array(z.string().max(60)).max(12)).optional(), notes: z.string().max(200).optional() });
 const orderArgs = z.object({
@@ -90,6 +90,7 @@ export const Route = createFileRoute("/api/public/vapi/$restaurantId")({
               const { quote_token: _ignored, ...quoteArgs } = a;
               const canonical = (value: any): string => Array.isArray(value) ? "[" + value.map(canonical).join(",") + "]" : value && typeof value === "object" ? "{" + Object.keys(value).sort().map((k) => JSON.stringify(k) + ":" + canonical(value[k])).join(",") + "}" : JSON.stringify(value);
               const payloadHash = createHash("sha256").update(canonical(quoteArgs)).digest("hex");
+              if (name === "create_order" && !a.quote_token) throw new Error("Demandez d’abord un devis et obtenez la confirmation explicite du client.");
               if (name === "create_order" && a.quote_token) {
                 const parts = a.quote_token.split(".");
                 if (parts.length !== 2) throw new Error("Devis invalide : veuillez refaire le récapitulatif.");
@@ -107,7 +108,7 @@ export const Route = createFileRoute("/api/public/vapi/$restaurantId")({
               } else if (dryRun) {
                 result = { ok: true, dry_run: true, order_number: null, total: quote.total, currency: quote.currency, ready_at: quote.slot, items: quote.items, payment: "Simulation uniquement : aucune commande créée." };
               } else {
-                const { data: row, error } = await supabaseAdmin.from("orders").insert({ restaurant_id: r.id, customer_name: a.customer_name, phone: a.phone, mode: a.mode, address: a.mode === "delivery" ? a.address ?? null : null, postal_code: a.mode === "delivery" ? a.postal_code ?? null : null, city: quote.city, zone_name: quote.zone_name, slot: quote.slot, asap: quote.asap, items: quote.items, notes: a.notes || null, subtotal: quote.subtotal, delivery_fee: quote.delivery_fee, service_fee: quote.service_fee, discount: 0, total: quote.total, payment_method: "on_site", source: "phone", status: r.config?.autoAccept ? "accepted" : "new" }).select("id, order_number").single();
+                const { data: row, error } = await supabaseAdmin.from("orders").insert({ restaurant_id: r.id, currency: quote.currency, customer_name: a.customer_name, phone: a.phone, mode: a.mode, address: a.mode === "delivery" ? a.address ?? null : null, postal_code: a.mode === "delivery" ? a.postal_code ?? null : null, city: quote.city, delivery_lat: a.mode === "delivery" ? a.lat ?? null : null, delivery_lng: a.mode === "delivery" ? a.lng ?? null : null, zone_name: quote.zone_name, slot: quote.slot, asap: quote.asap, items: quote.items, notes: a.notes || null, subtotal: quote.subtotal, delivery_fee: quote.delivery_fee, service_fee: quote.service_fee, discount: 0, total: quote.total, payment_method: "on_site", source: "phone", status: r.config?.autoAccept ? "accepted" : "new" }).select("id, order_number").single();
                 if (error) { console.error(error); throw new Error("Impossible d'enregistrer la commande."); }
                 { const { sendRestaurantNewOrder } = await import("@/lib/order-email.server"); await sendRestaurantNewOrder(supabaseAdmin, row.id).catch((e) => console.error(e)); }
                 { const { notifyStaffOrder } = await import("@/lib/staff-push.server"); await notifyStaffOrder(supabaseAdmin, row.id).catch((e) => console.error("staff push", e)); }
