@@ -45,6 +45,21 @@ describe("calculateVoiceQuote", () => {
     expect(() => calculateVoiceQuote(r, catalog, args, new Set(), now)).toThrow("Minimum à emporter");
   });
 
+  it("calcule les frais de livraison après contrôle du code postal et du minimum", () => {
+    const r = { ...restaurant, delivery: { minOrder: 20, fee: 3, freeFrom: 50, zones: [{ cp: "75001", city: "Paris" }] } } as Restaurant;
+    const deliveryArgs = { mode: "delivery" as const, address: "12 rue de Paris", postal_code: "75001", lines: [{ itemId: "plat-a", qty: 2 }] };
+    const result = calculateVoiceQuote(r, catalog, deliveryArgs, new Set(), now);
+    expect(result.subtotal).toBe(24);
+    expect(result.delivery_fee).toBe(3);
+    expect(result.total).toBe(27);
+    expect(result.city).toBe("Paris");
+  });
+
+  it("refuse une livraison hors zone", () => {
+    const deliveryArgs = { mode: "delivery" as const, address: "12 rue de Paris", postal_code: "99999", lines: [{ itemId: "plat-a", qty: 2 }] };
+    expect(() => calculateVoiceQuote(restaurant, catalog, deliveryArgs, new Set(), now)).toThrow("hors zone");
+  });
+
   it("refuse les commandes lorsque le restaurant les a suspendues", () => {
     const r = { ...restaurant, config: { ...restaurant.config, ordersPaused: true } } as Restaurant;
     expect(() => calculateVoiceQuote(r, catalog, args, new Set(), now)).toThrow("ne prend pas de commandes");
