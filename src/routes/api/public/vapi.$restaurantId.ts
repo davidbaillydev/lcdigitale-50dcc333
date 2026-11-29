@@ -8,18 +8,20 @@ import { createHash, createHmac, timingSafeEqual } from "crypto";
  * Outils exposés à l'assistant : get_menu, quote_order, create_order. Les prix sont toujours recalculés ici.
  */
 const lineSchema = z.object({ itemId: z.string().max(80), qty: z.number().int().min(1).max(50), sel: z.record(z.string(), z.array(z.string().max(60)).max(12)).optional(), notes: z.string().max(200).optional() });
-const orderArgs = z.object({
-  customer_name: z.string().trim().min(2).max(80),
-  phone: z.string().trim().regex(/^[0-9 +().-]{8,20}$/),
+const quoteOrderArgs = z.object({
   mode: z.enum(["pickup", "delivery"]),
   slot: z.string().max(40).optional(),
   address: z.string().trim().max(200).optional(),
   postal_code: z.string().trim().max(10).optional(),
   lat: z.number().min(-90).max(90).optional(),
   lng: z.number().min(-180).max(180).optional(),
-  quote_token: z.string().max(2000).optional(),
   notes: z.string().trim().max(500).optional(),
   lines: z.array(lineSchema).min(1).max(40),
+});
+const orderArgs = quoteOrderArgs.extend({
+  customer_name: z.string().trim().min(2).max(80),
+  phone: z.string().trim().regex(/^[0-9 +().-]{8,20}$/),
+  quote_token: z.string().min(1).max(2000),
 });
 
 type ToolCall = { id: string; function?: { name?: string; arguments?: unknown }; name?: string; arguments?: unknown };
@@ -83,15 +85,14 @@ export const Route = createFileRoute("/api/public/vapi/$restaurantId")({
                   options: i.options?.map((o) => ({ groupId: o.id, label: o.label, min: o.min, max: o.max, choices: o.choices.map((ch) => ({ id: ch.id, label: ch.label, extra: ch.price })) })) })),
               }));
             } else if (name === "quote_order" || name === "create_order") {
-              const a = orderArgs.parse(raw);
+              const a = name === "quote_order" ? quoteOrderArgs.parse(raw) : orderArgs.parse(raw);
+              const normalizedArgs = quoteOrderArgs.parse(a);
               const { data: stockRows } = await supabaseAdmin.from("menu_stock").select("item_id").eq("restaurant_id", r.id).eq("sold_out", true);
               const soldOut = new Set((stockRows ?? []).map((row) => row.item_id));
               const quote = calculateVoiceQuote(r, catalog, a, soldOut);
-              const { quote_token: _ignored, ...quoteArgs } = a;
               const canonical = (value: any): string => Array.isArray(value) ? "[" + value.map(canonical).join(",") + "]" : value && typeof value === "object" ? "{" + Object.keys(value).sort().map((k) => JSON.stringify(k) + ":" + canonical(value[k])).join(",") + "}" : JSON.stringify(value);
-              const payloadHash = createHash("sha256").update(canonical(quoteArgs)).digest("hex");
-              if (name === "create_order" && !a.quote_token) throw new Error("Demandez d’abord un devis et obtenez la confirmation explicite du client.");
-              if (name === "create_order" && a.quote_token) {
+              const payloadHash = createHash("sha256").update(canonical(normalizedArgs)).digest("hex");
+              if (name === "create_order") {
                 const parts = a.quote_token.split(".");
                 if (parts.length !== 2) throw new Error("Devis invalide : veuillez refaire le récapitulatif.");
                 const expected = createHmac("sha256", ch.webhook_secret).update(parts[0]).digest();
