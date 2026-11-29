@@ -98,7 +98,7 @@ export const Route = createFileRoute("/api/public/vapi/$restaurantId")({
                   const record = value as Record<string, unknown>;
                   return "{" + Object.keys(record).sort().map((k) => JSON.stringify(k) + ":" + canonical(record[k])).join(",") + "}";
                 }
-                return JSON.stringify(value);
+                return JSON.stringify(value) ?? "null";
               };
               const payloadHash = createHash("sha256").update(canonical(normalizedArgs)).digest("hex");
               const quoteHash = createHash("sha256").update(canonical({ items: quote.items, subtotal: quote.subtotal, delivery_fee: quote.delivery_fee, service_fee: quote.service_fee, total: quote.total, currency: quote.currency, slot: quote.slot, asap: quote.asap })).digest("hex");
