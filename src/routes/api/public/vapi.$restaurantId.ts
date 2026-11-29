@@ -22,6 +22,7 @@ const orderArgs = quoteOrderArgs.extend({
   customer_name: z.string().trim().min(2).max(80),
   phone: z.string().trim().regex(/^[0-9 +().-]{8,20}$/),
   quote_token: z.string().min(1).max(2000),
+  customer_confirmed: z.literal(true),
 });
 
 type ToolCall = { id: string; function?: { name?: string; arguments?: unknown }; name?: string; arguments?: unknown };
