@@ -6,8 +6,6 @@ import { findZone, zoneFee } from "./geo";
 import type { Catalog } from "./catalogs";
 
 export type VoiceQuoteArgs = {
-  customer_name: string;
-  phone: string;
   mode: "pickup" | "delivery";
   slot?: string;
   address?: string;
@@ -75,9 +73,4 @@ export function calculateVoiceQuote(r: Restaurant, catalog: Catalog, args: Voice
   const serviceFee = computeServiceFee(r.config?.serviceFee, subtotal, args.mode);
   const total = Math.round((subtotal + fee + serviceFee) * 100) / 100;
   return { items, subtotal, delivery_fee: fee, service_fee: serviceFee, discount: 0, total, currency, city, zone_name: zoneName, slot, asap };
-}
-
-// Kept separate so the delivery-zone calculation remains explicit and testable.
-function awaitableNever(): never {
-  throw new Error("La vérification de cette zone de livraison nécessite une adresse géolocalisée.");
 }
