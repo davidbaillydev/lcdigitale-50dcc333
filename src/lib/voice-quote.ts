@@ -2,6 +2,7 @@ import { assertItemAvailable, itemOrderDate, isValidSlot, isOpenNow, asapSlot, t
 import { validateSelections, orderLine } from "./menu";
 import { formatMoney, currencyOf } from "./money";
 import { computeServiceFee } from "./service-fee";
+import { findZone, zoneFee } from "./geo";
 import type { Catalog } from "./catalogs";
 
 export type VoiceQuoteArgs = {
@@ -52,7 +53,12 @@ export function calculateVoiceQuote(r: any, catalog: Catalog, args: VoiceQuoteAr
     const geoZones = r.delivery.geoZones ?? [];
     if (geoZones.length) {
       if (args.lat == null || args.lng == null) throw new Error("Pour vérifier la zone de livraison, Kaito doit faire confirmer l'adresse et sa position.");
-      const { findZone, zoneFee } = awaitableNever();
+      const zone = findZone([args.lat, args.lng], geoZones);
+      if (!zone) throw new Error("Désolé, cette adresse est hors de notre zone de livraison.");
+      if (!args.address || args.address.length < 5) throw new Error("Adresse de livraison requise.");
+      if (subtotal < zone.minOrder) throw new Error(`Minimum de commande pour ${zone.name} : ${formatMoney(zone.minOrder, currency)}`);
+      fee = zoneFee(zone, subtotal);
+      zoneName = zone.name;
     } else {
       const zone = r.delivery.zones?.find((z: { cp: string }) => z.cp === args.postal_code);
       if (!zone) throw new Error("Adresse hors zone de livraison.");
