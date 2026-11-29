@@ -86,7 +86,7 @@ export const Route = createFileRoute("/api/public/vapi/$restaurantId")({
                   options: i.options?.map((o) => ({ groupId: o.id, label: o.label, min: o.min, max: o.max, choices: o.choices.map((ch) => ({ id: ch.id, label: ch.label, extra: ch.price })) })) })),
               }));
             } else if (name === "quote_order" || name === "create_order") {
-              const a = name === "quote_order" ? quoteOrderArgs.parse(raw) : orderArgs.parse(raw);
+              const a = (name === "quote_order" ? quoteOrderArgs.parse(raw) : orderArgs.parse(raw)) as z.infer<typeof orderArgs>;
               const normalizedArgs = quoteOrderArgs.parse(a);
               const { data: stockRows } = await supabaseAdmin.from("menu_stock").select("item_id").eq("restaurant_id", r.id).eq("sold_out", true);
               const soldOut = new Set((stockRows ?? []).map((row) => row.item_id));
@@ -101,18 +101,19 @@ export const Route = createFileRoute("/api/public/vapi/$restaurantId")({
                 return JSON.stringify(value);
               };
               const payloadHash = createHash("sha256").update(canonical(normalizedArgs)).digest("hex");
+              const quoteHash = createHash("sha256").update(canonical({ items: quote.items, subtotal: quote.subtotal, delivery_fee: quote.delivery_fee, service_fee: quote.service_fee, total: quote.total, currency: quote.currency, slot: quote.slot, asap: quote.asap })).digest("hex");
               if (name === "create_order") {
                 const parts = a.quote_token.split(".");
                 if (parts.length !== 2) throw new Error("Devis invalide : veuillez refaire le récapitulatif.");
                 const expected = createHmac("sha256", ch.webhook_secret).update(parts[0]).digest();
                 const supplied = Buffer.from(parts[1], "base64url");
                 if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) throw new Error("Devis invalide.");
-                let token: { exp: number; hash: string };
+                let token: { exp: number; requestHash: string; quoteHash: string };
                 try { token = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8")); } catch { throw new Error("Devis invalide."); }
-                if (token.exp < Date.now() || token.hash !== payloadHash) throw new Error("Le devis a expiré ou la commande a changé. Demandez un nouveau devis.");
+                if (token.exp < Date.now() || token.requestHash !== payloadHash || token.quoteHash !== quoteHash) throw new Error("Le devis a expiré ou les prix, disponibilités ou le créneau ont changé. Demandez un nouveau devis et faites confirmer le nouveau total.");
               }
               if (name === "quote_order") {
-                const payload = Buffer.from(JSON.stringify({ exp: Date.now() + 300000, hash: payloadHash })).toString("base64url");
+                const payload = Buffer.from(JSON.stringify({ exp: Date.now() + 300000, requestHash: payloadHash, quoteHash })).toString("base64url");
                 const signature = createHmac("sha256", ch.webhook_secret).update(payload).digest("base64url");
                 result = { ok: true, quote_only: true, quote_token: payload + "." + signature, items: quote.items, subtotal: quote.subtotal, delivery_fee: quote.delivery_fee, service_fee: quote.service_fee, total: quote.total, currency: quote.currency, ready_at: quote.slot, payment: "Paiement au retrait ou à la livraison. Le devis ne crée aucune commande et ne réserve pas le créneau.", valid_for_seconds: 300 };
               } else if (dryRun) {
