@@ -419,6 +419,35 @@ export type Database = {
           },
         ]
       }
+      order_expiration_jobs: {
+        Row: {
+          accept_deadline: string
+          created_at: string
+          order_id: string
+          token: string
+        }
+        Insert: {
+          accept_deadline: string
+          created_at?: string
+          order_id: string
+          token?: string
+        }
+        Update: {
+          accept_deadline?: string
+          created_at?: string
+          order_id?: string
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_expiration_jobs_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_notification_deliveries: {
         Row: {
           created_at: string
@@ -599,6 +628,7 @@ export type Database = {
           items: Json
           last_name: string | null
           missed_at: string | null
+          missed_processed_at: string | null
           mode: string
           notes: string | null
           order_number: number
@@ -669,6 +699,7 @@ export type Database = {
           items: Json
           last_name?: string | null
           missed_at?: string | null
+          missed_processed_at?: string | null
           mode: string
           notes?: string | null
           order_number?: number
@@ -739,6 +770,7 @@ export type Database = {
           items?: Json
           last_name?: string | null
           missed_at?: string | null
+          missed_processed_at?: string | null
           mode?: string
           notes?: string | null
           order_number?: number
@@ -2474,6 +2506,10 @@ export type Database = {
           restaurant_slug: string
         }[]
       }
+      cron_unschedule_if_exists: {
+        Args: { _job_name: string }
+        Returns: undefined
+      }
       delete_agency_restaurant: {
         Args: { _confirmation: string; _id: string }
         Returns: Json
@@ -2488,6 +2524,10 @@ export type Database = {
           _source: string
         }
         Returns: string
+      }
+      expire_order_at_deadline: {
+        Args: { _order_id: string }
+        Returns: undefined
       }
       has_role: {
         Args: {
@@ -2527,6 +2567,10 @@ export type Database = {
       next_order_service: {
         Args: { _now: string; _opening: Json }
         Returns: string
+      }
+      notify_order_expiration: {
+        Args: { _order_id: string }
+        Returns: undefined
       }
       pos_append_jet: {
         Args: {
@@ -2582,9 +2626,29 @@ export type Database = {
         }
       }
       resume_due_order_availability: { Args: never; Returns: number }
+      resume_order_availability_at: {
+        Args: { _restaurant_id: string; _resume_at: string }
+        Returns: number
+      }
+      schedule_order_availability_resume: {
+        Args: { _restaurant_id: string; _resume_at: string }
+        Returns: undefined
+      }
+      schedule_order_expiration: {
+        Args: { _order_id: string }
+        Returns: undefined
+      }
       set_orders_paused: {
         Args: { _paused: boolean; _restaurant_id: string }
         Returns: Json
+      }
+      unschedule_order_availability_resume: {
+        Args: { _restaurant_id: string }
+        Returns: undefined
+      }
+      unschedule_order_expiration: {
+        Args: { _order_id: string }
+        Returns: undefined
       }
       void_pos_sale: {
         Args: {

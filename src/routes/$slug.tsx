@@ -3,7 +3,7 @@ import { currencyOf } from "@/lib/money";
 import { safeSession } from "@/lib/safe-storage";
 import { createFileRoute, Link, notFound, Outlet, useRouterState } from "@tanstack/react-router";
 import { CookieConsent } from "@/components/CookieConsent";
-import { getRestaurant } from "@/lib/restaurants.functions";
+import { ensureRestaurant } from "@/lib/restaurant-query";
 import { CartProvider, useCart } from "@/lib/cart";
 import { useEffect } from "react";
 import { getOrderStatus } from "@/lib/orders.functions";
@@ -11,18 +11,11 @@ import { BrandTheme } from "@/lib/brand";
 import { featuresOf } from "@/lib/features";
 import { useEmbedMode, useEmbedReady, useEmbedResize, useEmbedEscape, pendingOrderKey, postToParent } from "@/lib/embed";
 
-// Carte, horaires et mentions légales : mis en cache 15 min côté navigateur
-const restaurantQuery = (slug: string) => ({
-  queryKey: ["restaurant", slug],
-  queryFn: () => getRestaurant({ data: { slug } }),
-  staleTime: 15 * 60_000,
-});
-
 export const Route = createFileRoute("/$slug")({
   loader: async ({ params, context }) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const queryClient = (context as any).queryClient as import("@tanstack/react-query").QueryClient | undefined;
-    const restaurant = queryClient ? await queryClient.ensureQueryData(restaurantQuery(params.slug)) : await getRestaurant({ data: { slug: params.slug } });
+    const restaurant = await ensureRestaurant(params.slug, queryClient);
     if (!restaurant) throw notFound();
     return { restaurant };
   },

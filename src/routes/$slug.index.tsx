@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Clock, MapPin, Bike, ShoppingBag, Phone, ShieldAlert, ChevronRight } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { RestaurantBanner } from "@/components/RestaurantBanner";
-import { getRestaurant } from "@/lib/restaurants.functions";
+import { ensureRestaurant } from "@/lib/restaurant-query";
 import { type MenuItem , fromPrice } from "@/lib/menu";
 import { ItemDialog } from "@/components/ItemDialog";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -26,7 +26,10 @@ import { isItemAvailable, itemScheduleLabel } from "@/lib/shop";
 import { useMenuClock } from "@/hooks/use-menu-clock";
 
 export const Route = createFileRoute("/$slug/")({
-  loader: ({ params }) => getRestaurant({ data: { slug: params.slug } }),
+  loader: async ({ params, context }) => {
+    const queryClient = (context as unknown as { queryClient?: import("@tanstack/react-query").QueryClient }).queryClient;
+    return ensureRestaurant(params.slug, queryClient);
+  },
   head: ({ loaderData: r }) => ({ meta: [
     { title: `Carte & commande | ${r?.name ?? "LC Digitale"}` },
     { name: "description", content: `Découvrez la carte de ${r?.name ?? "votre restaurant"} et commandez en ligne.` },

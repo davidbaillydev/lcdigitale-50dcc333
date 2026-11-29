@@ -66,6 +66,7 @@ import { Route as AuthenticatedEspaceSlugReglagesRouteImport } from './routes/_a
 import { Route as AuthenticatedEspaceSlugReservationsRouteImport } from './routes/_authenticated/espace.$slug.reservations'
 import { Route as AuthenticatedEspaceSlugStatistiquesRouteImport } from './routes/_authenticated/espace.$slug.statistiques'
 import { Route as ApiPublicEmbedStatusSlugRouteImport } from './routes/api/public/embed-status/$slug'
+import { Route as ApiPublicJobsExpireOrderRouteImport } from './routes/api/public/jobs/expire-order'
 import { Route as ApiPublicJobsExpireOrdersRouteImport } from './routes/api/public/jobs/expire-orders'
 import { Route as ApiPublicPushMessageRouteImport } from './routes/api/public/push/message'
 import { Route as ApiPublicPushStaffMessagesRouteImport } from './routes/api/public/push/staff-messages'
@@ -381,6 +382,12 @@ const ApiPublicEmbedStatusSlugRoute =
     path: '/api/public/embed-status/$slug',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicJobsExpireOrderRoute =
+  ApiPublicJobsExpireOrderRouteImport.update({
+    id: '/api/public/jobs/expire-order',
+    path: '/api/public/jobs/expire-order',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicJobsExpireOrdersRoute =
   ApiPublicJobsExpireOrdersRouteImport.update({
     id: '/api/public/jobs/expire-orders',
@@ -473,6 +480,7 @@ export interface FileRoutesByFullPath {
   '/espace/$slug/reservations': typeof AuthenticatedEspaceSlugReservationsRoute
   '/espace/$slug/statistiques': typeof AuthenticatedEspaceSlugStatistiquesRoute
   '/api/public/embed-status/$slug': typeof ApiPublicEmbedStatusSlugRoute
+  '/api/public/jobs/expire-order': typeof ApiPublicJobsExpireOrderRoute
   '/api/public/jobs/expire-orders': typeof ApiPublicJobsExpireOrdersRoute
   '/api/public/push/message': typeof ApiPublicPushMessageRoute
   '/api/public/push/staff-messages': typeof ApiPublicPushStaffMessagesRoute
@@ -535,6 +543,7 @@ export interface FileRoutesByTo {
   '/espace/$slug/reservations': typeof AuthenticatedEspaceSlugReservationsRoute
   '/espace/$slug/statistiques': typeof AuthenticatedEspaceSlugStatistiquesRoute
   '/api/public/embed-status/$slug': typeof ApiPublicEmbedStatusSlugRoute
+  '/api/public/jobs/expire-order': typeof ApiPublicJobsExpireOrderRoute
   '/api/public/jobs/expire-orders': typeof ApiPublicJobsExpireOrdersRoute
   '/api/public/push/message': typeof ApiPublicPushMessageRoute
   '/api/public/push/staff-messages': typeof ApiPublicPushStaffMessagesRoute
@@ -601,6 +610,7 @@ export interface FileRoutesById {
   '/_authenticated/espace/$slug/reservations': typeof AuthenticatedEspaceSlugReservationsRoute
   '/_authenticated/espace/$slug/statistiques': typeof AuthenticatedEspaceSlugStatistiquesRoute
   '/api/public/embed-status/$slug': typeof ApiPublicEmbedStatusSlugRoute
+  '/api/public/jobs/expire-order': typeof ApiPublicJobsExpireOrderRoute
   '/api/public/jobs/expire-orders': typeof ApiPublicJobsExpireOrdersRoute
   '/api/public/push/message': typeof ApiPublicPushMessageRoute
   '/api/public/push/staff-messages': typeof ApiPublicPushStaffMessagesRoute
@@ -667,6 +677,7 @@ export interface FileRouteTypes {
     | '/espace/$slug/reservations'
     | '/espace/$slug/statistiques'
     | '/api/public/embed-status/$slug'
+    | '/api/public/jobs/expire-order'
     | '/api/public/jobs/expire-orders'
     | '/api/public/push/message'
     | '/api/public/push/staff-messages'
@@ -729,6 +740,7 @@ export interface FileRouteTypes {
     | '/espace/$slug/reservations'
     | '/espace/$slug/statistiques'
     | '/api/public/embed-status/$slug'
+    | '/api/public/jobs/expire-order'
     | '/api/public/jobs/expire-orders'
     | '/api/public/push/message'
     | '/api/public/push/staff-messages'
@@ -794,6 +806,7 @@ export interface FileRouteTypes {
     | '/_authenticated/espace/$slug/reservations'
     | '/_authenticated/espace/$slug/statistiques'
     | '/api/public/embed-status/$slug'
+    | '/api/public/jobs/expire-order'
     | '/api/public/jobs/expire-orders'
     | '/api/public/push/message'
     | '/api/public/push/staff-messages'
@@ -824,6 +837,7 @@ export interface RootRouteChildren {
   ApiPublicMollieWebhookRoute: typeof ApiPublicMollieWebhookRoute
   ApiPublicVersionRoute: typeof ApiPublicVersionRoute
   ApiPublicEmbedStatusSlugRoute: typeof ApiPublicEmbedStatusSlugRoute
+  ApiPublicJobsExpireOrderRoute: typeof ApiPublicJobsExpireOrderRoute
   ApiPublicJobsExpireOrdersRoute: typeof ApiPublicJobsExpireOrdersRoute
   ApiPublicPushMessageRoute: typeof ApiPublicPushMessageRoute
   ApiPublicPushStaffMessagesRoute: typeof ApiPublicPushStaffMessagesRoute
@@ -1233,6 +1247,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicEmbedStatusSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/expire-order': {
+      id: '/api/public/jobs/expire-order'
+      path: '/api/public/jobs/expire-order'
+      fullPath: '/api/public/jobs/expire-order'
+      preLoaderRoute: typeof ApiPublicJobsExpireOrderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/expire-orders': {
       id: '/api/public/jobs/expire-orders'
       path: '/api/public/jobs/expire-orders'
@@ -1402,6 +1423,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicMollieWebhookRoute: ApiPublicMollieWebhookRoute,
   ApiPublicVersionRoute: ApiPublicVersionRoute,
   ApiPublicEmbedStatusSlugRoute: ApiPublicEmbedStatusSlugRoute,
+  ApiPublicJobsExpireOrderRoute: ApiPublicJobsExpireOrderRoute,
   ApiPublicJobsExpireOrdersRoute: ApiPublicJobsExpireOrdersRoute,
   ApiPublicPushMessageRoute: ApiPublicPushMessageRoute,
   ApiPublicPushStaffMessagesRoute: ApiPublicPushStaffMessagesRoute,

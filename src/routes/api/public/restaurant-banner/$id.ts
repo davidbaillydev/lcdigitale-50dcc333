@@ -25,7 +25,8 @@ export const Route = createFileRoute("/api/public/restaurant-banner/$id")({
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: file, error } = await supabaseAdmin.storage.from("restaurant-banners").download(path);
     if (error || !file) return new Response("Not found", { status: 404 });
-    const headers: Record<string, string> = { "Content-Type": type, "Cache-Control": wantVideo ? "public, max-age=31536000, immutable" : "public, max-age=60", "X-Content-Type-Options": "nosniff", "Accept-Ranges": "bytes" };
+    // Chaque remplacement reçoit un nouvel UUID et une nouvelle URL : le contenu est donc immutable.
+    const headers: Record<string, string> = { "Content-Type": type, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Accept-Ranges": "bytes" };
     // Safari exige les requêtes partielles (Range) pour lire une vidéo.
     const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("range") ?? "");
     if (wantVideo && range && (range[1] || range[2])) {

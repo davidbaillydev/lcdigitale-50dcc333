@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { setResponseHeader } from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
@@ -21,6 +22,7 @@ function publicClient() {
 }
 
 export const listRestaurants = createServerFn({ method: "GET" }).handler(async () => {
+  setResponseHeader("Cache-Control", "public, max-age=300, s-maxage=300");
   const { data } = await publicClient().from("restaurants").select(RESTAURANT_COLUMNS).eq("active", true).order("sort_order").order("name");
   return (data ?? []) as unknown as Restaurant[];
 });
@@ -29,6 +31,7 @@ export const listRestaurants = createServerFn({ method: "GET" }).handler(async (
 export const getOrderingStatus = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ slug: z.string().max(40) }).parse(d))
   .handler(async ({ data }) => {
+    setResponseHeader("Cache-Control", "no-store");
     const { data: row } = await publicClient().from("restaurants").select("config").eq("slug", data.slug).eq("active", true).maybeSingle();
     return { paused: !row || (row.config as { ordersPaused?: boolean } | null)?.ordersPaused === true };
   });
@@ -36,6 +39,7 @@ export const getOrderingStatus = createServerFn({ method: "GET" })
 export const getRestaurant = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ slug: z.string().max(40) }).parse(d))
   .handler(async ({ data }) => {
+    setResponseHeader("Cache-Control", "public, max-age=300, s-maxage=300");
     const { data: row } = await publicClient().from("restaurants").select(RESTAURANT_COLUMNS).eq("slug", data.slug).eq("active", true).maybeSingle();
     return (row ?? null) as unknown as Restaurant | null;
   });

@@ -414,6 +414,27 @@
       "when": 1795251986065,
       "tag": "0058_restore_kiosk_audit_immutability_after_reset",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1795940478993,
+      "tag": "0059_prepare_individual_order_expiration_callbacks",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1795940526884,
+      "tag": "0060_schedule_individual_delivery_expirations",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1795940540441,
+      "tag": "0061_schedule_individual_order_resumes",
+      "breakpoints": true
     }
   ]
 }

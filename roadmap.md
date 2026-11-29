@@ -142,3 +142,5 @@ Verified on a temporary restaurant, now deactivated: upload and reload persisten
 - [x] Tickets : taille normale agrandie, échelle compacte/normale/grande rééquilibrée
 - [x] Borne paysage : tous les parcours calibrés (accueil, catégories, plats, options, panier, paiement)
 - [x] Borne : vérifier iPad 4:3, Android 16:9/16:10, portrait et paysage
+- [ ] Optimisation cron : échéances SQL individuelles à 300 s avec rappels +5/+15 min et reprise ciblée en base ; 43 tests réussis, ancien contrôle d’expiration actif jusqu’au test réel de la route de rappel.
+- [ ] Optimisation cache : photos déjà immuables, bannières versionnées immuables et cartes/caches navigateur+HTTP limités à 5 min ; tests réussis, en-têtes réels et carte publique à vérifier.

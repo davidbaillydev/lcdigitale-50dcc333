@@ -7,14 +7,14 @@ vi.mock("@/lib/payments/preauth", () => ({ releaseOrder: mocks.release }));
 vi.mock("@/lib/refunds.server", () => ({ performRefund: mocks.refund }));
 vi.mock("@/lib/push.server", () => ({ notifySubscribers: mocks.push }));
 vi.mock("@/lib/customer-access-core.server", () => ({ issueAccessToken: mocks.token }));
-import { expireMissedOrders } from "@/lib/order-deadline.server";
+import { expireMissedOrders, finalizeExpiredOrder } from "@/lib/order-deadline.server";
 
 const now = Date.parse("2026-11-20T12:00:00Z");
 function database(payment: string, ageSeconds: number, mode = "delivery") {
   const row = { id: "order-test", restaurant_id: "restaurant-test", order_number: 123, mode,
     created_at: new Date(now - ageSeconds * 1000).toISOString(),
     accept_deadline: new Date(now - ageSeconds * 1000 + 300_000).toISOString(),
-    status: "new", missed_at: null as string | null, payment_status: payment,
+    status: "new", missed_at: null as string | null, missed_processed_at: null as string | null, payment_status: payment,
     payment_method: payment === "pending" ? "on_site" : "online", currency: "EUR", total: 15,
     refunded_amount: 0, payment_ref: "mollie:test", is_test: false, email: "customer@example.test", customer_name: "Test",
     restaurants: { slug: "test", name: "Restaurant test", email: "staff@example.test" } };
@@ -69,6 +69,17 @@ describe("five-minute expiry pipeline", () => {
       expect(await expireMissedOrders(db)).toBe(0); expect(mocks.push).toHaveBeenCalledTimes(1);
     });
   }
+  it("finalise une commande déjà marquée manquée par SQL une seule fois", async () => {
+    const { db, row } = database("paid", 300);
+    row.status = "cancelled"; row.missed_at = new Date(now).toISOString();
+    expect(await finalizeExpiredOrder(db, row.id)).toBe(1);
+    expect(row.missed_processed_at).toBe(new Date(now).toISOString());
+    expect(mocks.refund).toHaveBeenCalledTimes(1);
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+    expect(await finalizeExpiredOrder(db, row.id)).toBe(0);
+    expect(mocks.refund).toHaveBeenCalledTimes(1);
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+  });
   it("sends customer and restaurant expiry emails after cancellation", async () => {
     vi.stubEnv("BREVO_API_KEY", "test"); vi.stubEnv("LOVABLE_API_KEY", "test");
     const fetcher = vi.fn(async () => new Response("{}", { status: 200 })); vi.stubGlobal("fetch", fetcher);
