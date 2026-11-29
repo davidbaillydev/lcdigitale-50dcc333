@@ -62,7 +62,7 @@ export const Route = createFileRoute("/api/public/vapi/$restaurantId")({
         }
         if (msg.type !== "tool-calls") return Response.json({ ok: true });
 
-        const { RESTAURANT_COLUMNS } = await import("@/lib/shop");
+        const { RESTAURANT_COLUMNS, isItemAvailable } = await import("@/lib/shop");
         const { getCatalog } = await import("@/lib/catalogs");
         const { calculateVoiceQuote } = await import("@/lib/voice-quote");
         const { loadOptionData, withOptions } = await import("@/lib/menu-options");
@@ -71,6 +71,8 @@ export const Route = createFileRoute("/api/public/vapi/$restaurantId")({
         const r = rRow as any;
         if (!r) return Response.json({ results: [] });
         const catalog = withOptions(getCatalog(r), await loadOptionData(supabaseAdmin, r.id));
+        const { data: stockRows } = await supabaseAdmin.from("menu_stock").select("item_id").eq("restaurant_id", r.id).eq("sold_out", true);
+        const soldOut = new Set((stockRows ?? []).map((row) => row.item_id));
 
         const results = [];
         for (const call of msg.toolCallList ?? msg.toolCalls ?? []) {
@@ -82,14 +84,12 @@ export const Route = createFileRoute("/api/public/vapi/$restaurantId")({
             if (name === "get_menu") {
               result = catalog.categories.map((c) => ({
                 category: c.label,
-                items: c.items.filter((i) => !i.hidden).map((i) => ({ itemId: i.id, name: i.name, price: i.price, description: i.desc, allergens: i.allergens ?? "non renseignés",
+                items: c.items.filter((i) => !i.hidden).map((i) => ({ itemId: i.id, name: i.name, price: i.price, description: i.desc, allergens: i.allergens ?? "non renseignés", sold_out: soldOut.has(i.id), available_now: isItemAvailable(i),
                   options: i.options?.map((o) => ({ groupId: o.id, label: o.label, min: o.min, max: o.max, choices: o.choices.map((ch) => ({ id: ch.id, label: ch.label, extra: ch.price })) })) })),
               }));
             } else if (name === "quote_order" || name === "create_order") {
               const a = (name === "quote_order" ? quoteOrderArgs.parse(raw) : orderArgs.parse(raw)) as z.infer<typeof orderArgs>;
               const normalizedArgs = quoteOrderArgs.parse(a);
-              const { data: stockRows } = await supabaseAdmin.from("menu_stock").select("item_id").eq("restaurant_id", r.id).eq("sold_out", true);
-              const soldOut = new Set((stockRows ?? []).map((row) => row.item_id));
               const quote = calculateVoiceQuote(r, catalog, a, soldOut);
               const canonical = (value: unknown): string => {
                 if (value === undefined) return "null";
