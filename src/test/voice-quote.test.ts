@@ -24,7 +24,7 @@ const catalog = getCatalog(restaurant);
 const args = { mode: "pickup" as const, lines: [{ itemId: "plat-a", qty: 1 }] };
 
 describe("calculateVoiceQuote", () => {
-  it("calcule un devis de retrait sans créer de commande", () => {
+  it("calcule un devis de retrait", () => {
     const result = calculateVoiceQuote(restaurant, catalog, args, new Set(), now);
     expect(result.subtotal).toBe(12);
     expect(result.delivery_fee).toBe(0);
@@ -58,6 +58,20 @@ describe("calculateVoiceQuote", () => {
   it("refuse une livraison hors zone", () => {
     const deliveryArgs = { mode: "delivery" as const, address: "12 rue de Paris", postal_code: "99999", lines: [{ itemId: "plat-a", qty: 2 }] };
     expect(() => calculateVoiceQuote(restaurant, catalog, deliveryArgs, new Set(), now)).toThrow("hors zone");
+  });
+
+  it("refuse un plat dont les horaires ne couvrent pas le créneau", () => {
+    const scheduledMenu = [{ id: "plats", label: "Plats", items: [{ id: "plat-b", name: "Plat B", price: 10, schedule: { days: [2], start: "12:00", end: "14:00" } }] }];
+    const r = { ...restaurant, menu: scheduledMenu } as unknown as Restaurant;
+    const c = getCatalog(r);
+    expect(() => calculateVoiceQuote(r, c, { mode: "pickup", lines: [{ itemId: "plat-b", qty: 1 }] }, new Set(), now)).toThrow("indisponible à cet horaire");
+  });
+
+  it("applique les frais de service configurés", () => {
+    const r = { ...restaurant, config: { ...restaurant.config, serviceFee: { enabled: true, kind: "percent", value: 10 } } } as Restaurant;
+    const result = calculateVoiceQuote(r, catalog, args, new Set(), now);
+    expect(result.service_fee).toBe(1.2);
+    expect(result.total).toBe(13.2);
   });
 
   it("refuse les commandes lorsque le restaurant les a suspendues", () => {
