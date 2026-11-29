@@ -12,7 +12,7 @@ type State = { enabled: boolean; secret: string; phone_number: string | null; ca
 
 const TOOLS = `get_menu — aucun paramètre. Renvoie la carte (itemId, prix, options, allergènes).
 quote_order — { mode: "pickup"|"delivery", slot?, address?, postal_code?, lat?, lng?, notes?, lines: [{ itemId, qty, sel?, notes? }] }. Calcule le total sans créer de commande ; renvoie un quote_token valable 5 minutes.
-create_order — mêmes paramètres de panier que quote_order + customer_name, phone et quote_token. À appeler uniquement après confirmation explicite du client ; le serveur recalcule toujours le total.`;
+create_order — mêmes paramètres de panier que quote_order + customer_name, phone, quote_token et customer_confirmed: true. À appeler uniquement après confirmation explicite du récapitulatif par le client ; le serveur recalcule toujours le total.`;
 
 /** Canal « Téléphone IA » (Vapi) — réservé à l'agence. */
 export function VoiceChannelPanel({ restaurantId }: { restaurantId: string }) {
@@ -74,7 +74,7 @@ export function VoiceChannelPanel({ restaurantId }: { restaurantId: string }) {
 const SCENARIOS = {
   menu: { label: "Lire la carte (get_menu)", body: { message: { type: "tool-calls", toolCallList: [{ id: "test-1", function: { name: "get_menu", arguments: {} } }] } } },
   quote: { label: "Devis simulé (quote_order)", body: { message: { type: "tool-calls", toolCallList: [{ id: "test-quote", function: { name: "quote_order", arguments: { mode: "pickup", lines: [{ itemId: "REMPLACER_PAR_UN_ID", qty: 1 }] } } }] } } },
-  order: { label: "Commande simulée (create_order)", body: { message: { type: "tool-calls", call: { id: "test-call" }, toolCallList: [{ id: "test-2", function: { name: "create_order", arguments: { customer_name: "Test Agence", phone: "0600000000", mode: "pickup", lines: [{ itemId: "REMPLACER_PAR_UN_ID", qty: 1 }], quote_token: "COLLER_LE_TOKEN_RETOURNE_PAR_QUOTE_ORDER" } } }] } } },
+  order: { label: "Commande simulée (create_order)", body: { message: { type: "tool-calls", call: { id: "test-call" }, toolCallList: [{ id: "test-2", function: { name: "create_order", arguments: { customer_name: "Test Agence", phone: "0600000000", mode: "pickup", lines: [{ itemId: "REMPLACER_PAR_UN_ID", qty: 1 }], quote_token: "COLLER_LE_TOKEN_RETOURNE_PAR_QUOTE_ORDER", customer_confirmed: true } } }] } } },
   end: { label: "Fin d'appel (end-of-call-report)", body: { message: { type: "end-of-call-report", durationSeconds: 42, endedReason: "customer-ended-call", call: { id: "test-call" } } } },
 } as const;
 
