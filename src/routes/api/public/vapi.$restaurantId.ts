@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
+import { createHash, createHmac, timingSafeEqual } from "crypto";
 
 /**
  * Webhook Vapi (assistant téléphonique IA) — un par restaurant.
@@ -14,6 +15,9 @@ const orderArgs = z.object({
   slot: z.string().max(40).optional(),
   address: z.string().trim().max(200).optional(),
   postal_code: z.string().trim().max(10).optional(),
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
+  quote_token: z.string().max(2000).optional(),
   notes: z.string().trim().max(500).optional(),
   lines: z.array(lineSchema).min(1).max(40),
 });
@@ -28,7 +32,6 @@ export const Route = createFileRoute("/api/public/vapi/$restaurantId")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: ch } = await supabaseAdmin.from("restaurant_voice_channels").select("enabled, webhook_secret, calls_count").eq("restaurant_id", params.restaurantId).maybeSingle();
         const given = request.headers.get("x-vapi-secret") ?? "";
-        const { timingSafeEqual } = await import("crypto");
         const ok = !!ch && given.length === ch.webhook_secret.length && timingSafeEqual(Buffer.from(given), Buffer.from(ch.webhook_secret));
         if (!ok) return new Response("Unauthorized", { status: 401 });
         if (!ch.enabled) return Response.json({ error: "Canal désactivé" }, { status: 403 });
@@ -56,9 +59,9 @@ export const Route = createFileRoute("/api/public/vapi/$restaurantId")({
         }
         if (msg.type !== "tool-calls") return Response.json({ ok: true });
 
-        const { RESTAURANT_COLUMNS, isValidSlot, modeEnabled, deliveryFee, timingOf, isOpenNow } = await import("@/lib/shop");
+        const { RESTAURANT_COLUMNS } = await import("@/lib/shop");
         const { getCatalog } = await import("@/lib/catalogs");
-        const { validateSelections, orderLine } = await import("@/lib/menu");
+        const { calculateVoiceQuote } = await import("@/lib/voice-quote");
         const { loadOptionData, withOptions } = await import("@/lib/menu-options");
         const { data: rRow } = await supabaseAdmin.from("restaurants").select(RESTAURANT_COLUMNS).eq("id", params.restaurantId).eq("active", true).maybeSingle();
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -79,52 +82,37 @@ export const Route = createFileRoute("/api/public/vapi/$restaurantId")({
                 items: c.items.filter((i) => !i.hidden).map((i) => ({ itemId: i.id, name: i.name, price: i.price, description: i.desc, allergens: i.allergens ?? "non renseignés",
                   options: i.options?.map((o) => ({ groupId: o.id, label: o.label, min: o.min, max: o.max, choices: o.choices.map((ch) => ({ id: ch.id, label: ch.label, extra: ch.price })) })) })),
               }));
-            } else if (name === "create_order") {
+            } else if (name === "quote_order" || name === "create_order") {
               const a = orderArgs.parse(raw);
-              if (r.config?.ordersPaused === true) throw new Error("Le restaurant ne prend pas de commandes pour le moment");
-              if (!modeEnabled(r, a.mode)) throw new Error(a.mode === "delivery" ? "La livraison n'est pas proposée." : "La vente à emporter n'est pas proposée.");
-              const lead = r.config?.lead?.[a.mode] ?? 30;
-              const slot = a.slot ?? new Date(Date.now() + lead * 60_000).toISOString();
-              if (a.slot && !isValidSlot(r, a.mode, a.slot)) throw new Error("Créneau indisponible, proposez-en un autre.");
-              if (!a.slot && (!timingOf(r).asap || !isOpenNow(r, a.mode))) throw new Error("Le restaurant est fermé ou ne propose pas les commandes immédiates : choisissez un créneau d'ouverture.");
-              const items = a.lines.map((l) => {
-                const item = catalog.itemsById[l.itemId];
-                if (!item) throw new Error(`Article inconnu : ${l.itemId}`);
-                const sel = l.sel ?? {};
-                const err = validateSelections(item, sel);
-                if (err) throw new Error(`${item.name} : ${err}`);
-                const category = catalog.categories.find((c) => c.items.some((i) => i.id === item.id))?.label;
-                const line = orderLine(item, sel, l.qty, category);
-                return { ...line, details: [...line.details, ...(l.notes ? [l.notes] : [])] };
-              });
-              const subtotal = Math.round(items.reduce((s, i) => s + i.total, 0) * 100) / 100;
-              let fee = 0; let city: string | null = null;
-              if (a.mode === "delivery") {
-                const zone = r.delivery.zones.find((z: { cp: string }) => z.cp === a.postal_code);
-                if (!zone) throw new Error("Adresse hors zone de livraison.");
-                if (!a.address || a.address.length < 5) throw new Error("Adresse de livraison requise.");
-                if (subtotal < r.delivery.minOrder) throw new Error(`Minimum en livraison : ${r.delivery.minOrder} €`);
-                fee = deliveryFee(r, subtotal); city = zone.city;
+              const { data: stockRows } = await supabaseAdmin.from("menu_stock").select("item_id").eq("restaurant_id", r.id).eq("sold_out", true);
+              const soldOut = new Set((stockRows ?? []).map((row) => row.item_id));
+              const quote = calculateVoiceQuote(r, catalog, a, soldOut);
+              const { quote_token: _ignored, ...quoteArgs } = a;
+              const canonical = (value: any): string => Array.isArray(value) ? "[" + value.map(canonical).join(",") + "]" : value && typeof value === "object" ? "{" + Object.keys(value).sort().map((k) => JSON.stringify(k) + ":" + canonical(value[k])).join(",") + "}" : JSON.stringify(value);
+              const payloadHash = createHash("sha256").update(canonical(quoteArgs)).digest("hex");
+              if (name === "create_order" && a.quote_token) {
+                const parts = a.quote_token.split(".");
+                if (parts.length !== 2) throw new Error("Devis invalide : veuillez refaire le récapitulatif.");
+                const expected = createHmac("sha256", ch.webhook_secret).update(parts[0]).digest();
+                const supplied = Buffer.from(parts[1], "base64url");
+                if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) throw new Error("Devis invalide.");
+                let token: { exp: number; hash: string };
+                try { token = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8")); } catch { throw new Error("Devis invalide."); }
+                if (token.exp < Date.now() || token.hash !== payloadHash) throw new Error("Le devis a expiré ou la commande a changé. Demandez un nouveau devis.");
               }
-              const total = Math.round((subtotal + fee) * 100) / 100;
-              if (dryRun) {
-                result = { ok: true, dry_run: true, order_number: null, total, ready_at: slot, items, payment: "Paiement au retrait / à la livraison (simulation, aucune commande créée)" };
+              if (name === "quote_order") {
+                const payload = Buffer.from(JSON.stringify({ exp: Date.now() + 300000, hash: payloadHash })).toString("base64url");
+                const signature = createHmac("sha256", ch.webhook_secret).update(payload).digest("base64url");
+                result = { ok: true, quote_only: true, quote_token: payload + "." + signature, items: quote.items, subtotal: quote.subtotal, delivery_fee: quote.delivery_fee, service_fee: quote.service_fee, total: quote.total, currency: quote.currency, ready_at: quote.slot, payment: "Paiement au retrait ou à la livraison. Le devis ne crée aucune commande et ne réserve pas le créneau.", valid_for_seconds: 300 };
+              } else if (dryRun) {
+                result = { ok: true, dry_run: true, order_number: null, total: quote.total, currency: quote.currency, ready_at: quote.slot, items: quote.items, payment: "Simulation uniquement : aucune commande créée." };
               } else {
-              const { data: row, error } = await supabaseAdmin.from("orders").insert({
-                restaurant_id: r.id, customer_name: a.customer_name, phone: a.phone, mode: a.mode,
-                address: a.mode === "delivery" ? a.address ?? null : null, postal_code: a.mode === "delivery" ? a.postal_code ?? null : null, city,
-                slot, items, notes: a.notes || null, subtotal, delivery_fee: fee, discount: 0, total,
-                payment_method: "on_site", source: "phone", status: r.config?.autoAccept ? "accepted" : "new",
-              }).select("id, order_number").single();
-              if (error) { console.error(error); throw new Error("Impossible d'enregistrer la commande."); }
-              { const { sendRestaurantNewOrder } = await import("@/lib/order-email.server"); await sendRestaurantNewOrder(supabaseAdmin, row.id).catch((e) => console.error(e)); }
-              { const { notifyStaffOrder } = await import("@/lib/staff-push.server"); await notifyStaffOrder(supabaseAdmin, row.id).catch((e) => console.error("staff push", e)); }
-              if (callId) {
-                await supabaseAdmin.from("restaurant_voice_calls").upsert({
-                  restaurant_id: r.id, call_id: callId, caller, order_number: row.order_number, status: "commande", updated_at: new Date().toISOString(),
-                }, { onConflict: "restaurant_id,call_id" });
-              }
-              result = { ok: true, order_number: row.order_number, total, ready_at: slot, payment: "Paiement au retrait / à la livraison" };
+                const { data: row, error } = await supabaseAdmin.from("orders").insert({ restaurant_id: r.id, customer_name: a.customer_name, phone: a.phone, mode: a.mode, address: a.mode === "delivery" ? a.address ?? null : null, postal_code: a.mode === "delivery" ? a.postal_code ?? null : null, city: quote.city, zone_name: quote.zone_name, slot: quote.slot, asap: quote.asap, items: quote.items, notes: a.notes || null, subtotal: quote.subtotal, delivery_fee: quote.delivery_fee, service_fee: quote.service_fee, discount: 0, total: quote.total, payment_method: "on_site", source: "phone", status: r.config?.autoAccept ? "accepted" : "new" }).select("id, order_number").single();
+                if (error) { console.error(error); throw new Error("Impossible d'enregistrer la commande."); }
+                { const { sendRestaurantNewOrder } = await import("@/lib/order-email.server"); await sendRestaurantNewOrder(supabaseAdmin, row.id).catch((e) => console.error(e)); }
+                { const { notifyStaffOrder } = await import("@/lib/staff-push.server"); await notifyStaffOrder(supabaseAdmin, row.id).catch((e) => console.error("staff push", e)); }
+                if (callId) await supabaseAdmin.from("restaurant_voice_calls").upsert({ restaurant_id: r.id, call_id: callId, caller, order_number: row.order_number, status: "commande", updated_at: new Date().toISOString() }, { onConflict: "restaurant_id,call_id" });
+                result = { ok: true, order_number: row.order_number, total: quote.total, currency: quote.currency, ready_at: quote.slot, payment: "Paiement au retrait ou à la livraison" };
               }
             } else {
               result = { error: `Outil inconnu : ${name}` };
