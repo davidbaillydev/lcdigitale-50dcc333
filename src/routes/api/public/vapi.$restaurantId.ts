@@ -90,7 +90,15 @@ export const Route = createFileRoute("/api/public/vapi/$restaurantId")({
               const { data: stockRows } = await supabaseAdmin.from("menu_stock").select("item_id").eq("restaurant_id", r.id).eq("sold_out", true);
               const soldOut = new Set((stockRows ?? []).map((row) => row.item_id));
               const quote = calculateVoiceQuote(r, catalog, a, soldOut);
-              const canonical = (value: any): string => Array.isArray(value) ? "[" + value.map(canonical).join(",") + "]" : value && typeof value === "object" ? "{" + Object.keys(value).sort().map((k) => JSON.stringify(k) + ":" + canonical(value[k])).join(",") + "}" : JSON.stringify(value);
+              const canonical = (value: unknown): string => {
+                if (value === undefined) return "null";
+                if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
+                if (value !== null && typeof value === "object") {
+                  const record = value as Record<string, unknown>;
+                  return "{" + Object.keys(record).sort().map((k) => JSON.stringify(k) + ":" + canonical(record[k])).join(",") + "}";
+                }
+                return JSON.stringify(value);
+              };
               const payloadHash = createHash("sha256").update(canonical(normalizedArgs)).digest("hex");
               if (name === "create_order") {
                 const parts = a.quote_token.split(".");
