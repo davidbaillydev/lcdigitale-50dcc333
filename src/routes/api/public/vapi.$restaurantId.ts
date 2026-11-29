@@ -119,12 +119,18 @@ export const Route = createFileRoute("/api/public/vapi/$restaurantId")({
               } else if (dryRun) {
                 result = { ok: true, dry_run: true, order_number: null, total: quote.total, currency: quote.currency, ready_at: quote.slot, items: quote.items, payment: "Simulation uniquement : aucune commande créée." };
               } else {
-                const { data: row, error } = await supabaseAdmin.from("orders").insert({ restaurant_id: r.id, currency: quote.currency, customer_name: a.customer_name, phone: a.phone, mode: a.mode, address: a.mode === "delivery" ? a.address ?? null : null, postal_code: a.mode === "delivery" ? a.postal_code ?? null : null, city: quote.city, delivery_lat: a.mode === "delivery" ? a.lat ?? null : null, delivery_lng: a.mode === "delivery" ? a.lng ?? null : null, zone_name: quote.zone_name, slot: quote.slot, asap: quote.asap, items: quote.items, notes: a.notes || null, subtotal: quote.subtotal, delivery_fee: quote.delivery_fee, service_fee: quote.service_fee, discount: 0, total: quote.total, payment_method: "on_site", source: "phone", status: r.config?.autoAccept ? "accepted" : "new" }).select("id, order_number").single();
-                if (error) { console.error(error); throw new Error("Impossible d'enregistrer la commande."); }
-                { const { sendRestaurantNewOrder } = await import("@/lib/order-email.server"); await sendRestaurantNewOrder(supabaseAdmin, row.id).catch((e) => console.error(e)); }
-                { const { notifyStaffOrder } = await import("@/lib/staff-push.server"); await notifyStaffOrder(supabaseAdmin, row.id).catch((e) => console.error("staff push", e)); }
-                if (callId) await supabaseAdmin.from("restaurant_voice_calls").upsert({ restaurant_id: r.id, call_id: callId, caller, order_number: row.order_number, status: "commande", updated_at: new Date().toISOString() }, { onConflict: "restaurant_id,call_id" });
-                result = { ok: true, order_number: row.order_number, total: quote.total, currency: quote.currency, ready_at: quote.slot, payment: "Paiement au retrait ou à la livraison" };
+                if (!callId) throw new Error("Identifiant d'appel manquant : impossible de sécuriser la création contre les doublons.");
+                const { data: previousCall } = await supabaseAdmin.from("restaurant_voice_calls").select("order_number").eq("restaurant_id", r.id).eq("call_id", callId).maybeSingle();
+                if (previousCall?.order_number) {
+                  result = { ok: true, already_created: true, order_number: previousCall.order_number, total: quote.total, currency: quote.currency, ready_at: quote.slot, payment: "Commande déjà enregistrée pour cet appel." };
+                } else {
+                  const { data: row, error } = await supabaseAdmin.from("orders").insert({ restaurant_id: r.id, currency: quote.currency, customer_name: a.customer_name, phone: a.phone, mode: a.mode, address: a.mode === "delivery" ? a.address ?? null : null, postal_code: a.mode === "delivery" ? a.postal_code ?? null : null, city: quote.city, delivery_lat: a.mode === "delivery" ? a.lat ?? null : null, delivery_lng: a.mode === "delivery" ? a.lng ?? null : null, zone_name: quote.zone_name, slot: quote.slot, asap: quote.asap, items: quote.items, notes: a.notes || null, subtotal: quote.subtotal, delivery_fee: quote.delivery_fee, service_fee: quote.service_fee, discount: 0, total: quote.total, payment_method: "on_site", source: "phone", status: r.config?.autoAccept ? "accepted" : "new" }).select("id, order_number").single();
+                  if (error) { console.error(error); throw new Error("Impossible d'enregistrer la commande."); }
+                  { const { sendRestaurantNewOrder } = await import("@/lib/order-email.server"); await sendRestaurantNewOrder(supabaseAdmin, row.id).catch((e) => console.error(e)); }
+                  { const { notifyStaffOrder } = await import("@/lib/staff-push.server"); await notifyStaffOrder(supabaseAdmin, row.id).catch((e) => console.error("staff push", e)); }
+                  await supabaseAdmin.from("restaurant_voice_calls").upsert({ restaurant_id: r.id, call_id: callId, caller, order_number: row.order_number, status: "commande", updated_at: new Date().toISOString() }, { onConflict: "restaurant_id,call_id" });
+                  result = { ok: true, order_number: row.order_number, total: quote.total, currency: quote.currency, ready_at: quote.slot, payment: "Paiement au retrait ou à la livraison" };
+                }
               }
             } else {
               result = { error: `Outil inconnu : ${name}` };
