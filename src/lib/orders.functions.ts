@@ -180,7 +180,7 @@ async function createCalculatedOrder(supabaseAdmin: Awaited<typeof import("@/int
       if (min != null && subtotal < min) throw new Error(`Minimum de commande à emporter : ${formatMoney(min, currencyOf(r))}`);
     }
     const { resolveDiscount } = await import("./promo.server");
-    const promo = await resolveDiscount(supabaseAdmin, r, subtotal, { code: data.promo_code, email: data.email, phone: data.phone, channel: "web", lines: items, categoryIdOf: categoryIdOf(catalog) });
+    const promo = await resolveDiscount(supabaseAdmin, r, subtotal, { code: data.promo_code, email: data.email, phone: data.phone, channel: "web", lines: items, categoryIdOf: categoryIdOf(catalog), mode: data.mode as "delivery" | "pickup" | "dine_in" });
     const serviceFee = computeServiceFee(r.config.serviceFee, subtotal, data.mode as ServiceFeeChannel);
     if (promo.error) throw new Error(promo.error);
 
@@ -348,7 +348,7 @@ export const createKioskOrder = createServerFn({ method: "POST" })
       if (min != null && subtotal < min) throw new Error(`Minimum de commande à emporter : ${formatMoney(min, currencyOf(r))}`);
     }
     const { resolveDiscount } = await import("./promo.server");
-    const promo = await resolveDiscount(supabaseAdmin, r, subtotal, { code: data.promo_code, channel: "kiosk", lines: items, categoryIdOf: categoryIdOf(catalog) });
+    const promo = await resolveDiscount(supabaseAdmin, r, subtotal, { code: data.promo_code, channel: "kiosk", lines: items, categoryIdOf: categoryIdOf(catalog), mode: data.mode as "delivery" | "pickup" | "dine_in" });
     const serviceFee = computeServiceFee(r.config.serviceFee, subtotal, "kiosk");
     if (promo.error) throw new Error(promo.error);
     const { data: row, error } = await supabaseAdmin

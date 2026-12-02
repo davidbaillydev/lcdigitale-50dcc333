@@ -419,7 +419,7 @@ function Kiosk() {
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-8 overflow-y-auto p-10 short:justify-start short:gap-4 short:p-6">
           <h2 className="font-display text-6xl short:text-4xl">Comment souhaitez-vous payer ?</h2>
           <div className="w-full max-w-2xl">
-            <PromoCodeField lines={promoLines(catalog, lines, unitPrice)} large slug={restaurant.slug} subtotal={subtotal} channel="kiosk" onChange={(d, code) => setPromo({ d, code })} />
+            <PromoCodeField lines={promoLines(catalog, lines, unitPrice)} large slug={restaurant.slug} subtotal={subtotal} channel="kiosk" mode={mode} onChange={(d, code) => setPromo({ d, code })} />
           </div>
           {promo.d && <p className="text-2xl text-primary">{promo.d.label} : -{euro(promo.d.discount)}</p>}
           {serviceFee > 0 && <p className="text-2xl">{serviceFeeLabel(restaurant.config.serviceFee)} : {euro(serviceFee)}</p>}

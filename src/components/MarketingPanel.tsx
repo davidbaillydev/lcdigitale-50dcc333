@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { AutoDiscountsEditor } from "@/components/AutoDiscountsEditor";
+import type { AutoDiscount } from "@/lib/promo";
 
 const blank = { categories: [] as string[], items: [] as string[], code: "", kind: "percent" as "percent" | "fixed", value: 10, min_order: 0, starts: "", ends: "", active: true };
 const toLocal = (iso: string | null) => (iso ? iso.slice(0, 10) : "");
@@ -18,9 +20,10 @@ export function MarketingPanel({ restaurantId, marketing, onSaved }: { restauran
   const [m, setM] = useState({
     announcement: { enabled: false, text: "", ...(marketing?.announcement ?? {}) },
     firstOrder: { enabled: false, kind: "percent" as "percent" | "fixed", value: 10, minOrder: 0, ...(marketing?.firstOrder ?? {}) },
+    autoDiscounts: (marketing?.autoDiscounts ?? []) as AutoDiscount[],
   });
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (marketing) setM((x) => ({ announcement: { ...x.announcement, ...marketing.announcement }, firstOrder: { ...x.firstOrder, ...marketing.firstOrder } })); }, [marketing]);
+  useEffect(() => { if (marketing) setM((x) => ({ announcement: { ...x.announcement, ...marketing.announcement }, firstOrder: { ...x.firstOrder, ...marketing.firstOrder }, autoDiscounts: marketing.autoDiscounts ?? [] })); }, [marketing]);
 
   const list = useServerFn(listPromos);
   const savePc = useServerFn(savePromo);
@@ -76,6 +79,8 @@ export function MarketingPanel({ restaurantId, marketing, onSaved }: { restauran
         </div>
         <p className="text-xs text-muted-foreground">Appliquée automatiquement si l'email et le téléphone n'ont jamais commandé dans ce restaurant. Non cumulable avec un code promo.</p>
       </div>
+
+      <AutoDiscountsEditor value={m.autoDiscounts} onChange={(v) => setM({ ...m, autoDiscounts: v })} agency={agency} targets={targets} />
       <div className="flex justify-end border-t border-border pt-4"><Button className="w-full sm:w-auto" onClick={saveSettings} disabled={busy}>{busy ? "Enregistrement…" : "Enregistrer bannière et offre"}</Button></div>
 
       <div className="space-y-3 border-t border-border pt-4">

@@ -1,11 +1,11 @@
-import { eligibleSubtotal, isScoped, computeDiscount, discountLabel, normalizeCode, type DiscountKind, type Marketing } from "./promo";
+import { bestAutoDiscount, type OrderModeKey, eligibleSubtotal, isScoped, computeDiscount, discountLabel, normalizeCode, type DiscountKind, type Marketing } from "./promo";
 
 export type DiscountResult = { discount: number; code: string | null; label: string; error?: string };
 
-/** Calcule la remise côté serveur : code promo prioritaire, sinon offre de premier achat (site uniquement). */
+/** Calcule la remise côté serveur : code promo prioritaire, sinon la meilleure entre remises automatiques et offre de premier achat (non cumulables). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function resolveDiscount(db: any, r: { id: string; config: { marketing?: Marketing } }, subtotal: number,
-  opts: { code?: string | null | undefined; email?: string | null | undefined; phone?: string | null | undefined; channel: "web" | "kiosk"; lines?: { id: string; total: number }[] | undefined; categoryIdOf?: ((itemId: string) => string | undefined) | undefined }): Promise<DiscountResult> {
+  opts: { code?: string | null | undefined; email?: string | null | undefined; phone?: string | null | undefined; channel: "web" | "kiosk"; lines?: { id: string; total: number }[] | undefined; categoryIdOf?: ((itemId: string) => string | undefined) | undefined; mode?: OrderModeKey | undefined; now?: Date | undefined }): Promise<DiscountResult> {
   const code = opts.code ? normalizeCode(opts.code) : "";
   if (code) {
     const { data: p } = await db.from("restaurant_promo_codes").select("*").eq("restaurant_id", r.id).eq("code", code).maybeSingle();
@@ -21,6 +21,15 @@ export async function resolveDiscount(db: any, r: { id: string; config: { market
     }
     return { discount: computeDiscount(p.kind as DiscountKind, Number(p.value), base), code, label: `Code ${code} (${discountLabel(p.kind, Number(p.value))})` };
   }
+  const auto = bestAutoDiscount(r.config.marketing?.autoDiscounts, { subtotal, mode: opts.mode, channel: opts.channel, now: opts.now ?? new Date(),
+    lines: opts.lines ?? [], categoryIdOf: opts.categoryIdOf ?? (() => undefined) });
+  const autoRes: DiscountResult = auto ? { discount: auto.discount, code: `AUTO-${auto.id}`.slice(0, 40), label: auto.label } : { discount: 0, code: null, label: "" };
+  const first = await firstOrderDiscount(db, r, subtotal, opts);
+  return first.discount > autoRes.discount ? first : autoRes;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function firstOrderDiscount(db: any, r: { id: string; config: { marketing?: Marketing } }, subtotal: number, opts: { email?: string | null | undefined; phone?: string | null | undefined; channel: "web" | "kiosk" }): Promise<DiscountResult> {
   const f = r.config.marketing?.firstOrder;
   if (opts.channel !== "web" || !f?.enabled || subtotal < (f.minOrder ?? 0)) return { discount: 0, code: null, label: "" };
   const email = opts.email?.trim().toLowerCase();

@@ -86,6 +86,14 @@ export const deletePromo = createServerFn({ method: "POST" })
 export const marketingSchema = z.object({
   announcement: z.object({ enabled: z.boolean(), text: z.string().trim().max(160) }),
   firstOrder: z.object({ enabled: z.boolean(), kind: z.enum(["percent", "fixed"]), value: z.number().min(0).max(1000), minOrder: z.number().min(0).max(1000) }),
+  autoDiscounts: z.array(z.object({
+    id: z.string().regex(/^[a-z0-9-]{1,30}$/), enabled: z.boolean(), name: z.string().trim().max(60), kind: z.enum(["percent", "fixed"]), value: z.number().min(0).max(1000),
+    minOrder: z.number().min(0).max(10000).optional(), modes: z.array(z.enum(["delivery", "pickup", "dine_in"])).max(3).optional(),
+    channels: z.array(z.enum(["web", "kiosk"])).max(2).optional(),
+    scope: z.object({ categories: z.array(z.string().max(100)).max(100).optional(), items: z.array(z.string().max(100)).max(300).optional() }).nullable().optional(),
+    days: z.array(z.number().int().min(0).max(6)).max(7).optional(),
+    start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional().or(z.literal("")), end: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional().or(z.literal("")),
+  })).max(30).optional(),
 });
 
 export const saveMarketing = createServerFn({ method: "POST" })
@@ -95,9 +103,15 @@ export const saveMarketing = createServerFn({ method: "POST" })
     await assertManager(context.supabase, context.userId, data.restaurantId);
     const m = data.marketing;
     if (m.firstOrder.enabled && (m.firstOrder.value <= 0 || (m.firstOrder.kind === "percent" && m.firstOrder.value > 100))) throw new Error("Montant de l'offre de premier achat invalide");
+    for (const a of m.autoDiscounts ?? []) if (a.enabled && (a.value <= 0 || (a.kind === "percent" && a.value > 100))) throw new Error(`Montant invalide pour la remise « ${a.name || "sans nom"} »`);
     if (m.announcement.enabled && !m.announcement.text) throw new Error("Saisissez le texte de la bannière");
     const db = await admin();
     const { data: r } = await db.from("restaurants").select("config").eq("id", data.restaurantId).single();
+    if (!(await isAgency(context.supabase, context.userId))) {
+      // Le ciblage par catégorie/article reste réservé à l'agence : un gérant conserve le ciblage existant.
+      const prev = ((r?.config as { marketing?: { autoDiscounts?: { id: string; scope?: unknown }[] } } | null)?.marketing?.autoDiscounts ?? []);
+      m.autoDiscounts = (m.autoDiscounts ?? []).map((a) => ({ ...a, scope: (prev.find((p) => p.id === a.id)?.scope ?? null) as typeof a.scope }));
+    }
     const { error } = await db.from("restaurants").update({ config: { ...(r?.config ?? {}), marketing: m } }).eq("id", data.restaurantId);
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -108,6 +122,7 @@ export const checkDiscount = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({
     slug: z.string().max(40), code: z.string().max(30).optional(), subtotal: z.number().min(0).max(10000),
     email: z.string().max(255).optional(), phone: z.string().max(20).optional(), channel: z.enum(["web", "kiosk"]),
+    mode: z.enum(["delivery", "pickup", "dine_in"]).optional(),
     lines: z.array(z.object({ id: z.string().max(100), total: z.number().min(0).max(10000) })).max(200).optional(),
   }).parse(d))
   .handler(async ({ data }) => {
@@ -117,6 +132,6 @@ export const checkDiscount = createServerFn({ method: "POST" })
     const { resolveDiscount } = await import("./promo.server");
     const { getCatalog } = await import("./catalogs");
     const cats = getCatalog(r).categories;
-    return resolveDiscount(db, r, data.subtotal, { code: data.code, channel: data.channel,
+    return resolveDiscount(db, r, data.subtotal, { code: data.code, channel: data.channel, mode: data.mode,
       lines: data.lines, categoryIdOf: (id: string) => cats.find((c) => c.items.some((i) => i.id === id))?.id });
   });

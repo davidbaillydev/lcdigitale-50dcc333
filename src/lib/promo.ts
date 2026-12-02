@@ -3,6 +3,7 @@ export type DiscountKind = "percent" | "fixed";
 export type Marketing = {
   announcement?: { enabled: boolean; text: string };
   firstOrder?: { enabled: boolean; kind: DiscountKind; value: number; minOrder: number };
+  autoDiscounts?: AutoDiscount[];
 };
 
 export function computeDiscount(kind: DiscountKind, value: number, subtotal: number) {
@@ -40,4 +41,51 @@ export function promoLines(
   price: (item: import("./menu").MenuItem, sel: import("./menu").Selections) => number,
 ) {
   return lines.flatMap((l) => { const it = catalog.itemsById[l.itemId]; return it ? [{ id: l.itemId, total: Math.round(price(it, l.sel) * l.qty * 100) / 100 }] : []; });
+}
+
+/** Remise automatique sans code : toutes les conditions renseignées doivent être remplies (vide = sans condition). */
+export type OrderModeKey = "delivery" | "pickup" | "dine_in";
+export type AutoDiscount = {
+  id: string; enabled: boolean; name: string; kind: DiscountKind; value: number;
+  minOrder?: number; modes?: OrderModeKey[]; channels?: ("web" | "kiosk")[];
+  scope?: PromoScope; days?: number[]; start?: string; end?: string;
+};
+
+/** Jour (0 = dimanche) et minutes depuis minuit, heure de Paris. */
+export function parisClock(d: Date) {
+  const p = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d);
+  const g = (t: string) => p.find((x) => x.type === t)?.value ?? "";
+  return { day: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(g("weekday")), minutes: Number(g("hour")) * 60 + Number(g("minute")) };
+}
+const toMin = (s?: string) => { const m = /^(\d{2}):(\d{2})$/.exec(s ?? ""); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+
+/** Créneau : fin exclusive ; un créneau de nuit (22:00–02:00) appartient à son jour de début. */
+export function inAutoWindow(a: Pick<AutoDiscount, "days" | "start" | "end">, now: Date) {
+  const { day, minutes } = parisClock(now);
+  const days = a.days?.length ? a.days : null;
+  const s = toMin(a.start), e = toMin(a.end);
+  if (s == null || e == null || s === e) return !days || days.includes(day);
+  if (s < e) return minutes >= s && minutes < e && (!days || days.includes(day));
+  if (minutes >= s) return !days || days.includes(day);
+  if (minutes < e) return !days || days.includes((day + 6) % 7);
+  return false;
+}
+
+export function bestAutoDiscount(rules: AutoDiscount[] | undefined, ctx: {
+  subtotal: number; mode?: OrderModeKey | undefined; channel: "web" | "kiosk"; now: Date;
+  lines: { id: string; total: number }[]; categoryIdOf: (itemId: string) => string | undefined;
+}): { discount: number; label: string; id: string } | null {
+  let best: { discount: number; label: string; id: string } | null = null;
+  for (const a of rules ?? []) {
+    if (!a.enabled || a.value <= 0) continue;
+    if (ctx.subtotal < (a.minOrder ?? 0)) continue;
+    if (a.modes?.length && (!ctx.mode || !a.modes.includes(ctx.mode))) continue;
+    if (a.channels?.length && !a.channels.includes(ctx.channel)) continue;
+    if (!inAutoWindow(a, ctx.now)) continue;
+    const base = isScoped(a.scope) ? eligibleSubtotal(a.scope, ctx.lines, ctx.categoryIdOf) : ctx.subtotal;
+    if (base <= 0) continue;
+    const d = computeDiscount(a.kind, a.value, base);
+    if (d > 0 && (!best || d > best.discount)) best = { discount: d, id: a.id, label: `${a.name || "Remise"} (${discountLabel(a.kind, a.value)})` };
+  }
+  return best;
 }
