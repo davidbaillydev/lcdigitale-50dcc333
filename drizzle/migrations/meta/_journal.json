@@ -449,6 +449,13 @@
       "when": 1795940993386,
       "tag": "0063_use_clock_time_for_delayed_order_events",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1796415634602,
+      "tag": "0064_campaign_templates",
+      "breakpoints": true
     }
   ]
 }

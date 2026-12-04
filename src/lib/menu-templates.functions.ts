@@ -40,7 +40,7 @@ export const publishMenuTemplate = createServerFn({ method: "POST" })
     const categories = menu?.length ? menu : baseCategories(r.menu_key);
     if (!categories.some((c) => c.items.length)) throw new Error("Enregistrez une carte avec des plats avant de créer un modèle");
     const options = await loadOptionData(context.supabase, data.restaurantId);
-    const { error } = await supabaseAdmin.from("menu_structure_templates").upsert({ restaurant_id: data.restaurantId, name: data.name, structure: captureStructure(categories, options) as unknown as Json, updated_at: new Date().toISOString() }, { onConflict: "restaurant_id" });
+    const { error } = await supabaseAdmin.from("menu_structure_templates").upsert({ restaurant_id: data.restaurantId, name: data.name, structure: captureStructure(categories, options) as unknown as NonNullable<Json>, updated_at: new Date().toISOString() }, { onConflict: "restaurant_id" });
     if (error) throw new Error("Impossible d’enregistrer le modèle");
     return { ok: true };
   });

@@ -6,6 +6,7 @@ import { selectWave, waveSizeSchema } from "@/lib/campaign-waves";
 import { autoDiscountSchema } from "@/lib/marketing.functions";
 import { campaignOffer, campaignOfferUrl, discountLabel, type AutoDiscount, type Marketing } from "@/lib/promo";
 import { normalizePublicOrigin } from "@/lib/whatsapp-access";
+import { attributeOfferUsage, brevoTag, type OfferUsage } from "@/lib/campaign-stats";
 
 const GATEWAY = "https://connector-gateway.lovable.dev/brevo";
 const SENDER = { email: "contact@lcdigitale.fr" };
@@ -176,7 +177,7 @@ export const sendCampaign = createServerFn({ method: "POST" })
       const { recipients, remainingIds } = selectWave(campaign.remaining_ids, rows, data.waveSize, campaign.sent_emails);
       if (recipients.length) {
         submitted = true;
-        await brevo({ ...base, messageVersions: recipients.map((c) => ({
+        await brevo({ ...base, tags: [brevoTag(campaign.id)], messageVersions: recipients.map((c) => ({
           to: [{ email: c.email, ...(c.name ? { name: c.name } : {}) }],
           params: { greeting: greetingText(c.name), unsub: `${offer ? publicOrigin : data.origin}/desabonnement?c=${c.id}&t=${unsubToken(c.id)}` },
         })) });
@@ -207,4 +208,87 @@ export const unsubscribe = createServerFn({ method: "POST" })
       .update({ marketing_consent: false, consent_at: new Date().toISOString(), consent_source: "désabonnement email" })
       .eq("id", data.c).select("restaurants(name)").maybeSingle();
     return { restaurant: (row as { restaurants?: { name: string } } | null)?.restaurants?.name ?? null };
+  });
+
+const templateSchema = z.object({ name: z.string().trim().min(2).max(80), sourceRestaurantId: z.string().uuid(), subject: z.string().trim().min(3).max(150), body: z.string().trim().min(5).max(5000), offer: autoDiscountSchema });
+
+export type CampaignTemplate = { id: string; name: string; source: string | null; subject: string; body: string; offer: AutoDiscount; created_at: string };
+
+/** Modèles réutilisables (contenu + conditions), communs à l'agence. */
+export const listCampaignTemplates = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<CampaignTemplate[]> => {
+    await assertAgency(context.supabase, context.userId);
+    const { data, error } = await context.supabase.from("campaign_templates").select("id, name, subject, body, offer, created_at, restaurants(name)").order("created_at", { ascending: false }).limit(100);
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((t) => ({ id: t.id, name: t.name, subject: t.subject, body: t.body, offer: t.offer as unknown as AutoDiscount, created_at: t.created_at,
+      source: (t.restaurants as { name: string } | null)?.name ?? null }));
+  });
+
+export const saveCampaignTemplate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => templateSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAgency(context.supabase, context.userId);
+    const { error } = await context.supabase.from("campaign_templates").insert({ name: data.name, source_restaurant_id: data.sourceRestaurantId, subject: data.subject, body: data.body,
+      offer: { ...data.offer, campaignOnly: true, channels: ["web"] }, created_by: context.userId });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deleteCampaignTemplate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAgency(context.supabase, context.userId);
+    const { error } = await context.supabase.from("campaign_templates").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export type CampaignStat = { id: string; subject: string; offerId: string | null; createdAt: string; sent: number; state: string;
+  delivered: number | null; opens: number | null; clicks: number | null; usage: OfferUsage };
+
+type BrevoReport = { requests?: number; delivered?: number; uniqueOpens?: number; uniqueClicks?: number };
+async function brevoReport(tag: string, createdAt: string): Promise<BrevoReport | null> {
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  const end = new Date(); const start = new Date(Math.max(new Date(createdAt).getTime(), end.getTime() - 89 * 86400000));
+  const q = new URLSearchParams({ tag, startDate: day(start), endDate: day(end) });
+  const res = await fetch(`${GATEWAY}/smtp/statistics/aggregatedReport?${q}`, { headers: { Authorization: `Bearer ${process.env["LOVABLE_API_KEY"]}`, "X-Connection-Api-Key": process.env["BREVO_API_KEY"]! } });
+  if (!res.ok) { console.error(`Brevo stats [${res.status}]: ${await res.text()}`); return null; }
+  return await res.json() as BrevoReport;
+}
+
+/** Suivi : délivrés, ouvertures et clics uniques (Brevo, par tag de campagne) et commandes ayant utilisé l'offre. */
+export const getCampaignStats = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ restaurantId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }): Promise<{ stats: CampaignStat[]; brevoError: boolean }> => {
+    await assertAgency(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: waves, error } = await supabaseAdmin.from("restaurant_campaign_waves").select("id, payload, sent, state, created_at")
+      .eq("restaurant_id", data.restaurantId).gt("sent", 0).order("created_at", { ascending: false }).limit(30);
+    if (error) throw new Error(error.message);
+    const campaigns = (waves ?? []).map((w) => { const p = w.payload as Record<string, unknown>; return { w, offerId: typeof p["offerId"] === "string" ? p["offerId"] : null, subject: String(p["subject"] ?? "Campagne") }; });
+    const oldest = campaigns.at(-1)?.w.created_at;
+    const orders: { promoCode: string | null; createdAt: string; total: number; discount: number }[] = [];
+    if (oldest) for (let from = 0; from < 10000; from += 1000) {
+      const { data: page, error: oe } = await supabaseAdmin.from("orders").select("promo_code, created_at, total, discount")
+        .eq("restaurant_id", data.restaurantId).eq("is_test", false).like("promo_code", "AUTO-%").not("status", "in", "(cancelled,missed,awaiting_payment,no_show)")
+        .gte("created_at", oldest).order("created_at").range(from, from + 999);
+      if (oe) throw new Error(oe.message);
+      orders.push(...(page ?? []).map((o) => ({ promoCode: o.promo_code, createdAt: o.created_at, total: Number(o.total), discount: Number(o.discount) })));
+      if (!page || page.length < 1000) break;
+    }
+    const usage = attributeOfferUsage(campaigns.map((c) => ({ id: c.w.id, offerId: c.offerId, createdAt: c.w.created_at })), orders);
+    let brevoError = !process.env["BREVO_API_KEY"];
+    const reports = await Promise.all(campaigns.map(async (c) => {
+      if (brevoError) return null;
+      try { const r = await brevoReport(brevoTag(c.w.id), c.w.created_at); if (!r) brevoError = true; return r; } catch { brevoError = true; return null; }
+    }));
+    return { brevoError, stats: campaigns.map((c, i) => {
+      const r = reports[i]; const tracked = !!r?.requests;
+      return { id: c.w.id, subject: c.subject, offerId: c.offerId, createdAt: c.w.created_at, sent: c.w.sent, state: c.w.state,
+        delivered: tracked ? r!.delivered ?? 0 : null, opens: tracked ? r!.uniqueOpens ?? 0 : null, clicks: tracked ? r!.uniqueClicks ?? 0 : null, usage: usage[c.w.id]! };
+    }) };
   });
