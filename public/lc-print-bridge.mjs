@@ -6,7 +6,8 @@ import net from "node:net";
 import os from "node:os";
 
 const PORT = Number(process.env.PORT || 9180);
-const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Private-Network": "true" };
+const ALLOWED = /^https:\/\/([a-z0-9-]+\.)*(lcdigitale\.fr|lovable\.app|tacos-house\.fr|istanbulkebab\.fr|istanbulaucamville\.com|miamicrousty\.com|indianfoodblagnac\.com|frenchpouletbraise\.com|woknsushi\.com)$|^http:\/\/localhost(:\d+)?$/;
+const cors = { "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Private-Network": "true" };
 
 function probe(host, port = 9100, ms = 400) {
   return new Promise((res) => {
@@ -35,6 +36,9 @@ function print(host, port, buf) {
 }
 
 http.createServer(async (req, res) => {
+  const origin = req.headers.origin;
+  if (origin && !ALLOWED.test(origin)) { res.writeHead(403); return res.end(); }
+  if (origin) res.setHeader("Access-Control-Allow-Origin", origin), res.setHeader("Vary", "Origin");
   const send = (code, body) => { res.writeHead(code, { ...cors, "Content-Type": "application/json" }); res.end(JSON.stringify(body)); };
   if (req.method === "OPTIONS") { res.writeHead(204, cors); return res.end(); }
   try {
