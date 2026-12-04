@@ -64,6 +64,8 @@ export const savePromo = createServerFn({ method: "POST" })
     const scope = data.scope && (data.scope.categories.length || data.scope.items.length) ? data.scope : null;
     const agency = await isAgency(context.supabase, context.userId);
     if (!agency && scope) throw new Error("Le ciblage par catégorie ou article est réservé à l'agence");
+    if (!agency && data.kind === "percent" && data.value > 50) throw new Error("Remise limitée à 50 % ; contactez l'agence pour une remise plus forte");
+    if (!agency && data.kind !== "percent" && data.value * 2 > Number(data.min_order ?? 0)) throw new Error("Une remise en euros doit être au plus la moitié du minimum de commande ; contactez l'agence pour une remise plus forte");
     const row: Record<string, unknown> = { restaurant_id: data.restaurantId, code: normalizeCode(data.code), kind: data.kind, value: data.value, min_order: data.min_order, starts_at: data.starts_at, ends_at: data.ends_at, active: data.active };
     if (agency && data.scope !== undefined) row["scope"] = scope; // un gérant ne modifie jamais le ciblage existant
     const db = await admin();
