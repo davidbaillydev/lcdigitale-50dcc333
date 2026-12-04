@@ -48,6 +48,14 @@ describe("formule d'accueil des e-mails", () => {
     expect(html).not.toContain("{{params.name}}");
   });
 
+  it("présente la condition CB une seule fois, discrètement sous le bouton", () => {
+    const html = campaignHtml({ restaurant: "Wok & Sushi", body: "-10 % exclusif en ligne. Aucun code à saisir.", subject: "-10 % exclusif", ctaUrl: "https://restaurant.lcdigitale.fr/woknsushi?offre=c10", paymentNote: "Remise appliquée avec le paiement par carte bancaire." });
+    expect(html).toContain("Remise appliquée avec le paiement par carte bancaire.");
+    expect(html.indexOf("carte bancaire")).toBeGreaterThan(html.indexOf("Commander"));
+    expect(html.match(/carte bancaire/g)).toHaveLength(1);
+    expect(html).toContain("Se désabonner");
+  });
+
   it("l'envoi Brevo ne met plus « client » en dur et transmet une formule d'accueil", () => {
     const src = readFileSync("src/lib/campaign.functions.ts", "utf8");
     expect(src).not.toContain('"client"');

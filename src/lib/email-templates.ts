@@ -92,13 +92,13 @@ ${emailButton(trackUrl(base, r, o), "Télécharger mon avoir", colorOf(r))}`,
   });
 }
 
-export function campaignHtml(o: { restaurant: string; body: string; ctaUrl?: string | undefined; ctaLabel?: string | undefined; color?: string | undefined; subject?: string | undefined; brand?: Omit<EmailBrand, "name" | "color"> | undefined }) {
+export function campaignHtml(o: { restaurant: string; body: string; ctaUrl?: string | undefined; ctaLabel?: string | undefined; color?: string | undefined; subject?: string | undefined; paymentNote?: string | undefined; brand?: Omit<EmailBrand, "name" | "color"> | undefined }) {
   const color = brandColor(o.color, "#c8102e");
   const body = esc(o.body).replace(/\n/g, "<br>");
   return emailLayout({ name: o.restaurant, color, ...(o.brand ?? {}) }, {
     preheader: o.subject,
     title: o.subject || `Des nouvelles de ${o.restaurant}`,
-    body: `<p style="margin:0 0 12px">{{params.greeting}}</p><p style="margin:0 0 12px">${body}</p>${o.ctaUrl ? emailButton(o.ctaUrl, o.ctaLabel || "Commander", color) : ""}`,
+    body: `<p style="margin:0 0 12px">{{params.greeting}}</p><p style="margin:0 0 12px">${body}</p>${o.ctaUrl ? `${emailButton(o.ctaUrl, o.ctaLabel || "Commander", color)}${o.paymentNote ? `<p style="margin:0;text-align:center;font-size:12px;color:#6b7280">${esc(o.paymentNote)}</p>` : ""}` : ""}`,
     footer: `Vous recevez cet e-mail car vous avez accepté les offres de ${esc(o.restaurant)}.<br><a href="{{params.unsub}}" style="color:#6b7280">Se désabonner</a>`,
   });
 }

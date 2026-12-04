@@ -8,10 +8,11 @@ import { cn } from "@/lib/utils";
 export type AppliedDiscount = { discount: number; code: string | null; label: string };
 
 /** Saisie du code promo + détection automatique de l'offre de premier achat (aperçu, recalculé à la commande). */
-export function PromoCodeField({ slug, subtotal, channel, email, phone, onChange, large, lines, mode }: {
+export function PromoCodeField({ slug, subtotal, channel, email, phone, onChange, large, lines, mode, offerId, paymentMethod }: {
   mode?: "delivery" | "pickup" | "dine_in" | undefined;
   lines?: { id: string; total: number }[];
   slug: string; subtotal: number; channel: "web" | "kiosk"; email?: string; phone?: string;
+  offerId?: string | undefined; paymentMethod?: "card" | "other" | undefined;
   onChange: (d: AppliedDiscount | null, code: string | undefined) => void; large?: boolean;
 }) {
   const check = useServerFn(checkDiscount);
@@ -23,7 +24,7 @@ export function PromoCodeField({ slug, subtotal, channel, email, phone, onChange
   useEffect(() => {
     if (!subtotal) { setRes(null); onChange(null, undefined); return; }
     const t = setTimeout(() => {
-      check({ data: { slug, subtotal, channel, code, email: email || undefined, phone: phone || undefined, lines, ...(mode ? { mode } : {}) } })
+      check({ data: { slug, subtotal, channel, code, email: email || undefined, phone: phone || undefined, lines, ...(mode ? { mode } : {}), ...(offerId ? { offerId } : {}), ...(paymentMethod ? { paymentMethod } : {}) } })
         .then((r) => {
           if (r.error) { setErr(r.error); setCode(undefined); return; }
           const d = r.discount > 0 ? r : null;
@@ -31,7 +32,7 @@ export function PromoCodeField({ slug, subtotal, channel, email, phone, onChange
         }).catch(() => {});
     }, 400);
     return () => clearTimeout(t);
-  }, [slug, subtotal, channel, code, email, phone, mode, check, JSON.stringify(lines)]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [slug, subtotal, channel, code, email, phone, mode, offerId, paymentMethod, check, JSON.stringify(lines)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const apply = () => { const c = normalizeCode(input); setErr(null); if (c) setCode(c); };
   const remove = () => { setCode(undefined); setInput(""); setErr(null); };

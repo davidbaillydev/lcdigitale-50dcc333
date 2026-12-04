@@ -20,10 +20,10 @@ export function MarketingPanel({ restaurantId, marketing, onSaved }: { restauran
   const [m, setM] = useState({
     announcement: { enabled: false, text: "", ...(marketing?.announcement ?? {}) },
     firstOrder: { enabled: false, kind: "percent" as "percent" | "fixed", value: 10, minOrder: 0, ...(marketing?.firstOrder ?? {}) },
-    autoDiscounts: (marketing?.autoDiscounts ?? []) as AutoDiscount[],
+    autoDiscounts: (marketing?.autoDiscounts ?? []).filter((a) => !a.campaignOnly) as AutoDiscount[],
   });
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (marketing) setM((x) => ({ announcement: { ...x.announcement, ...marketing.announcement }, firstOrder: { ...x.firstOrder, ...marketing.firstOrder }, autoDiscounts: marketing.autoDiscounts ?? [] })); }, [marketing]);
+  useEffect(() => { if (marketing) setM((x) => ({ announcement: { ...x.announcement, ...marketing.announcement }, firstOrder: { ...x.firstOrder, ...marketing.firstOrder }, autoDiscounts: (marketing.autoDiscounts ?? []).filter((a) => !a.campaignOnly) })); }, [marketing]);
 
   const list = useServerFn(listPromos);
   const savePc = useServerFn(savePromo);

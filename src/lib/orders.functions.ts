@@ -32,6 +32,7 @@ const orderSchema = z.object({
   billing: z.object({ company: z.string().trim().min(2).max(120), siren: z.string().trim().regex(/^\d{9}$/, "SIREN : 9 chiffres"), vatNumber: z.string().trim().regex(/^[A-Z]{2}[0-9A-Z]{2,13}$/).optional().or(z.literal("")), address: z.string().trim().min(3).max(200), postalCode: z.string().trim().regex(/^\d{5}$/), city: z.string().trim().min(1).max(80), email: z.string().trim().email().max(255).optional().or(z.literal("")) }).optional(),
   payment_method: z.enum(["on_site", "online"]),
   promo_code: z.string().trim().max(30).optional(),
+  campaign_offer: z.string().regex(/^[a-z0-9-]{1,30}$/).optional(),
   cgv: z.literal(true, { message: "Merci d'accepter les conditions générales de vente." }),
   provider: z.enum(["stripe", "paypal", "lyra", "mollie"]).optional(),
   origin: z.string().url().max(200).regex(/^https?:\/\/[^/]+$/).optional(),
@@ -180,7 +181,8 @@ async function createCalculatedOrder(supabaseAdmin: Awaited<typeof import("@/int
       if (min != null && subtotal < min) throw new Error(`Minimum de commande à emporter : ${formatMoney(min, currencyOf(r))}`);
     }
     const { resolveDiscount } = await import("./promo.server");
-    const promo = await resolveDiscount(supabaseAdmin, r, subtotal, { code: data.promo_code, email: data.email, phone: data.phone, channel: "web", lines: items, categoryIdOf: categoryIdOf(catalog), mode: data.mode as "delivery" | "pickup" | "dine_in" });
+    const cardPayment = data.payment_method === "online" && provider !== "paypal";
+    const promo = await resolveDiscount(supabaseAdmin, r, subtotal, { code: data.promo_code, email: data.email, phone: data.phone, channel: "web", lines: items, categoryIdOf: categoryIdOf(catalog), mode: data.mode as "delivery" | "pickup" | "dine_in", offerId: data.campaign_offer, paymentMethod: cardPayment ? "card" : "other" });
     const serviceFee = computeServiceFee(r.config.serviceFee, subtotal, data.mode as ServiceFeeChannel);
     if (promo.error) throw new Error(promo.error);
 
@@ -244,7 +246,8 @@ async function createCalculatedOrder(supabaseAdmin: Awaited<typeof import("@/int
     const base = { id: row.id, order_number: row.order_number, access, clientSecret: null as string | null, redirectUrl: null as string | null, form: null as { action: string; fields: Record<string, string> } | null };
     if (provider === "paypal" || provider === "lyra" || provider === "mollie") {
       const res = await startOnlinePayment(provider, { id: row.id, order_number: row.order_number, total: Number(row.total), restaurant_id: r.id,
-        currency: currencyOf(r), email: data.email || null }, r.name, `${data.origin}/${r.slug}/suivi/${row.id}?access=${encodeURIComponent(access)}`, data.mode);
+        currency: currencyOf(r), email: data.email || null }, r.name, `${data.origin}/${r.slug}/suivi/${row.id}?access=${encodeURIComponent(access)}`, data.mode,
+        !!promo.code?.startsWith("AUTO-") && r.config.marketing?.autoDiscounts?.find((a) => a.id === promo.code?.slice(5))?.paymentMethod === "card");
       return { ...base, redirectUrl: "redirectUrl" in res ? res.redirectUrl : null, form: "form" in res ? res.form : null };
     }
     if (!stripe) return base;
@@ -348,7 +351,7 @@ export const createKioskOrder = createServerFn({ method: "POST" })
       if (min != null && subtotal < min) throw new Error(`Minimum de commande à emporter : ${formatMoney(min, currencyOf(r))}`);
     }
     const { resolveDiscount } = await import("./promo.server");
-    const promo = await resolveDiscount(supabaseAdmin, r, subtotal, { code: data.promo_code, channel: "kiosk", lines: items, categoryIdOf: categoryIdOf(catalog), mode: data.mode as "delivery" | "pickup" | "dine_in" });
+    const promo = await resolveDiscount(supabaseAdmin, r, subtotal, { code: data.promo_code, channel: "kiosk", lines: items, categoryIdOf: categoryIdOf(catalog), mode: data.mode as "delivery" | "pickup" | "dine_in", paymentMethod: data.payment_method === "card_terminal" ? "card" : "other" });
     const serviceFee = computeServiceFee(r.config.serviceFee, subtotal, "kiosk");
     if (promo.error) throw new Error(promo.error);
     const { data: row, error } = await supabaseAdmin

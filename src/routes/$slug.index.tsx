@@ -45,7 +45,7 @@ function MenuPage() {
   const euro = useMoney();
   const now = useMenuClock();
   const [open, setOpen] = useState<MenuItem | null>(null);
-  const { count, subtotal, restaurant, catalog, qr } = useCart();
+  const { count, subtotal, restaurant, catalog, qr, campaignOfferId } = useCart();
   const { consent } = useConsent();
   const view = qr.view;
   const [excluded, setExcluded] = useState<string[]>([]);
@@ -175,7 +175,7 @@ function MenuPage() {
       {count > 0 && !view && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 p-3 backdrop-blur sm:hidden">
           <Button asChild size="lg" className="w-full font-semibold">
-            <Link to="/$slug/commande" params={{ slug: restaurant.slug }}>Commander · {count} article{count > 1 ? "s" : ""} · {euro(subtotal)}</Link>
+            <Link to="/$slug/commande" params={{ slug: restaurant.slug }} search={{ offre: campaignOfferId }}>Commander · {count} article{count > 1 ? "s" : ""} · {euro(subtotal)}</Link>
           </Button>
         </div>
       )}

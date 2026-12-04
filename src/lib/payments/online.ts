@@ -11,7 +11,7 @@ import { handleMolliePayment, mollieCall, mollieForRestaurant } from "./mollie";
 import { handleLyraResult, lyraForRestaurant, lyraSign } from "./lyra";
 
 /** Prépare le paiement en ligne choisi pour une commande déjà enregistrée (appelé par createOrder). */
-export async function startOnlinePayment(provider: "paypal" | "lyra" | "mollie", o: { id: string; order_number: number; total: number; restaurant_id: string; currency?: string; email?: string | null }, restaurantName: string, returnBase: string, channel: PlatformFeeChannel) {
+export async function startOnlinePayment(provider: "paypal" | "lyra" | "mollie", o: { id: string; order_number: number; total: number; restaurant_id: string; currency?: string; email?: string | null }, restaurantName: string, returnBase: string, channel: PlatformFeeChannel, cardOnly = false) {
   await assertOrdersOpen(o.restaurant_id);
   const db = await admin();
   const amount = Math.round(Number(o.total) * 100);
@@ -43,7 +43,7 @@ export async function startOnlinePayment(provider: "paypal" | "lyra" | "mollie",
       locale: "fr_FR", metadata: { order_id: o.id },
       ...(m.profileId ? { profileId: m.profileId } : {}),
       // Pré-autorisation : carte bancaire uniquement, capture à l'acceptation par le restaurant
-      ...(preauthEnabled(rc?.config) ? { method: "creditcard", captureMode: "manual" } : {}),
+      ...(preauthEnabled(rc?.config) ? { method: "creditcard", captureMode: "manual" } : cardOnly ? { method: "creditcard" } : {}),
       // Commission plateforme (uniquement pour les comptes reliés via Mollie Connect)
       ...(fee > 0 ? { applicationFee: { amount: { currency: "EUR", value: fee.toFixed(2) }, description: "Commission plateforme LCDIGITALE" } } : {}),
     }, `pay_${o.id}`) as { id: string; _links?: { checkout?: { href?: string } } };

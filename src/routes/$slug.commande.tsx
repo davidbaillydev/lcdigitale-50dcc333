@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useCart } from "@/lib/cart";
 import { unitPrice } from "@/lib/menu";
-import { promoLines } from "@/lib/promo";
+import { bestAutoDiscount, campaignOffer, promoLines } from "@/lib/promo";
 import { useTable } from "@/lib/table";
 import { findZone, zoneFee, type GeoZone } from "@/lib/geo";
 import { AddressAutocomplete } from "@/components/AddressAutocomplete";
@@ -52,7 +52,7 @@ export const Route = createFileRoute("/$slug/commande")({
 
 function Checkout() {
   const euro = useMoney();
-  const { lines, subtotal, clear, restaurant, qr, track, catalog } = useCart();
+  const { lines, subtotal, clear, restaurant, qr, track, catalog, campaignOfferId } = useCart();
   useEffect(() => { if (lines.length) track("checkout_started", "Coordonnées & mode de retrait"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const DELIVERY = restaurant.delivery;
   const navigate = useNavigate();
@@ -87,6 +87,8 @@ function Checkout() {
   const isDelivery = mode === "delivery" && !table;
   const onlineOk = onlinePaymentEnabled(restaurant, table ? "dine_in" : mode);
   const firstOnline = (r: typeof online) => (r.mollie ? "mollie" : r.stripe ? "stripe" : r.paypal ? "paypal" : r.lyra ? "lyra" : null);
+  const firstCard = (r: typeof online) => (r.mollie ? "mollie" : r.stripe ? "stripe" : r.lyra ? "lyra" : null);
+  const linkedOffer = campaignOffer(restaurant.config.marketing, campaignOfferId);
   useEffect(() => {
     infoFn({ data: { slug: restaurant.slug } }).then((r) => {
       setOnline(r);
@@ -94,8 +96,9 @@ function Checkout() {
   }, [restaurant.slug, infoFn, onSiteOk]);
   useEffect(() => {
     if (!onlineOk && pay !== "on_site") setPay("on_site");
+    else if (onlineOk && linkedOffer?.paymentMethod === "card" && pay === "on_site") { const f = firstCard(online); if (f) setPay(f); }
     else if (onlineOk && (isDelivery || !onSiteOk) && pay === "on_site") { const f = firstOnline(online); if (f) setPay(f); }
-  }, [isDelivery, pay, online, onlineOk, onSiteOk]);
+  }, [isDelivery, pay, online, onlineOk, onSiteOk, linkedOffer?.paymentMethod]);
 
   useEffect(() => {
     const s = availableSlots(restaurant, mode);
@@ -152,6 +155,11 @@ function Checkout() {
   };
   const fee = mode === "delivery" ? (geoZones.length ? (geo?.zone ? zoneFee(geo.zone, subtotal) : 0) : deliveryFee(restaurant, subtotal)) : 0;
   const discount = promo.d?.discount ?? 0;
+  const cardPayment = pay === "stripe" || pay === "mollie" || pay === "lyra";
+  const cardOffer = linkedOffer?.paymentMethod === "card" ? bestAutoDiscount([linkedOffer], {
+    subtotal, mode: table ? "dine_in" : mode, channel: "web", now: new Date(), offerId: linkedOffer.id, paymentMethod: "card",
+    lines: promoLines(catalog, lines, unitPrice), categoryIdOf: (id) => catalog.categories.find((c) => c.items.some((i) => i.id === id))?.id,
+  }) : null;
   const serviceFee = computeServiceFee(restaurant.config.serviceFee, subtotal, mode as ServiceFeeChannel);
   const total = Math.round((subtotal - discount + fee + serviceFee) * 100) / 100;
   const pickupMin = pickupMinOrder(restaurant);
@@ -174,7 +182,7 @@ function Checkout() {
     try {
       const res = await submitFn({
         data: {
-          ...f, restaurant: restaurant.slug, ...(table ? { mode: "dine_in" as const, ...(tableNo ? { table: tableNo } : {}), ...(qr.room ? { room: qr.room } : {}), ...(qr.self ? { qr: "self" as const } : {}), slot: new Date().toISOString(), address: "", postal_code: "" } : { mode, slot: asap ? new Date().toISOString() : slot, asap, ...(mode === "delivery" && geo ? { lat: geo.lat, lng: geo.lng } : {}) }), ...(promo.code ? { promo_code: promo.code } : {}),
+          ...f, restaurant: restaurant.slug, ...(table ? { mode: "dine_in" as const, ...(tableNo ? { table: tableNo } : {}), ...(qr.room ? { room: qr.room } : {}), ...(qr.self ? { qr: "self" as const } : {}), slot: new Date().toISOString(), address: "", postal_code: "" } : { mode, slot: asap ? new Date().toISOString() : slot, asap, ...(mode === "delivery" && geo ? { lat: geo.lat, lng: geo.lng } : {}) }), ...(promo.code ? { promo_code: promo.code } : {}), ...(campaignOfferId ? { campaign_offer: campaignOfferId } : {}),
           payment_method: pay === "on_site" ? "on_site" : "online", cgv: true as const,
           ...(pro ? { billing: bill } : {}),
           origin: window.location.origin,
@@ -228,7 +236,7 @@ function Checkout() {
       <div className="min-h-screen">{embed ? <EmbedBar hideCart /> : <SiteHeader hideCart />}
         <div className="mx-auto max-w-md px-4 py-20 text-center">
           <p className="text-muted-foreground">Votre panier est vide.</p>
-          <Button asChild className="mt-4"><Link to="/$slug" params={{ slug: restaurant.slug }}>Voir la carte</Link></Button>
+          <Button asChild className="mt-4"><Link to="/$slug" params={{ slug: restaurant.slug }} search={{ offre: campaignOfferId }}>Voir la carte</Link></Button>
         </div>
       </div>
     );
@@ -388,6 +396,9 @@ function Checkout() {
               ))}
             </div>
             {(pay === "paypal" || pay === "lyra" || pay === "mollie") && <p className="mt-2 text-xs text-muted-foreground">Vous serez redirigé vers la page de paiement sécurisée, puis ramené au suivi de votre commande.</p>}
+            {!!cardOffer && !promo.code && (cardPayment
+              ? promo.d?.code === `AUTO-${linkedOffer?.id}` && <p role="status" className="mt-3 rounded-lg bg-primary/10 p-3 text-sm font-medium text-primary">Remise de {euro(cardOffer.discount)} incluse avec le paiement par carte.</p>
+              : <p role="status" className="mt-3 rounded-lg bg-muted p-3 text-sm">Payez par carte pour garder vos {euro(cardOffer.discount)} de remise.</p>)}
           </section>
         </div>
 
@@ -395,9 +406,9 @@ function Checkout() {
           <h2 className="text-3xl">Récapitulatif</h2>
           <CartLines />
           {!payment && <CartSuggestions className="mb-3" />}
-          {!payment && <div className="mb-3"><PromoCodeField lines={promoLines(catalog, lines, unitPrice)} slug={restaurant.slug} subtotal={subtotal} channel="web" mode={table ? "dine_in" : mode} email={f.email} phone={f.phone} onChange={(d, code) => setPromo({ d, code })} /></div>}
+          {!payment && <div className="mb-3"><PromoCodeField lines={promoLines(catalog, lines, unitPrice)} slug={restaurant.slug} subtotal={subtotal} channel="web" mode={table ? "dine_in" : mode} email={f.email} phone={f.phone} offerId={campaignOfferId} paymentMethod={cardPayment ? "card" : "other"} onChange={(d, code) => setPromo({ d, code })} /></div>}
           <div className="space-y-1 border-t border-border pt-3 text-sm">
-            <div className="flex justify-between"><span>Sous-total</span><span>{euro(subtotal)}</span></div>
+            <div className="flex justify-between"><span>Sous-total</span><span className={discount > 0 ? "text-muted-foreground line-through" : undefined}>{euro(subtotal)}</span></div>
             {discount > 0 && <div className="flex justify-between text-primary"><span>{promo.d?.label}</span><span>-{euro(discount)}</span></div>}
             {serviceFee > 0 && <div className="flex justify-between"><span>{serviceFeeLabel(restaurant.config.serviceFee)}</span><span>{euro(serviceFee)}</span></div>}
             {mode === "delivery" && <div className="flex justify-between"><span>Livraison</span><span>{fee ? euro(fee) : "Offerte"}</span></div>}

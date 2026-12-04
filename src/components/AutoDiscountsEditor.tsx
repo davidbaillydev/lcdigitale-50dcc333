@@ -13,13 +13,13 @@ const flip = <T,>(arr: T[] | undefined, v: T) => (arr ?? []).includes(v) ? (arr 
 const chip = "flex min-h-11 items-center gap-2 rounded-md border border-input px-3 text-sm";
 
 /** Remises appliquées automatiquement au panier (sans code). Le serveur recalcule toujours le montant. */
-export function AutoDiscountsEditor({ value, onChange, agency, targets }: { value: AutoDiscount[]; onChange: (v: AutoDiscount[]) => void; agency: boolean; targets: Target[] }) {
+export function AutoDiscountsEditor({ value, onChange, agency, targets, campaign = false }: { value: AutoDiscount[]; onChange: (v: AutoDiscount[]) => void; agency: boolean; targets: Target[]; campaign?: boolean }) {
   const set = (i: number, patch: Partial<AutoDiscount>) => onChange(value.map((a, j) => (j === i ? { ...a, ...patch } : a)));
-  const add = () => onChange([...value, { id: `r${Date.now().toString(36)}`, enabled: true, name: "", kind: "percent", value: 10, minOrder: 0, modes: [], channels: [], days: [], start: "", end: "" }]);
+  const add = () => onChange([...value, { id: `${campaign ? "c" : "r"}${Date.now().toString(36)}`, enabled: true, name: "", kind: "percent", value: 10, minOrder: 0, modes: [], channels: campaign ? ["web"] : [], days: [], start: "", end: "", paymentMethod: "all", ...(campaign ? { campaignOnly: true } : {}) }]);
   return (
     <div className="space-y-3">
-      <Label className="flex items-center gap-2 text-base"><Zap className="h-4 w-4 text-primary" /> Remises automatiques (sans code)</Label>
-      <p className="text-xs text-muted-foreground">Toutes les conditions cochées doivent être réunies ; une condition vide ne limite rien. Une seule remise s'applique : la plus avantageuse, non cumulable avec un code promo ni l'offre de premier achat. Horaires en heure de Paris.</p>
+      <Label className="flex items-center gap-2 text-base"><Zap className="h-4 w-4 text-primary" /> {campaign ? "Offres activées par le lien de l’e-mail" : "Remises automatiques (sans code)"}</Label>
+      <p className="text-xs text-muted-foreground">{campaign ? "Ces offres ne s’appliquent qu’aux clients venus par leur lien de campagne, sur la commande en ligne. " : ""}Toutes les conditions cochées doivent être réunies ; une condition vide ne limite rien. Une seule remise s'applique : la plus avantageuse, non cumulable avec un code promo ni l'offre de premier achat. Horaires en heure de Paris.</p>
       {value.map((a, i) => (
         <div key={a.id} className="space-y-3 rounded-lg border border-border p-3">
           <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2">
@@ -33,8 +33,16 @@ export function AutoDiscountsEditor({ value, onChange, agency, targets }: { valu
             <Input type="number" min={0} step="0.5" value={a.value} onChange={(e) => set(i, { value: Number(e.target.value) })} aria-label="Valeur de la remise" />
             <Input type="number" min={0} value={a.minOrder ?? 0} onChange={(e) => set(i, { minOrder: Number(e.target.value) })} aria-label="Montant minimum (€)" placeholder="Dès (€)" />
           </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="text-xs font-medium text-muted-foreground">Moyen de paiement
+              <select value={a.paymentMethod ?? "all"} onChange={(e) => set(i, { paymentMethod: e.target.value as "all" | "card" })} aria-label="Moyen de paiement" className="mt-1 h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground">
+                <option value="all">Tous les moyens de paiement</option><option value="card">Carte bancaire uniquement</option>
+              </select>
+            </label>
+            <p className="self-end pb-2 text-xs text-muted-foreground">Si « Carte bancaire » est choisi, la remise est retirée sans bloquer la commande lorsque le client choisit un autre paiement.</p>
+          </div>
           <div className="flex flex-wrap gap-2">{MODES.map(([m, l]) => <label key={m} className={chip}><input type="checkbox" className="h-5 w-5" checked={a.modes?.includes(m) ?? false} onChange={() => set(i, { modes: flip(a.modes, m) })} /> {l}</label>)}
-            {CHANNELS.map(([c, l]) => <label key={c} className={chip}><input type="checkbox" className="h-5 w-5" checked={a.channels?.includes(c) ?? false} onChange={() => set(i, { channels: flip(a.channels, c) })} /> {l}</label>)}</div>
+            {!campaign && CHANNELS.map(([c, l]) => <label key={c} className={chip}><input type="checkbox" className="h-5 w-5" checked={a.channels?.includes(c) ?? false} onChange={() => set(i, { channels: flip(a.channels, c) })} /> {l}</label>)}</div>
           <div className="flex flex-wrap gap-2">{DAYS.map(([d, l]) => <label key={d} className={chip}><input type="checkbox" className="h-5 w-5" checked={a.days?.includes(d) ?? false} onChange={() => set(i, { days: flip(a.days, d) })} /> {l}</label>)}</div>
           <div className="grid grid-cols-2 gap-2">
             <label className="text-xs text-muted-foreground">De<Input type="time" value={a.start ?? ""} onChange={(e) => set(i, { start: e.target.value })} aria-label="Heure de début" /></label>
@@ -51,7 +59,7 @@ export function AutoDiscountsEditor({ value, onChange, agency, targets }: { valu
           ) : (a.scope?.categories?.length || a.scope?.items?.length) ? <p className="text-xs text-muted-foreground">Ciblage défini par l'agence.</p> : null}
         </div>
       ))}
-      <Button variant="outline" onClick={add}><Plus /> Ajouter une remise automatique</Button>
+      <Button variant="outline" onClick={add}><Plus /> {campaign ? "Ajouter une offre e-mail" : "Ajouter une remise automatique"}</Button>
     </div>
   );
 }

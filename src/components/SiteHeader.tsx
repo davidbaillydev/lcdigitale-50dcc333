@@ -8,12 +8,12 @@ import { Phone } from "lucide-react";
 import { LANG_LABELS, type Lang } from "@/lib/i18n";
 
 export function SiteHeader({ hideCart, lang, onLang }: { hideCart?: boolean; lang?: Lang; onLang?: (l: Lang) => void }) {
-  const { restaurant } = useCart();
+  const { restaurant, campaignOfferId } = useCart();
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur">
       <AnnouncementBar restaurant={restaurant} />
       <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 py-3">
-        <Link to="/$slug" params={{ slug: restaurant.slug }} className="flex min-w-0 items-center gap-3 font-display text-3xl">
+        <Link to="/$slug" params={{ slug: restaurant.slug }} search={{ offre: campaignOfferId }} className="flex min-w-0 items-center gap-3 font-display text-3xl">
           <BrandLogo src={restaurant.logo_url} name={restaurant.name} />
           <span className="truncate">{restaurant.name}</span>
         </Link>

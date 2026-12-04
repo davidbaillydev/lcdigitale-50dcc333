@@ -1,40 +1,121 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
-import { Mail, ChevronRight } from "lucide-react";
+import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { Check, Copy, CreditCard, Mail, Save, Store, Users } from "lucide-react";
+import { toast } from "sonner";
 import { Crumbs } from "@/components/Crumbs";
 import { ThemeToggle } from "@/lib/theme";
-import { listAgencyRestaurants } from "@/lib/agency.functions";
+import { getAgencyPublicDomain, listAgencyRestaurants } from "@/lib/agency.functions";
+import { getCampaignRestaurant, saveCampaignOffers } from "@/lib/campaign.functions";
+import { campaignOfferUrl, discountLabel, type AutoDiscount } from "@/lib/promo";
+import { campaignHtml } from "@/lib/email-templates";
+import { AutoDiscountsEditor } from "@/components/AutoDiscountsEditor";
+import { EmailCampaignPanel } from "@/components/EmailCampaignPanel";
+import { Button } from "@/components/ui/button";
 
 const initial = queryOptions({ queryKey: ["agency-restaurants", "campagnes-email"], queryFn: () => listAgencyRestaurants() });
+const domainQuery = queryOptions({ queryKey: ["agency-public-domain", "campaigns"], queryFn: () => getAgencyPublicDomain() });
 
 export const Route = createFileRoute("/_authenticated/admin/campagnes-email")({
+  validateSearch: (s: Record<string, unknown>): { restaurant?: string | undefined } => ({ restaurant: typeof s["restaurant"] === "string" ? s["restaurant"] : undefined }),
   head: () => ({ meta: [
     { title: "Campagnes e-mail — LC Digitale" },
-    { name: "description", content: "Campagnes e-mail de la console agence : choisir un restaurant pour préparer et suivre ses envois par vagues." },
+    { name: "description", content: "Créer par restaurant une offre sans code, choisir ses conditions et envoyer une campagne e-mail aux clients consentants." },
     { property: "og:title", content: "Campagnes e-mail — Console agence LC Digitale" },
-    { property: "og:description", content: "Accéder aux campagnes e-mail de chaque restaurant." },
+    { property: "og:description", content: "Offres liées, paiement tous ou carte bancaire, ciblage et envois Brevo par restaurant." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" },
   ] }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(initial), component: Page,
+  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(initial), context.queryClient.ensureQueryData(domainQuery)]),
+  component: Page,
 });
+
+function messageDefaults(offer: AutoDiscount) {
+  return {
+    subject: `${discountLabel(offer.kind, offer.value)} exclusif sur votre commande en ligne`,
+    body: `Profitez de ${discountLabel(offer.kind, offer.value)} sur votre commande en ligne. Votre avantage est déjà activé : aucun code à saisir, il apparaîtra directement dans votre panier.`,
+  };
+}
 
 function Page() {
   useServerFn(listAgencyRestaurants);
+  const navigate = useNavigate({ from: Route.fullPath });
+  const { restaurant: selectedSlug } = Route.useSearch();
   const { data: restaurants } = useSuspenseQuery(initial);
-  return <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-8">
+  const { data: publicDomain } = useSuspenseQuery(domainQuery);
+  const selected = restaurants.find((r) => r.slug === selectedSlug) ?? restaurants[0];
+  const getRestaurant = useServerFn(getCampaignRestaurant);
+  const saveOffers = useServerFn(saveCampaignOffers);
+  const { data, refetch } = useQuery({
+    queryKey: ["campaign-restaurant", selected?.id], enabled: !!selected,
+    queryFn: () => getRestaurant({ data: { restaurantId: selected!.id } }),
+  });
+  const [offers, setOffers] = useState<AutoDiscount[]>([]);
+  const [selectedOfferId, setSelectedOfferId] = useState<string>();
+  const [message, setMessage] = useState({ subject: "", body: "" });
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!data) return;
+    setOffers(data.offers.map((o) => ({ ...o })));
+    setSelectedOfferId((id) => data.offers.some((o) => o.id === id) ? id : data.offers[0]?.id);
+  }, [data]);
+  const offer = offers.find((o) => o.id === selectedOfferId && o.campaignOnly);
+  useEffect(() => { if (offer) setMessage(messageDefaults(offer)); }, [offer?.id, offer?.kind, offer?.value]); // eslint-disable-line react-hooks/exhaustive-deps
+  const link = selected && offer ? campaignOfferUrl(publicDomain, selected.slug, offer.id) : "";
+
+  const save = async () => {
+    if (!selected) return;
+    setBusy(true);
+    try {
+      const res = await saveOffers({ data: { restaurantId: selected.id, offers: offers.map((o) => ({ ...o, campaignOnly: true, channels: ["web"] })) } });
+      setOffers(res.offers);
+      setSelectedOfferId((id) => res.offers.some((o) => o.id === id) ? id : res.offers.at(-1)?.id);
+      await refetch(); toast.success("Offres de la campagne enregistrées");
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Enregistrement impossible"); }
+    finally { setBusy(false); }
+  };
+
+  return <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-8">
     <header className="flex items-center justify-between gap-3"><Crumbs page="Campagnes e-mail" /><ThemeToggle /></header>
-    <div className="flex items-center gap-3"><Mail className="size-8 text-primary" /><h1 className="text-3xl font-semibold">Campagnes e-mail</h1><span className="ml-auto text-sm text-muted-foreground">Brevo</span></div>
-    <p className="text-sm text-muted-foreground">Choisissez un restaurant pour préparer sa campagne e-mail, envoyer un test et lancer les vagues d'envoi depuis sa page Clients.</p>
-    <div className="divide-y divide-border rounded-lg border border-border bg-card">
-      {restaurants.map((r) => (
-        <Link key={r.id} to="/espace/$slug/clients" params={{ slug: r.slug }} className="flex min-h-12 items-center gap-3 px-4 py-3 hover:bg-muted/50">
-          <span className="min-w-0 flex-1"><span className="block truncate font-medium">{r.name}</span><span className="block truncate text-sm text-muted-foreground">{r.city ?? "—"} · /{r.slug}</span></span>
-          {!r.active && <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">Inactive</span>}
-          <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-        </Link>
-      ))}
-      {!restaurants.length && <p className="px-4 py-6 text-sm text-muted-foreground">Aucun restaurant enregistré.</p>}
+    <div className="flex flex-wrap items-center gap-3"><Mail className="size-8 text-primary" /><div className="mr-auto"><h1 className="text-3xl font-semibold">Campagnes e-mail</h1><p className="text-sm text-muted-foreground">Une offre, ses conditions et ses envois, isolés pour chaque restaurant.</p></div><span className="rounded-full bg-muted px-3 py-1 text-sm text-muted-foreground">Brevo connecté</span></div>
+    <div className="grid items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
+      <nav aria-label="Restaurant de la campagne" className="max-h-72 space-y-1 overflow-y-auto rounded-xl border border-border bg-card p-2 lg:sticky lg:top-5 lg:max-h-[70vh]">
+        <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Restaurant</p>
+        {restaurants.map((r) => <button key={r.id} type="button" onClick={() => navigate({ search: { restaurant: r.slug } })} aria-pressed={selected?.id === r.id}
+          className={`flex min-h-12 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm ${selected?.id === r.id ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>
+          <Store className="size-4 shrink-0" /><span className="min-w-0 flex-1"><span className="block truncate font-medium">{r.name}</span><span className={`block truncate text-xs ${selected?.id === r.id ? "text-primary-foreground/80" : "text-muted-foreground"}`}>{r.city ?? "—"}</span></span>{selected?.id === r.id && <Check className="size-4" />}
+        </button>)}
+      </nav>
+      {!selected || !data ? <section className="rounded-xl border border-border bg-card p-8 text-sm text-muted-foreground">{selected ? "Chargement du restaurant…" : "Aucun restaurant enregistré."}</section> : <div className="min-w-0 space-y-5">
+        <section className="rounded-xl border border-border bg-card p-5">
+          <div className="mb-4 flex flex-wrap items-start gap-3"><div className="mr-auto"><p className="text-xs font-semibold uppercase tracking-wide text-primary">Étape 1 · Offre et conditions</p><h2 className="mt-1 text-2xl">{data.name}</h2></div><span className="flex items-center gap-2 rounded-full bg-muted px-3 py-1 text-sm"><Users className="size-4" />{data.customers.length} contact(s) consentant(s)</span></div>
+          <AutoDiscountsEditor campaign agency value={offers} targets={data.targets} onChange={(next) => setOffers(next.map((o) => ({ ...o, campaignOnly: true, channels: ["web"] })))} />
+          <div className="mt-4 flex justify-end border-t border-border pt-4"><Button className="min-h-12 w-full sm:w-auto" disabled={busy} onClick={save}><Save />{busy ? "Enregistrement…" : "Enregistrer les offres"}</Button></div>
+        </section>
+
+        {data.offers.length > 0 && <section className="space-y-4 rounded-xl border border-border bg-card p-5">
+          <div><p className="text-xs font-semibold uppercase tracking-wide text-primary">Étape 2 · Lien et aperçu</p><h2 className="mt-1 text-2xl">Présenter l’avantage, sans friction</h2></div>
+          <label className="block text-sm font-medium">Offre utilisée pour cette campagne
+            <select className="mt-1 h-12 w-full rounded-md border border-input bg-background px-3" value={selectedOfferId ?? ""} onChange={(e) => setSelectedOfferId(e.target.value)} aria-label="Offre utilisée pour cette campagne">
+              {data.offers.map((o) => <option key={o.id} value={o.id}>{o.name} · {discountLabel(o.kind, o.value)}{o.enabled ? "" : " · inactive"}</option>)}
+            </select>
+          </label>
+          {offer && <>
+            <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted p-3 text-sm"><CreditCard className="size-4 text-primary" /><span>{offer.paymentMethod === "card" ? "Carte bancaire uniquement : la remise suit le choix du paiement, sans bloquer la commande." : "Tous les moyens de paiement sont éligibles."}</span></div>
+            <div className="flex items-center gap-2"><code className="min-w-0 flex-1 break-all rounded-md border border-border px-3 py-2 text-xs">{link}</code><Button variant="outline" className="min-h-11" onClick={async () => { await navigator.clipboard.writeText(link); toast.success("Lien de l’offre copié"); }}><Copy />Copier le lien</Button></div>
+            <iframe title="Aperçu de l’e-mail de campagne" sandbox="" className="h-[620px] w-full rounded-xl border border-border bg-white" srcDoc={campaignHtml({
+              restaurant: data.name, subject: message.subject, body: message.body, ctaUrl: link, ctaLabel: "Voir le menu et commander", color: data.brand?.accent,
+              ...(offer.paymentMethod === "card" ? { paymentNote: `Remise ${discountLabel(offer.kind, offer.value)} appliquée avec le paiement par carte bancaire.` } : {}),
+              brand: { logoUrl: data.logo_url, address: data.address, city: data.city, phone: data.phone },
+            }).replace("{{params.greeting}}", "Bonjour Alexia,").replace("{{params.unsub}}", "#desabonnement")} />
+          </>}
+        </section>}
+
+        {offer?.enabled ? <section className="rounded-xl border border-border bg-card p-5">
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">Étape 3 · Destinataires et envoi</p>
+          <EmailCampaignPanel key={`${data.id}-${offer.id}`} restaurantId={data.id} targets={data.customers} draft={{ offerId: offer.id, subject: message.subject, body: message.body, ctaUrl: link, ctaLabel: "Voir le menu et commander" }} onContentChange={setMessage} />
+        </section> : data.offers.length > 0 ? <p role="status" className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">Activez l’offre sélectionnée et enregistrez-la pour préparer son envoi.</p> : null}
+      </div>}
     </div>
   </main>;
 }

@@ -1,4 +1,4 @@
-import { safeLocal } from "@/lib/safe-storage";
+import { safeLocal, safeSession } from "@/lib/safe-storage";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { unitPrice, type Selections } from "./menu";
 import { getCatalog, type Catalog } from "./catalogs";
@@ -24,13 +24,21 @@ type Ctx = {
   clear: () => void;
   count: number;
   subtotal: number;
+  campaignOfferId?: string | undefined;
   track: (step: CartStep, page: string, orderId?: string) => void;
   resetSession: () => void;
 };
 const CartCtx = createContext<Ctx | null>(null);
 
 /** Panier propre à chaque restaurant (stocké séparément sur l'appareil) */
-export function CartProvider({ restaurant, children }: { restaurant: Restaurant; children: ReactNode }) {
+export function CartProvider({ restaurant, offerId, children }: { restaurant: Restaurant; offerId?: string | undefined; children: ReactNode }) {
+  const [campaignOfferId, setCampaignOfferId] = useState<string | undefined>();
+  useEffect(() => {
+    const key = `campaign-offer-${restaurant.slug}`;
+    const next = offerId ?? safeSession.get(key) ?? undefined;
+    setCampaignOfferId(next);
+    if (next) safeSession.set(key, next);
+  }, [restaurant.slug, offerId]);
   const soldOut = useSoldOut(restaurant.id);
   const qr = useQrMode(restaurant.slug, restaurant.config.qr);
   const { data: options } = useOptionData(restaurant.id);
@@ -74,6 +82,7 @@ export function CartProvider({ restaurant, children }: { restaurant: Restaurant;
       lines,
       count: lines.reduce((s, l) => s + l.qty, 0),
       subtotal: Math.round(subtotal * 100) / 100,
+      campaignOfferId,
       add: (itemId, sel, qty = 1) => {
         const item = catalog.itemsById[itemId];
         if (!item) return;
@@ -91,7 +100,7 @@ export function CartProvider({ restaurant, children }: { restaurant: Restaurant;
       track,
       resetSession,
     };
-  }, [lines, restaurant, catalog, qr, rawSubtotal, track, resetSession]);
+  }, [lines, restaurant, catalog, qr, rawSubtotal, campaignOfferId, track, resetSession]);
   return <CartCtx.Provider value={value}>{children}</CartCtx.Provider>;
 }
 

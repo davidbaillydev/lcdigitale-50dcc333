@@ -12,6 +12,9 @@ import { featuresOf } from "@/lib/features";
 import { useEmbedMode, useEmbedReady, useEmbedResize, useEmbedEscape, pendingOrderKey, postToParent } from "@/lib/embed";
 
 export const Route = createFileRoute("/$slug")({
+  validateSearch: (search: Record<string, unknown>): { offre?: string | undefined } => ({
+    offre: typeof search["offre"] === "string" && /^[a-z0-9-]{1,30}$/.test(search["offre"]) ? search["offre"] : undefined,
+  }),
   loader: async ({ params, context }) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const queryClient = (context as any).queryClient as import("@tanstack/react-query").QueryClient | undefined;
@@ -42,6 +45,7 @@ export const Route = createFileRoute("/$slug")({
 function Layout() {
   const { restaurant } = Route.useLoaderData();
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const { offre } = Route.useSearch();
   const embedFeatureOn = restaurant ? featuresOf(restaurant.enabled_features).embed : true;
   // Détecte une ouverture en iframe même quand le module est désactivé (écran d'indisponibilité).
   const staffScreen = /\/(borne|cuisine)(\/|$)/.test(path);
@@ -54,7 +58,7 @@ function Layout() {
   if (!staffScreen && embedRequested && !embedFeatureOn) return <EmbedUnavailable restaurant={restaurant} />;
   return (
     <BrandTheme brand={restaurant.brand}>
-      <MoneyProvider currency={currencyOf(restaurant)}><CartProvider restaurant={restaurant}>
+      <MoneyProvider currency={currencyOf(restaurant)}><CartProvider restaurant={restaurant} offerId={offre}>
         <div {...(embed ? { "data-embed": "1" } : {})} className={embed ? "embed-compact" : undefined}>
           {embed && <EmbedCartReset slug={restaurant.slug} />}
           <Outlet />

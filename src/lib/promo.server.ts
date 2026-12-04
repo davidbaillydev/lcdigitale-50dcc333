@@ -5,7 +5,7 @@ export type DiscountResult = { discount: number; code: string | null; label: str
 /** Calcule la remise côté serveur : code promo prioritaire, sinon la meilleure entre remises automatiques et offre de premier achat (non cumulables). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function resolveDiscount(db: any, r: { id: string; config: { marketing?: Marketing } }, subtotal: number,
-  opts: { code?: string | null | undefined; email?: string | null | undefined; phone?: string | null | undefined; channel: "web" | "kiosk"; lines?: { id: string; total: number }[] | undefined; categoryIdOf?: ((itemId: string) => string | undefined) | undefined; mode?: OrderModeKey | undefined; now?: Date | undefined }): Promise<DiscountResult> {
+  opts: { code?: string | null | undefined; email?: string | null | undefined; phone?: string | null | undefined; channel: "web" | "kiosk"; lines?: { id: string; total: number }[] | undefined; categoryIdOf?: ((itemId: string) => string | undefined) | undefined; mode?: OrderModeKey | undefined; now?: Date | undefined; offerId?: string | undefined; paymentMethod?: "card" | "other" | undefined }): Promise<DiscountResult> {
   const code = opts.code ? normalizeCode(opts.code) : "";
   if (code) {
     const { data: p } = await db.from("restaurant_promo_codes").select("*").eq("restaurant_id", r.id).eq("code", code).maybeSingle();
@@ -22,7 +22,7 @@ export async function resolveDiscount(db: any, r: { id: string; config: { market
     return { discount: computeDiscount(p.kind as DiscountKind, Number(p.value), base), code, label: `Code ${code} (${discountLabel(p.kind, Number(p.value))})` };
   }
   const auto = bestAutoDiscount(r.config.marketing?.autoDiscounts, { subtotal, mode: opts.mode, channel: opts.channel, now: opts.now ?? new Date(),
-    lines: opts.lines ?? [], categoryIdOf: opts.categoryIdOf ?? (() => undefined) });
+    lines: opts.lines ?? [], categoryIdOf: opts.categoryIdOf ?? (() => undefined), offerId: opts.offerId, paymentMethod: opts.paymentMethod });
   const autoRes: DiscountResult = auto ? { discount: auto.discount, code: `AUTO-${auto.id}`.slice(0, 40), label: auto.label } : { discount: 0, code: null, label: "" };
   const first = await firstOrderDiscount(db, r, subtotal, opts);
   return first.discount > autoRes.discount ? first : autoRes;

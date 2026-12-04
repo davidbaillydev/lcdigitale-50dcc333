@@ -3,6 +3,9 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { greetingText } from "@/lib/email-templates";
 import { selectWave, waveSizeSchema } from "@/lib/campaign-waves";
+import { autoDiscountSchema } from "@/lib/marketing.functions";
+import { campaignOffer, campaignOfferUrl, discountLabel, type AutoDiscount, type Marketing } from "@/lib/promo";
+import { normalizePublicOrigin } from "@/lib/whatsapp-access";
 
 const GATEWAY = "https://connector-gateway.lovable.dev/brevo";
 const SENDER = { email: "contact@lcdigitale.fr" };
@@ -15,10 +18,68 @@ const schema = z.object({
   ctaUrl: z.string().url().max(300).optional().or(z.literal("")),
   ctaLabel: z.string().trim().max(40).optional(),
   origin: z.string().url().max(200).regex(/^https?:\/\/[^/]+$/),
+  offerId: z.string().regex(/^[a-z0-9-]{1,30}$/).optional(),
   testEmail: z.string().email().max(255).optional(),
   waveSize: waveSizeSchema,
   campaignId: z.string().uuid(),
 });
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function assertAgency(supabase: any, userId: string) {
+  const { data } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+  if (!data) throw new Error("Réservé à l'agence");
+}
+
+export type CampaignRestaurant = {
+  id: string; slug: string; name: string; city: string | null;
+  brand: { accent?: string } | null; logo_url: string | null; address: string | null; phone: string | null;
+  offers: AutoDiscount[];
+  targets: { id: string; label: string; items: { id: string; name: string }[] }[];
+  customers: { id: string; name: string | null; email: string | null }[];
+};
+
+/** Espace agence isolé par restaurant : offres e-mail, conditions et seuls contacts consentants. */
+export const getCampaignRestaurant = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ restaurantId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }): Promise<CampaignRestaurant> => {
+    await assertAgency(context.supabase, context.userId);
+    const [{ data: r, error }, { data: customers, error: customerError }] = await Promise.all([
+      context.supabase.from("restaurants").select("id, slug, name, city, brand, logo_url, address, phone, config, menu, menu_key").eq("id", data.restaurantId).single(),
+      context.supabase.from("restaurant_customers").select("id, name, email").eq("restaurant_id", data.restaurantId).eq("marketing_consent", true).not("email", "is", null).order("created_at", { ascending: false }).limit(5000),
+    ]);
+    if (error || !r) throw new Error("Restaurant introuvable");
+    if (customerError) throw new Error(customerError.message);
+    const { getCatalog } = await import("./catalogs");
+    const marketing = (r.config as { marketing?: Marketing } | null)?.marketing;
+    return {
+      id: r.id, slug: r.slug, name: r.name, city: r.city, brand: r.brand as CampaignRestaurant["brand"], logo_url: r.logo_url, address: r.address, phone: r.phone,
+      offers: (marketing?.autoDiscounts ?? []).filter((a) => a.campaignOnly),
+      targets: getCatalog(r as unknown as Parameters<typeof getCatalog>[0]).categories.map((c) => ({ id: c.id, label: c.label, items: c.items.map((i) => ({ id: i.id, name: i.name })) })),
+      customers: customers ?? [],
+    };
+  });
+
+/** Enregistre les offres e-mail du restaurant sans réécrire ses autres promotions. */
+export const saveCampaignOffers = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ restaurantId: z.string().uuid(), offers: z.array(autoDiscountSchema).max(30) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAgency(context.supabase, context.userId);
+    for (const offer of data.offers) if (!offer.name.trim() || offer.value <= 0 || (offer.kind === "percent" && offer.value > 100)) throw new Error("Chaque offre doit avoir un nom et un montant valide (100 % maximum).");
+    if (new Set(data.offers.map((o) => o.id)).size !== data.offers.length) throw new Error("Deux offres utilisent le même identifiant.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: r, error: readError } = await supabaseAdmin.from("restaurants").select("config").eq("id", data.restaurantId).single();
+    if (readError || !r) throw new Error("Restaurant introuvable");
+    const config = (r.config ?? {}) as Record<string, unknown>;
+    const marketing = ((config["marketing"] ?? {}) as Marketing);
+    const offers = data.offers.map((offer) => ({ ...offer, campaignOnly: true, channels: ["web"] } as AutoDiscount));
+    const autoDiscounts = [...(marketing.autoDiscounts ?? []).filter((a) => !a.campaignOnly), ...offers];
+    if (autoDiscounts.length > 30) throw new Error("Le nombre maximal de remises est atteint.");
+    const { error } = await supabaseAdmin.from("restaurants").update({ config: { ...config, marketing: { ...marketing, autoDiscounts } } }).eq("id", data.restaurantId);
+    if (error) throw new Error(error.message);
+    return { ok: true, offers };
+  });
 
 async function brevo(body: unknown) {
   const res = await fetch(`${GATEWAY}/smtp/email`, {
@@ -51,14 +112,24 @@ export const sendCampaign = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => schema.parse(d))
   .handler(async ({ data, context }) => {
-    const { data: ok } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
-    if (!ok) throw new Error("Réservé à l'agence");
+    await assertAgency(context.supabase, context.userId);
     if (!process.env["BREVO_API_KEY"]) throw new Error("Brevo n'est pas connecté.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { campaignHtml, unsubToken } = await import("./campaign.server");
-    const { data: r } = await supabaseAdmin.from("restaurants").select("name, email, brand, logo_url, address, city, phone").eq("id", data.restaurantId).single();
+    const { data: r } = await supabaseAdmin.from("restaurants").select("name, slug, email, brand, logo_url, address, city, phone, config").eq("id", data.restaurantId).single();
     if (!r) throw new Error("Restaurant introuvable");
-    const html = campaignHtml({ restaurant: r.name, body: data.body, ctaUrl: data.ctaUrl || undefined, ctaLabel: data.ctaLabel, color: (r.brand as { accent?: string })?.accent, subject: data.subject, brand: { logoUrl: r.logo_url, address: r.address, city: r.city, phone: r.phone } });
+    const marketing = (r.config as { marketing?: Marketing } | null)?.marketing;
+    const offer = data.offerId ? campaignOffer(marketing, data.offerId) : undefined;
+    if (data.offerId && (!offer?.enabled || !offer.value)) throw new Error("Cette offre est inactive ou n'existe plus. Enregistrez-la avant l’envoi.");
+    let publicOrigin = normalizePublicOrigin(data.origin);
+    if (offer) {
+      const { data: setting } = await supabaseAdmin.from("agency_settings").select("value").eq("key", "public_domain").maybeSingle();
+      publicOrigin = normalizePublicOrigin(typeof setting?.value === "string" ? setting.value : null);
+    }
+    const ctaUrl = offer ? campaignOfferUrl(publicOrigin, r.slug, offer.id) : (data.ctaUrl || undefined);
+    const html = campaignHtml({ restaurant: r.name, body: data.body, ctaUrl, ctaLabel: data.ctaLabel, color: (r.brand as { accent?: string })?.accent, subject: data.subject,
+      ...(offer?.paymentMethod === "card" ? { paymentNote: `Remise ${discountLabel(offer.kind, offer.value)} appliquée avec le paiement par carte bancaire.` } : {}),
+      brand: { logoUrl: r.logo_url, address: r.address, city: r.city, phone: r.phone } });
     const base = { sender: { ...SENDER, name: r.name }, ...(r.email ? { replyTo: { email: r.email, name: r.name } } : {}), subject: data.subject, htmlContent: html };
 
     if (data.testEmail) {
@@ -66,11 +137,11 @@ export const sendCampaign = createServerFn({ method: "POST" })
       const email = account.user?.email;
       if (accountError || !email || !account.user?.email_confirmed_at || email.toLowerCase() !== data.testEmail.toLowerCase()) throw new Error("Le test doit être envoyé à votre propre adresse agence vérifiée.");
       const sample = (await firstNameOfTarget(data.restaurantId, data.customerIds)) ?? "Alexia";
-      await brevo({ ...base, subject: `[TEST] ${data.subject}`, to: [{ email }], params: { greeting: greetingText(sample), unsub: `${data.origin}/desabonnement` } });
+      await brevo({ ...base, subject: `[TEST] ${data.subject}`, to: [{ email }], params: { greeting: greetingText(sample), unsub: `${offer ? publicOrigin : data.origin}/desabonnement` } });
       return { sent: 1, test: true };
     }
 
-    const payload = { subject: data.subject, body: data.body, ctaUrl: data.ctaUrl || "", ctaLabel: data.ctaLabel ?? "", origin: data.origin };
+    const payload = { subject: data.subject, body: data.body, ctaUrl: ctaUrl || "", ctaLabel: data.ctaLabel ?? "", origin: offer ? publicOrigin : data.origin, ...(offer ? { offerId: offer.id } : {}) };
     const { error: initError } = await supabaseAdmin.from("restaurant_campaign_waves").upsert({
       id: data.campaignId, restaurant_id: data.restaurantId, payload,
       remaining_ids: [...new Set(data.customerIds)], created_by: context.userId,
@@ -102,7 +173,7 @@ export const sendCampaign = createServerFn({ method: "POST" })
         submitted = true;
         await brevo({ ...base, messageVersions: recipients.map((c) => ({
           to: [{ email: c.email, ...(c.name ? { name: c.name } : {}) }],
-          params: { greeting: greetingText(c.name), unsub: `${data.origin}/desabonnement?c=${c.id}&t=${unsubToken(c.id)}` },
+          params: { greeting: greetingText(c.name), unsub: `${offer ? publicOrigin : data.origin}/desabonnement?c=${c.id}&t=${unsubToken(c.id)}` },
         })) });
       }
       const totalSent = campaign.sent + recipients.length;

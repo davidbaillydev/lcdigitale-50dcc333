@@ -45,10 +45,15 @@ export function promoLines(
 
 /** Remise automatique sans code : toutes les conditions renseignées doivent être remplies (vide = sans condition). */
 export type OrderModeKey = "delivery" | "pickup" | "dine_in";
+export type DiscountPayment = "all" | "card";
 export type AutoDiscount = {
   id: string; enabled: boolean; name: string; kind: DiscountKind; value: number;
   minOrder?: number; modes?: OrderModeKey[]; channels?: ("web" | "kiosk")[];
   scope?: PromoScope; days?: number[]; start?: string; end?: string;
+  /** Tous les paiements par défaut ; « card » exige une CB en ligne ou sur TPE. */
+  paymentMethod?: DiscountPayment;
+  /** Offre d'e-mail : inactive sans le paramètre du lien de campagne. */
+  campaignOnly?: boolean;
 };
 
 /** Jour (0 = dimanche) et minutes depuis minuit, heure de Paris. */
@@ -74,10 +79,13 @@ export function inAutoWindow(a: Pick<AutoDiscount, "days" | "start" | "end">, no
 export function bestAutoDiscount(rules: AutoDiscount[] | undefined, ctx: {
   subtotal: number; mode?: OrderModeKey | undefined; channel: "web" | "kiosk"; now: Date;
   lines: { id: string; total: number }[]; categoryIdOf: (itemId: string) => string | undefined;
+  offerId?: string | undefined; paymentMethod?: "card" | "other" | undefined;
 }): { discount: number; label: string; id: string } | null {
   let best: { discount: number; label: string; id: string } | null = null;
   for (const a of rules ?? []) {
     if (!a.enabled || a.value <= 0) continue;
+    if (a.campaignOnly && ctx.offerId !== a.id) continue;
+    if (a.paymentMethod === "card" && ctx.paymentMethod !== "card") continue;
     if (ctx.subtotal < (a.minOrder ?? 0)) continue;
     if (a.modes?.length && (!ctx.mode || !a.modes.includes(ctx.mode))) continue;
     if (a.channels?.length && !a.channels.includes(ctx.channel)) continue;
@@ -88,4 +96,15 @@ export function bestAutoDiscount(rules: AutoDiscount[] | undefined, ctx: {
     if (d > 0 && (!best || d > best.discount)) best = { discount: d, id: a.id, label: `${a.name || "Remise"} (${discountLabel(a.kind, a.value)})` };
   }
   return best;
+}
+
+/** Offre de campagne activée uniquement par un identifiant de lien valide. */
+export function campaignOffer(marketing: Marketing | undefined, offerId: string | undefined) {
+  if (!offerId || !/^[a-z0-9-]{1,30}$/.test(offerId)) return undefined;
+  return marketing?.autoDiscounts?.find((a) => a.id === offerId && a.campaignOnly === true);
+}
+
+/** Lien sans code : l'identifiant ne contient ni contact ni information privée. */
+export function campaignOfferUrl(origin: string, slug: string, offerId: string) {
+  return `${origin.replace(/\/+$/, "")}/${encodeURIComponent(slug)}?offre=${encodeURIComponent(offerId)}`;
 }

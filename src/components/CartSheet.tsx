@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useCart } from "@/lib/cart";
 import { CartSuggestions } from "@/components/CartSuggestions";
 import { selectedExtras, selectionLines, unitPrice } from "@/lib/menu";
+import { bestAutoDiscount, campaignOffer } from "@/lib/promo";
 
 export function CartLines() {
   const euro = useMoney();
@@ -39,7 +40,13 @@ export function CartLines() {
 
 export function CartSheet() {
   const euro = useMoney();
-  const { count, subtotal, restaurant } = useCart();
+  const { count, subtotal, restaurant, campaignOfferId, lines, catalog } = useCart();
+  const offer = campaignOffer(restaurant.config.marketing, campaignOfferId);
+  const preview = offer?.enabled ? bestAutoDiscount([{ ...offer, modes: [], paymentMethod: "all" }], {
+    subtotal, channel: "web", now: new Date(), offerId: offer.id, paymentMethod: "card",
+    lines: lines.flatMap((l) => { const item = catalog.itemsById[l.itemId]; return item ? [{ id: l.itemId, total: Math.round(unitPrice(item, l.sel) * l.qty * 100) / 100 }] : []; }),
+    categoryIdOf: (id) => catalog.categories.find((c) => c.items.some((i) => i.id === id))?.id,
+  }) : null;
   return (
     <Sheet>
       <SheetTrigger asChild>
@@ -52,9 +59,14 @@ export function CartSheet() {
         <SheetHeader><SheetTitle className="font-display text-3xl">Votre panier</SheetTitle></SheetHeader>
         <div className="flex-1 overflow-y-auto px-4"><CartLines /><CartSuggestions className="pb-4" /></div>
         <div className="space-y-3 border-t border-border p-4">
+          {offer?.enabled && <div className="rounded-lg border border-primary/30 bg-primary/10 p-3 text-sm">
+            <p className="font-semibold text-primary">{offer.name} · offre activée</p>
+            {preview && <div className="mt-1 flex items-center justify-between gap-3"><span><span className="mr-2 text-muted-foreground line-through">{euro(subtotal)}</span><b>{euro(Math.max(0, subtotal - preview.discount))}</b></span><span className="font-semibold text-primary">-{euro(preview.discount)}</span></div>}
+            {offer.paymentMethod === "card" && <p className="mt-1 text-xs text-muted-foreground">Remise incluse avec le paiement par carte.</p>}
+          </div>}
           <div className="flex justify-between font-semibold"><span>Sous-total</span><span>{euro(subtotal)}</span></div>
           <Button asChild size="lg" className="w-full font-semibold" disabled={!count}>
-            <Link to="/$slug/commande" params={{ slug: restaurant.slug }}>Commander</Link>
+            <Link to="/$slug/commande" params={{ slug: restaurant.slug }} search={{ offre: campaignOfferId }}>Commander</Link>
           </Button>
         </div>
       </SheetContent>

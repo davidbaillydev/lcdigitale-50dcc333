@@ -31,4 +31,24 @@ describe("remises automatiques", () => {
     const r = bestAutoDiscount([{ ...base, value: 5 }, { ...base, id: "b", value: 20, enabled: false }, { ...base, id: "c", kind: "fixed", value: 6, minOrder: 30, modes: ["pickup"], days: [2], start: "11:00", end: "16:00" }], ctx());
     expect(r?.id).toBe("c"); expect(r?.discount).toBe(6);
   });
+  it("conserve tous les paiements par défaut", () => {
+    expect(bestAutoDiscount([base], ctx({ paymentMethod: "other" }))?.discount).toBe(4);
+    expect(bestAutoDiscount([{ ...base, paymentMethod: "all" }], ctx({ paymentMethod: "card" }))?.discount).toBe(4);
+  });
+  it("applique la condition CB uniquement avec une carte, sans bloquer un autre paiement", () => {
+    const rule = { ...base, paymentMethod: "card" as const };
+    expect(bestAutoDiscount([rule], ctx({ paymentMethod: "card" }))?.discount).toBe(4);
+    expect(bestAutoDiscount([rule], ctx({ paymentMethod: "other" }))).toBeNull();
+  });
+  it("active une offre e-mail uniquement avec son identifiant de lien", () => {
+    const rule = { ...base, campaignOnly: true };
+    expect(bestAutoDiscount([rule], ctx())).toBeNull();
+    expect(bestAutoDiscount([rule], ctx({ offerId: "autre" }))).toBeNull();
+    expect(bestAutoDiscount([rule], ctx({ offerId: "a" }))?.discount).toBe(4);
+  });
+  it("cumule le lien et la condition CB pour une campagne en ligne", () => {
+    const rule = { ...base, campaignOnly: true, paymentMethod: "card" as const };
+    expect(bestAutoDiscount([rule], ctx({ offerId: "a", paymentMethod: "other" }))).toBeNull();
+    expect(bestAutoDiscount([rule], ctx({ offerId: "a", paymentMethod: "card" }))?.discount).toBe(4);
+  });
 });
