@@ -79,7 +79,12 @@ function Page() {
     <header className="flex items-center justify-between gap-3"><Crumbs page="Campagnes e-mail" /><ThemeToggle /></header>
     <div className="flex flex-wrap items-center gap-3"><Mail className="size-8 text-primary" /><div className="mr-auto"><h1 className="text-3xl font-semibold">Campagnes e-mail</h1><p className="text-sm text-muted-foreground">Une offre, ses conditions et ses envois, isolés pour chaque restaurant.</p></div><span className="rounded-full bg-muted px-3 py-1 text-sm text-muted-foreground">Brevo connecté</span></div>
     <div className="grid items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
-      <nav aria-label="Restaurant de la campagne" className="max-h-72 space-y-1 overflow-y-auto rounded-xl border border-border bg-card p-2 lg:sticky lg:top-5 lg:max-h-[70vh]">
+      <label className="space-y-2 text-sm font-medium lg:hidden">Restaurant de la campagne
+        <select className="h-12 w-full rounded-md border border-input bg-background px-3" value={selected?.slug ?? ""} onChange={(e) => navigate({ search: { restaurant: e.target.value } })} aria-label="Restaurant de la campagne sur mobile">
+          {restaurants.map((r) => <option key={r.id} value={r.slug}>{r.name}{r.city ? ` · ${r.city}` : ""}</option>)}
+        </select>
+      </label>
+      <nav aria-label="Restaurant de la campagne" className="hidden space-y-1 overflow-y-auto rounded-xl border border-border bg-card p-2 lg:sticky lg:top-5 lg:block lg:max-h-[70vh]">
         <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Restaurant</p>
         {restaurants.map((r) => <button key={r.id} type="button" onClick={() => navigate({ search: { restaurant: r.slug } })} aria-pressed={selected?.id === r.id}
           className={`flex min-h-12 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm ${selected?.id === r.id ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>

@@ -97,6 +97,7 @@ export function EmailCampaignPanel({ restaurantId, targets, draft, onContentChan
               setCampaignId(w.id); attemptId.current = w.id;
               setSubject(String(payload["subject"] ?? "")); setBody(String(payload["body"] ?? ""));
               setCtaUrl(String(payload["ctaUrl"] ?? "")); setCtaLabel(String(payload["ctaLabel"] ?? ""));
+              onContentChange?.({ subject: String(payload["subject"] ?? ""), body: String(payload["body"] ?? "") });
             }}>{w.state === "idle" ? "Reprendre" : "Consulter"}</Button>
           </div>;
         })}

@@ -42,7 +42,7 @@ export function CartSheet() {
   const euro = useMoney();
   const { count, subtotal, restaurant, campaignOfferId, lines, catalog } = useCart();
   const offer = campaignOffer(restaurant.config.marketing, campaignOfferId);
-  const preview = offer?.enabled ? bestAutoDiscount([{ ...offer, modes: [], paymentMethod: "all" }], {
+  const preview = offer?.enabled && !offer.modes?.length ? bestAutoDiscount([{ ...offer, modes: [], paymentMethod: "all" }], {
     subtotal, channel: "web", now: new Date(), offerId: offer.id, paymentMethod: "card",
     lines: lines.flatMap((l) => { const item = catalog.itemsById[l.itemId]; return item ? [{ id: l.itemId, total: Math.round(unitPrice(item, l.sel) * l.qty * 100) / 100 }] : []; }),
     categoryIdOf: (id) => catalog.categories.find((c) => c.items.some((i) => i.id === id))?.id,

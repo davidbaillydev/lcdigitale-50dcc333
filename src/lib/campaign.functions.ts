@@ -44,12 +44,17 @@ export const getCampaignRestaurant = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ restaurantId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }): Promise<CampaignRestaurant> => {
     await assertAgency(context.supabase, context.userId);
-    const [{ data: r, error }, { data: customers, error: customerError }] = await Promise.all([
-      context.supabase.from("restaurants").select("id, slug, name, city, brand, logo_url, address, phone, config, menu, menu_key").eq("id", data.restaurantId).single(),
-      context.supabase.from("restaurant_customers").select("id, name, email").eq("restaurant_id", data.restaurantId).eq("marketing_consent", true).not("email", "is", null).order("created_at", { ascending: false }).limit(5000),
-    ]);
+    const { data: r, error } = await context.supabase.from("restaurants").select("id, slug, name, city, brand, logo_url, address, phone, config, menu, menu_key").eq("id", data.restaurantId).single();
     if (error || !r) throw new Error("Restaurant introuvable");
-    if (customerError) throw new Error(customerError.message);
+    const customers: CampaignRestaurant["customers"] = [];
+    for (let from = 0; from < 5000; from += 1000) {
+      const { data: page, error: customerError } = await context.supabase.from("restaurant_customers").select("id, name, email")
+        .eq("restaurant_id", data.restaurantId).eq("marketing_consent", true).not("email", "is", null)
+        .order("created_at", { ascending: false }).range(from, from + 999);
+      if (customerError) throw new Error(customerError.message);
+      customers.push(...(page ?? []));
+      if (!page || page.length < 1000) break;
+    }
     const { getCatalog } = await import("./catalogs");
     const marketing = (r.config as { marketing?: Marketing } | null)?.marketing;
     return {
