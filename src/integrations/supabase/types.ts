@@ -360,6 +360,109 @@ export type Database = {
         }
         Relationships: []
       }
+      loyalty_accounts: {
+        Row: {
+          balance: number
+          card_token_hash: string | null
+          consent_at: string
+          created_at: string
+          email: string | null
+          id: string
+          last_activity_at: string
+          name: string | null
+          phone_key: string
+          restaurant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          balance?: number
+          card_token_hash?: string | null
+          consent_at?: string
+          created_at?: string
+          email?: string | null
+          id?: string
+          last_activity_at?: string
+          name?: string | null
+          phone_key: string
+          restaurant_id: string
+        }
+        Update: {
+          balance?: number
+          card_token_hash?: string | null
+          consent_at?: string
+          created_at?: string
+          email?: string | null
+          id?: string
+          last_activity_at?: string
+          name?: string | null
+          phone_key?: string
+          restaurant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "loyalty_accounts_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      loyalty_ledger: {
+        Row: {
+          account_id: string
+          actor_id: string | null
+          created_at: string
+          id: string
+          kind: string
+          note: string
+          order_id: string | null
+          points: number
+          ref: string
+          restaurant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          note?: string
+          order_id?: string | null
+          points: number
+          ref?: string
+          restaurant_id: string
+        }
+        Update: {
+          account_id?: string
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          note?: string
+          order_id?: string | null
+          points?: number
+          ref?: string
+          restaurant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "loyalty_ledger_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "loyalty_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "loyalty_ledger_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       menu_stock: {
         Row: {
           item_id: string
@@ -726,6 +829,9 @@ export type Database = {
           is_test: boolean
           items: NonNullable<Json>
           last_name: string | null
+          loyalty_account_id: string | null
+          loyalty_discount: number
+          loyalty_points_used: number
           missed_at: string | null
           missed_processed_at: string | null
           mode: string
@@ -798,6 +904,9 @@ export type Database = {
           is_test?: boolean
           items: NonNullable<Json>
           last_name?: string | null
+          loyalty_account_id?: string | null
+          loyalty_discount?: number
+          loyalty_points_used?: number
           missed_at?: string | null
           missed_processed_at?: string | null
           mode: string
@@ -869,6 +978,9 @@ export type Database = {
           is_test?: boolean
           items?: NonNullable<Json>
           last_name?: string | null
+          loyalty_account_id?: string | null
+          loyalty_discount?: number
+          loyalty_points_used?: number
           missed_at?: string | null
           missed_processed_at?: string | null
           mode?: string
@@ -920,6 +1032,13 @@ export type Database = {
             columns: ["driver_id"]
             isOneToOne: false
             referencedRelation: "restaurant_drivers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_loyalty_account_id_fkey"
+            columns: ["loyalty_account_id"]
+            isOneToOne: false
+            referencedRelation: "loyalty_accounts"
             referencedColumns: ["id"]
           },
           {
@@ -2790,6 +2909,22 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      loyalty_apply: {
+        Args: {
+          _account: string
+          _actor: string
+          _kind: string
+          _note: string
+          _order: string
+          _points: number
+          _ref: string
+        }
+        Returns: number
+      }
+      loyalty_expire_inactive: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       next_order_service: {
         Args: { _now: string; _opening: Json }

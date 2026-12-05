@@ -27,6 +27,9 @@ import { BrandLogo } from "@/lib/brand";
 import { ThemeToggle } from "@/lib/theme";
 import { RestaurantBanner } from "@/components/RestaurantBanner";
 import { PromoCodeField, type AppliedDiscount } from "@/components/PromoCodeField";
+import { KioskLoyaltyField } from "@/components/KioskLoyaltyField";
+import { useLoyaltyCard } from "@/hooks/use-loyalty-card";
+import { loyaltyRedemption } from "@/lib/loyalty";
 import { announcementText, promoLines } from "@/lib/promo";
 import { isSimple, useSuggestions } from "@/components/CartSuggestions";
 import { assertItemAvailable, isItemAvailable, itemScheduleLabel } from "@/lib/shop";
@@ -103,7 +106,11 @@ function Kiosk() {
   const [warn, setWarn] = useState(false);
   const [promo, setPromo] = useState<{ d: AppliedDiscount | null; code?: string | undefined }>({ d: null });
   const serviceFee = computeServiceFee(restaurant.config.serviceFee, subtotal, "kiosk");
-  const toPay = Math.round((subtotal - (promo.d?.discount ?? 0) + serviceFee) * 100) / 100;
+  const loyaltyOn = featuresOf(restaurant.enabled_features).loyalty;
+  const [loyaltyToken, setLoyaltyToken] = useState<string | null>(null);
+  const { card: loyaltyCard } = useLoyaltyCard(restaurant.slug, loyaltyOn, loyaltyToken);
+  const loyaltyRed = loyaltyCard ? loyaltyRedemption(loyaltyCard.points, subtotal - (promo.d?.discount ?? 0), loyaltyCard.settings, promo.d?.discount ?? 0) : null;
+  const toPay = Math.round((subtotal - (promo.d?.discount ?? 0) - (loyaltyRed?.discount ?? 0) + serviceFee) * 100) / 100;
   const announce = announcementText(restaurant.config);
   const last = useRef(Date.now());
   const checkTerminal = useServerFn(kioskTerminalAvailable);
@@ -183,7 +190,7 @@ function Kiosk() {
   useKioskLock();
   const reset = useCallback(() => {
     tickets.current.clear();
-    clear(); setItem(null); setResult(null); setError(null); setWarn(false); setPromo({ d: null });
+    clear(); setItem(null); setResult(null); setError(null); setWarn(false); setPromo({ d: null }); setLoyaltyToken(null);
     setCat(catalog.categories[0]?.id ?? ""); setExcluded([]); setAllergyOpen(false); setStep("welcome");
   }, [clear, catalog]);
 
@@ -215,7 +222,7 @@ function Kiosk() {
   const payQr = async () => {
     setBusy(true); setError(null);
     try {
-      const row = await send({ data: { restaurant: restaurant.slug, mode, payment_method: "qr", kiosk_id: kioskId, ...(promo.code ? { promo_code: promo.code } : {}), lines: lines.map((l) => ({ itemId: l.itemId, qty: l.qty, sel: l.sel })) } });
+      const row = await send({ data: { restaurant: restaurant.slug, mode, payment_method: "qr", kiosk_id: kioskId, ...(promo.code ? { promo_code: promo.code } : {}), ...(loyaltyToken ? { loyalty_card: loyaltyToken } : {}), lines: lines.map((l) => ({ itemId: l.itemId, qty: l.qty, sel: l.sel })) } });
       tickets.current.set(row.order_number, row as unknown as TicketOrder);
       try {
         const { url } = await startQr({ data: { orderId: row.id, origin: window.location.origin } });
@@ -236,7 +243,7 @@ function Kiosk() {
   const pay = async (payment_method: "counter" | "card_terminal") => {
     setBusy(true); setError(null);
     try {
-      const row = await send({ data: { restaurant: restaurant.slug, mode, payment_method, kiosk_id: kioskId, ...(promo.code ? { promo_code: promo.code } : {}), lines: lines.map((l) => ({ itemId: l.itemId, qty: l.qty, sel: l.sel })) } });
+      const row = await send({ data: { restaurant: restaurant.slug, mode, payment_method, kiosk_id: kioskId, ...(promo.code ? { promo_code: promo.code } : {}), ...(loyaltyToken ? { loyalty_card: loyaltyToken } : {}), lines: lines.map((l) => ({ itemId: l.itemId, qty: l.qty, sel: l.sel })) } });
       tickets.current.set(row.order_number, row as unknown as TicketOrder);
       if (payment_method === "card_terminal" && (terminal || cardOnly)) track("payment_pending", "Paiement TPE"); else track("completed", "Commande comptoir validée", row.id);
       clear(); last.current = Date.now();
@@ -421,6 +428,7 @@ function Kiosk() {
           <div className="w-full max-w-2xl">
             <PromoCodeField lines={promoLines(catalog, lines, unitPrice)} large slug={restaurant.slug} subtotal={subtotal} channel="kiosk" mode={mode} onChange={(d, code) => setPromo({ d, code })} />
           </div>
+          {loyaltyOn && <div className="w-full max-w-2xl"><KioskLoyaltyField token={loyaltyToken} onToken={setLoyaltyToken} summary={!loyaltyCard ? "Carte introuvable" : loyaltyRed ? `Cagnotte utilisée : -${euro(loyaltyRed.discount)}` : `Cagnotte : ${euro(loyaltyCard.value)} (${loyaltyCard.points} pts)`} /></div>}
           {promo.d && <p className="text-2xl text-primary">{promo.d.label} : -{euro(promo.d.discount)}</p>}
           {serviceFee > 0 && <p className="text-2xl">{serviceFeeLabel(restaurant.config.serviceFee)} : {euro(serviceFee)}</p>}
           <p className="text-3xl">Total : <span className="font-display text-primary">{euro(toPay)}</span></p>

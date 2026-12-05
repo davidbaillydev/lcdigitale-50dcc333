@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { trackingAccess, retainTrackingAccess } from "@/lib/order-tracking-access";
 import { hasAcceptanceDeadline } from "@/lib/order-acceptance";
 import { AcceptCountdown } from "@/components/AcceptCountdown";
+import { LoyaltyEnroll } from "@/components/LoyaltyEnroll";
 import { checkOrderDeadline } from "@/lib/order-deadline.functions";
 
 export const Route = createFileRoute("/$slug/suivi/$id")({
@@ -159,6 +160,7 @@ function Tracking() {
         {data.status === "new" && hasAcceptanceDeadline(data) && data.accept_deadline && <AcceptCountdown className="mt-4" deadline={data.accept_deadline} label="En attente de validation par le restaurant" onExpire={() => { const access = trackingAccess(data.id); void expireCheck({ data: { orderId: data.id, ...(access ? { access } : {}) } }).catch(() => null).finally(() => refetch()); }} />}
         {!data.is_test && !["done", "cancelled"].includes(data.status) && <PushOptIn orderId={data.id} />}
         {!data.is_test && currency === "EUR" && ["accepted", "preparing", "ready", "delivering", "done"].includes(data.status) && <InvoiceDownload orderId={data.id} />}
+        {data.loyalty && data.restaurants?.slug && data.status !== "cancelled" && <LoyaltyEnroll orderId={data.id} slug={data.restaurants.slug} />}
         {!data.is_test && data.review_url && (data.status === "ready" || data.status === "done") && (
           <div className="mt-8 rounded-xl border border-primary bg-primary/10 p-4 text-center">
             <p className="font-semibold">Vous avez aimé ? Votre avis nous aide énormément ★★★★★</p>

@@ -32,6 +32,8 @@ const orderSchema = z.object({
   billing: z.object({ company: z.string().trim().min(2).max(120), siren: z.string().trim().regex(/^\d{9}$/, "SIREN : 9 chiffres"), vatNumber: z.string().trim().regex(/^[A-Z]{2}[0-9A-Z]{2,13}$/).optional().or(z.literal("")), address: z.string().trim().min(3).max(200), postalCode: z.string().trim().regex(/^\d{5}$/), city: z.string().trim().min(1).max(80), email: z.string().trim().email().max(255).optional().or(z.literal("")) }).optional(),
   payment_method: z.enum(["on_site", "online"]),
   promo_code: z.string().trim().max(30).optional(),
+  loyalty_card: z.string().regex(/^[A-Za-z0-9_-]{20,64}$/).optional(),
+  loyalty_use: z.boolean().optional(),
   campaign_offer: z.string().regex(/^[a-z0-9-]{1,30}$/).optional(),
   cgv: z.literal(true, { message: "Merci d'accepter les conditions générales de vente." }),
   provider: z.enum(["stripe", "paypal", "lyra", "mollie"]).optional(),
@@ -185,6 +187,8 @@ async function createCalculatedOrder(supabaseAdmin: Awaited<typeof import("@/int
     const promo = await resolveDiscount(supabaseAdmin, r, subtotal, { code: data.promo_code, email: data.email, phone: data.phone, channel: "web", lines: items, categoryIdOf: categoryIdOf(catalog), mode: data.mode as "delivery" | "pickup" | "dine_in", offerId: data.campaign_offer, paymentMethod: cardPayment ? "card" : "other" });
     const serviceFee = computeServiceFee(r.config.serviceFee, subtotal, data.mode as ServiceFeeChannel);
     if (promo.error) throw new Error(promo.error);
+    const { resolveLoyalty } = await import("./loyalty.server");
+    const loyalty = testUserId ? null : await resolveLoyalty(supabaseAdmin, r, data.loyalty_card, subtotal - promo.discount, promo.discount, data.loyalty_use !== false);
 
     const { data: row, error } = await supabaseAdmin
       .from("orders")
@@ -216,7 +220,8 @@ async function createCalculatedOrder(supabaseAdmin: Awaited<typeof import("@/int
         service_fee: serviceFee,
         discount: promo.discount,
         promo_code: promo.discount ? promo.code : null,
-        total: Math.round((subtotal - promo.discount + fee + serviceFee) * 100) / 100,
+        ...(loyalty ?? {}),
+        total: Math.round((subtotal - promo.discount - (loyalty?.loyalty_discount ?? 0) + fee + serviceFee) * 100) / 100,
         payment_method: data.payment_method,
         ...(testUserId ? { is_test: true, test_created_by: testUserId, test_created_at: new Date().toISOString(), payment_status: "paid", payment_ref: `admin-test:${crypto.randomUUID()}` } : {}),
         source: dineIn && (data.table || data.room || data.qr) ? "qr" : (data.source ?? "web"),
@@ -271,12 +276,12 @@ export const getOrderStatus = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row } = await supabaseAdmin
       .from("orders")
-      .select("id, currency, is_test, order_number, status, courier_status, mode, slot, total, items, payment_method, payment_status, customer_name, discount, promo_code, delivery_fee, service_fee, table_label, accept_deadline, missed_at, restaurants(slug, config)")
+      .select("id, currency, is_test, order_number, status, courier_status, mode, slot, total, items, payment_method, payment_status, customer_name, discount, promo_code, delivery_fee, service_fee, table_label, accept_deadline, missed_at, restaurants(slug, config, enabled_features)")
       .eq("id", data.id)
       .maybeSingle();
     if (!row) return row;
-    const rest = row.restaurants as unknown as { slug: string; config: { qr?: { reviewUrl?: string } } | null } | null;
-    return { ...row, restaurants: rest ? { slug: rest.slug } : null, review_url: rest?.config?.qr?.reviewUrl ?? null };
+    const rest = row.restaurants as unknown as { slug: string; config: { qr?: { reviewUrl?: string } } | null; enabled_features: unknown } | null;
+    return { ...row, restaurants: rest ? { slug: rest.slug } : null, review_url: rest?.config?.qr?.reviewUrl ?? null, loyalty: !row.is_test && featuresOf(rest?.enabled_features).loyalty };
   });
 
 const kioskSchema = z.object({
@@ -286,6 +291,8 @@ const kioskSchema = z.object({
   customer_name: z.string().trim().max(40).optional(),
   promo_code: z.string().trim().max(30).optional(),
   kiosk_id: z.string().max(20).nullish(),
+  loyalty_card: z.string().regex(/^[A-Za-z0-9_-]{20,64}$/).optional(),
+  loyalty_use: z.boolean().optional(),
   lines: orderSchema.shape.lines,
 });
 
@@ -354,6 +361,8 @@ export const createKioskOrder = createServerFn({ method: "POST" })
     const promo = await resolveDiscount(supabaseAdmin, r, subtotal, { code: data.promo_code, channel: "kiosk", lines: items, categoryIdOf: categoryIdOf(catalog), mode: data.mode as "delivery" | "pickup" | "dine_in", paymentMethod: data.payment_method === "card_terminal" ? "card" : "other" });
     const serviceFee = computeServiceFee(r.config.serviceFee, subtotal, "kiosk");
     if (promo.error) throw new Error(promo.error);
+    const { resolveLoyalty } = await import("./loyalty.server");
+    const loyalty = await resolveLoyalty(supabaseAdmin, r, data.loyalty_card, subtotal - promo.discount, promo.discount, data.loyalty_use !== false);
     const { data: row, error } = await supabaseAdmin
       .from("orders")
       .insert({
@@ -369,7 +378,8 @@ export const createKioskOrder = createServerFn({ method: "POST" })
         service_fee: serviceFee,
         discount: promo.discount,
         promo_code: promo.discount ? promo.code : null,
-        total: Math.round((subtotal - promo.discount + serviceFee) * 100) / 100,
+        ...loyalty,
+        total: Math.round((subtotal - promo.discount - loyalty.loyalty_discount + serviceFee) * 100) / 100,
         payment_method: qr ? "online" : data.payment_method,
         source: "kiosk",
         // Voie B : rien n'arrive en cuisine tant que la banque n'a pas accepté le paiement.

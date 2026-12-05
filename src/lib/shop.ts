@@ -42,6 +42,7 @@ export type Restaurant = {
     /** Voie B (BOI-TVA-DECLA-30-10-30 § 37 ex. 4) : borne 100 % carte bancaire, aucun encaissement espèces. */
     kiosk?: { cardOnly?: boolean };
     marketing?: import("./promo").Marketing;
+    loyalty?: Partial<import("./loyalty").LoyaltySettings>;
     serviceFee?: Partial<import("./service-fee").ServiceFeeConfig>;
     /** Menu QR par table (nombre de tables) et lien d'avis Google proposé après la commande */
     embed?: { label: string; color: string; position: "right" | "left"; mode: "floating" | "inline"; domains: string[] };

@@ -70,6 +70,7 @@ export const createPosOrder = createServerFn({ method: "POST" })
     customer_name: z.string().trim().max(60).optional(),
     lines: posLinesSchema,
     discount: posDiscountSchema.nullable().optional(),
+    loyalty_card: z.string().regex(/^[A-Za-z0-9_-]{20,64}$/).optional(),
     payments: z.array(z.object({ method: z.enum(["cash","card","meal_voucher"]), amount: z.number().positive().max(10000), given: z.number().min(0).max(10000).optional() })).min(1).max(10),
   }).parse(d))
   .handler(async ({ data, context }) => {
@@ -93,7 +94,10 @@ export const createPosOrder = createServerFn({ method: "POST" })
       return { ...orderLine(item, l.sel, l.qty, category), vatRate: item.vatRate ?? defaultVatRate(r.legal?.vatRate) };
     });
     const subtotal = Math.round(items.reduce((a, i) => a + i.total, 0) * 100) / 100;
-    const discount = directDiscount(subtotal, data.discount);
+    const manualDiscount = directDiscount(subtotal, data.discount);
+    const { resolveLoyalty } = await import("./loyalty.server");
+    const loyalty = await resolveLoyalty(admin, r as never, data.loyalty_card, subtotal - manualDiscount, 0);
+    const discount = Math.round((manualDiscount + loyalty.loyalty_discount) * 100) / 100;
     const total = Math.round((subtotal-discount)*100)/100;
     const payments = validatePosPayments(total, data.payments.map((p)=>({method:p.method,amount:p.amount,...(p.given !== undefined ? {given:p.given} : {})})));
     const tender = payments[0];
@@ -101,7 +105,7 @@ export const createPosOrder = createServerFn({ method: "POST" })
     const vat = vatBreakdown({ items, total, discount });
     const { data: row, error } = await admin.from("orders").insert({
       restaurant_id: r.id, currency: currencyOf(r), customer_name: data.customer_name || "Comptoir", phone: "-", mode: data.mode, slot: now.toISOString(),
-      items: items as never, subtotal, delivery_fee: 0, service_fee: 0, discount, total,
+      items: items as never, subtotal, delivery_fee: 0, service_fee: 0, discount, total, ...loyalty,
       pos_payments: payments as never, pos_discount: (data.discount ?? null) as never, pos_vat: vat as never,
       payment_method: posPaymentMethod(payments.every((p) => p.method === "card") ? "card" : "cash"), payment_status: "paid", source: "pos",
       status: "accepted", pos_session_id: s.id, pos_tender: tender as never, pos_request_id: data.requestId, pos_created_by: context.userId,

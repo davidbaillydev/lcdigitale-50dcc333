@@ -34,6 +34,7 @@ import { Route as ApiMenuPhotoGenerateRouteImport } from './routes/api/menu-phot
 import { Route as CuisineIndexRouteImport } from './routes/cuisine.index'
 import { Route as CuisineSplatRouteImport } from './routes/cuisine.$'
 import { Route as SuiviIdRouteImport } from './routes/suivi.$id'
+import { Route as SlugFideliteTokenRouteImport } from './routes/$slug.fidelite.$token'
 import { Route as SlugSuiviIdRouteImport } from './routes/$slug.suivi.$id'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
 import { Route as AuthenticatedAdminSlugRouteImport } from './routes/_authenticated/admin.$slug'
@@ -62,6 +63,7 @@ import { Route as AuthenticatedEspaceSlugCarteRouteImport } from './routes/_auth
 import { Route as AuthenticatedEspaceSlugClientsRouteImport } from './routes/_authenticated/espace.$slug.clients'
 import { Route as AuthenticatedEspaceSlugEcransRouteImport } from './routes/_authenticated/espace.$slug.ecrans'
 import { Route as AuthenticatedEspaceSlugEquipeRouteImport } from './routes/_authenticated/espace.$slug.equipe'
+import { Route as AuthenticatedEspaceSlugFideliteRouteImport } from './routes/_authenticated/espace.$slug.fidelite'
 import { Route as AuthenticatedEspaceSlugLivraisonRouteImport } from './routes/_authenticated/espace.$slug.livraison'
 import { Route as AuthenticatedEspaceSlugQrRouteImport } from './routes/_authenticated/espace.$slug.qr'
 import { Route as AuthenticatedEspaceSlugReglagesRouteImport } from './routes/_authenticated/espace.$slug.reglages'
@@ -199,6 +201,11 @@ const SuiviIdRoute = SuiviIdRouteImport.update({
   id: '/suivi/$id',
   path: '/suivi/$id',
   getParentRoute: () => rootRouteImport,
+} as any)
+const SlugFideliteTokenRoute = SlugFideliteTokenRouteImport.update({
+  id: '/fidelite/$token',
+  path: '/fidelite/$token',
+  getParentRoute: () => SlugRoute,
 } as any)
 const SlugSuiviIdRoute = SlugSuiviIdRouteImport.update({
   id: '/suivi/$id',
@@ -359,6 +366,12 @@ const AuthenticatedEspaceSlugEquipeRoute =
     path: '/espace/$slug/equipe',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedEspaceSlugFideliteRoute =
+  AuthenticatedEspaceSlugFideliteRouteImport.update({
+    id: '/espace/$slug/fidelite',
+    path: '/espace/$slug/fidelite',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedEspaceSlugLivraisonRoute =
   AuthenticatedEspaceSlugLivraisonRouteImport.update({
     id: '/espace/$slug/livraison',
@@ -462,6 +475,7 @@ export interface FileRoutesByFullPath {
   '/suivi/$id': typeof SuiviIdRoute
   '/$slug/': typeof SlugIndexRoute
   '/cuisine/': typeof CuisineIndexRoute
+  '/$slug/fidelite/$token': typeof SlugFideliteTokenRoute
   '/$slug/suivi/$id': typeof SlugSuiviIdRoute
   '/admin/$slug': typeof AuthenticatedAdminSlugRoute
   '/admin/administrateurs': typeof AuthenticatedAdminAdministrateursRoute
@@ -489,6 +503,7 @@ export interface FileRoutesByFullPath {
   '/espace/$slug/clients': typeof AuthenticatedEspaceSlugClientsRoute
   '/espace/$slug/ecrans': typeof AuthenticatedEspaceSlugEcransRoute
   '/espace/$slug/equipe': typeof AuthenticatedEspaceSlugEquipeRoute
+  '/espace/$slug/fidelite': typeof AuthenticatedEspaceSlugFideliteRoute
   '/espace/$slug/livraison': typeof AuthenticatedEspaceSlugLivraisonRoute
   '/espace/$slug/qr': typeof AuthenticatedEspaceSlugQrRoute
   '/espace/$slug/reglages': typeof AuthenticatedEspaceSlugReglagesRoute
@@ -527,6 +542,7 @@ export interface FileRoutesByTo {
   '/suivi/$id': typeof SuiviIdRoute
   '/$slug': typeof SlugIndexRoute
   '/cuisine': typeof CuisineIndexRoute
+  '/$slug/fidelite/$token': typeof SlugFideliteTokenRoute
   '/$slug/suivi/$id': typeof SlugSuiviIdRoute
   '/admin/$slug': typeof AuthenticatedAdminSlugRoute
   '/admin/administrateurs': typeof AuthenticatedAdminAdministrateursRoute
@@ -554,6 +570,7 @@ export interface FileRoutesByTo {
   '/espace/$slug/clients': typeof AuthenticatedEspaceSlugClientsRoute
   '/espace/$slug/ecrans': typeof AuthenticatedEspaceSlugEcransRoute
   '/espace/$slug/equipe': typeof AuthenticatedEspaceSlugEquipeRoute
+  '/espace/$slug/fidelite': typeof AuthenticatedEspaceSlugFideliteRoute
   '/espace/$slug/livraison': typeof AuthenticatedEspaceSlugLivraisonRoute
   '/espace/$slug/qr': typeof AuthenticatedEspaceSlugQrRoute
   '/espace/$slug/reglages': typeof AuthenticatedEspaceSlugReglagesRoute
@@ -596,6 +613,7 @@ export interface FileRoutesById {
   '/suivi/$id': typeof SuiviIdRoute
   '/$slug/': typeof SlugIndexRoute
   '/cuisine/': typeof CuisineIndexRoute
+  '/$slug/fidelite/$token': typeof SlugFideliteTokenRoute
   '/$slug/suivi/$id': typeof SlugSuiviIdRoute
   '/_authenticated/admin/$slug': typeof AuthenticatedAdminSlugRoute
   '/_authenticated/admin/administrateurs': typeof AuthenticatedAdminAdministrateursRoute
@@ -623,6 +641,7 @@ export interface FileRoutesById {
   '/_authenticated/espace/$slug/clients': typeof AuthenticatedEspaceSlugClientsRoute
   '/_authenticated/espace/$slug/ecrans': typeof AuthenticatedEspaceSlugEcransRoute
   '/_authenticated/espace/$slug/equipe': typeof AuthenticatedEspaceSlugEquipeRoute
+  '/_authenticated/espace/$slug/fidelite': typeof AuthenticatedEspaceSlugFideliteRoute
   '/_authenticated/espace/$slug/livraison': typeof AuthenticatedEspaceSlugLivraisonRoute
   '/_authenticated/espace/$slug/qr': typeof AuthenticatedEspaceSlugQrRoute
   '/_authenticated/espace/$slug/reglages': typeof AuthenticatedEspaceSlugReglagesRoute
@@ -665,6 +684,7 @@ export interface FileRouteTypes {
     | '/suivi/$id'
     | '/$slug/'
     | '/cuisine/'
+    | '/$slug/fidelite/$token'
     | '/$slug/suivi/$id'
     | '/admin/$slug'
     | '/admin/administrateurs'
@@ -692,6 +712,7 @@ export interface FileRouteTypes {
     | '/espace/$slug/clients'
     | '/espace/$slug/ecrans'
     | '/espace/$slug/equipe'
+    | '/espace/$slug/fidelite'
     | '/espace/$slug/livraison'
     | '/espace/$slug/qr'
     | '/espace/$slug/reglages'
@@ -730,6 +751,7 @@ export interface FileRouteTypes {
     | '/suivi/$id'
     | '/$slug'
     | '/cuisine'
+    | '/$slug/fidelite/$token'
     | '/$slug/suivi/$id'
     | '/admin/$slug'
     | '/admin/administrateurs'
@@ -757,6 +779,7 @@ export interface FileRouteTypes {
     | '/espace/$slug/clients'
     | '/espace/$slug/ecrans'
     | '/espace/$slug/equipe'
+    | '/espace/$slug/fidelite'
     | '/espace/$slug/livraison'
     | '/espace/$slug/qr'
     | '/espace/$slug/reglages'
@@ -798,6 +821,7 @@ export interface FileRouteTypes {
     | '/suivi/$id'
     | '/$slug/'
     | '/cuisine/'
+    | '/$slug/fidelite/$token'
     | '/$slug/suivi/$id'
     | '/_authenticated/admin/$slug'
     | '/_authenticated/admin/administrateurs'
@@ -825,6 +849,7 @@ export interface FileRouteTypes {
     | '/_authenticated/espace/$slug/clients'
     | '/_authenticated/espace/$slug/ecrans'
     | '/_authenticated/espace/$slug/equipe'
+    | '/_authenticated/espace/$slug/fidelite'
     | '/_authenticated/espace/$slug/livraison'
     | '/_authenticated/espace/$slug/qr'
     | '/_authenticated/espace/$slug/reglages'
@@ -1048,6 +1073,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SuiviIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$slug/fidelite/$token': {
+      id: '/$slug/fidelite/$token'
+      path: '/fidelite/$token'
+      fullPath: '/$slug/fidelite/$token'
+      preLoaderRoute: typeof SlugFideliteTokenRouteImport
+      parentRoute: typeof SlugRoute
+    }
     '/$slug/suivi/$id': {
       id: '/$slug/suivi/$id'
       path: '/suivi/$id'
@@ -1244,6 +1276,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedEspaceSlugEquipeRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/espace/$slug/fidelite': {
+      id: '/_authenticated/espace/$slug/fidelite'
+      path: '/espace/$slug/fidelite'
+      fullPath: '/espace/$slug/fidelite'
+      preLoaderRoute: typeof AuthenticatedEspaceSlugFideliteRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/espace/$slug/livraison': {
       id: '/_authenticated/espace/$slug/livraison'
       path: '/espace/$slug/livraison'
@@ -1384,6 +1423,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEspaceSlugClientsRoute: typeof AuthenticatedEspaceSlugClientsRoute
   AuthenticatedEspaceSlugEcransRoute: typeof AuthenticatedEspaceSlugEcransRoute
   AuthenticatedEspaceSlugEquipeRoute: typeof AuthenticatedEspaceSlugEquipeRoute
+  AuthenticatedEspaceSlugFideliteRoute: typeof AuthenticatedEspaceSlugFideliteRoute
   AuthenticatedEspaceSlugLivraisonRoute: typeof AuthenticatedEspaceSlugLivraisonRoute
   AuthenticatedEspaceSlugQrRoute: typeof AuthenticatedEspaceSlugQrRoute
   AuthenticatedEspaceSlugReglagesRoute: typeof AuthenticatedEspaceSlugReglagesRoute
@@ -1402,6 +1442,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedEspaceSlugClientsRoute: AuthenticatedEspaceSlugClientsRoute,
   AuthenticatedEspaceSlugEcransRoute: AuthenticatedEspaceSlugEcransRoute,
   AuthenticatedEspaceSlugEquipeRoute: AuthenticatedEspaceSlugEquipeRoute,
+  AuthenticatedEspaceSlugFideliteRoute: AuthenticatedEspaceSlugFideliteRoute,
   AuthenticatedEspaceSlugLivraisonRoute: AuthenticatedEspaceSlugLivraisonRoute,
   AuthenticatedEspaceSlugQrRoute: AuthenticatedEspaceSlugQrRoute,
   AuthenticatedEspaceSlugReglagesRoute: AuthenticatedEspaceSlugReglagesRoute,
@@ -1426,6 +1467,7 @@ interface SlugRouteChildren {
   SlugMentionsLegalesRoute: typeof SlugMentionsLegalesRoute
   SlugReserverRoute: typeof SlugReserverRoute
   SlugIndexRoute: typeof SlugIndexRoute
+  SlugFideliteTokenRoute: typeof SlugFideliteTokenRoute
   SlugSuiviIdRoute: typeof SlugSuiviIdRoute
 }
 
@@ -1440,6 +1482,7 @@ const SlugRouteChildren: SlugRouteChildren = {
   SlugMentionsLegalesRoute: SlugMentionsLegalesRoute,
   SlugReserverRoute: SlugReserverRoute,
   SlugIndexRoute: SlugIndexRoute,
+  SlugFideliteTokenRoute: SlugFideliteTokenRoute,
   SlugSuiviIdRoute: SlugSuiviIdRoute,
 }
 

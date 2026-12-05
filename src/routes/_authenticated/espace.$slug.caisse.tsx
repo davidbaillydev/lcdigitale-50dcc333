@@ -24,6 +24,10 @@ import { getCatalog } from "@/lib/catalogs";
 import { withOptions, loadOptionData, EMPTY_OPTIONS } from "@/lib/menu-options";
 import { unitPrice, type Selections } from "@/lib/menu";
 import { cn } from "@/lib/utils";
+import { KioskLoyaltyField } from "@/components/KioskLoyaltyField";
+import { useLoyaltyCard } from "@/hooks/use-loyalty-card";
+import { loyaltyRedemption } from "@/lib/loyalty";
+import { featuresOf } from "@/lib/features";
 import { directDiscount, paymentRemaining, posMonthlyCsv, type PosPayment, type PosDiscount } from "@/lib/pos-register";
 import { getParkedCarts, parkPosCart, recallPosCart, addPosCashMovement, voidPosSale } from "@/lib/pos-operations.functions";
 
@@ -65,6 +69,9 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
   const open = useServerFn(openPosSession);
   const close = useServerFn(closePosSession);
   const sell = useServerFn(createPosOrder);
+  const [loyaltyToken, setLoyaltyToken] = useState<string | null>(null);
+  const loyaltyOn = featuresOf(restaurant.enabled_features).loyalty;
+  const { card: loyaltyCard } = useLoyaltyCard(slug, loyaltyOn, loyaltyToken);
   const park = useServerFn(parkPosCart); const recall = useServerFn(recallPosCart); const getParked = useServerFn(getParkedCarts);
   const moveCash = useServerFn(addPosCashMovement); const voidSale = useServerFn(voidPosSale);
   const loadReceipts = useServerFn(getPosReceipts);
@@ -134,12 +141,13 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
   const subtotal = Math.round(priced.reduce((a, l) => a + l.total, 0) * 100) / 100;
   let discountAmount = 0; let discountError = "";
   try { discountAmount = directDiscount(subtotal,discount); } catch(e) { discountError=(e as Error).message; }
-  const total = Math.round((subtotal-discountAmount)*100)/100;
+  const loyaltyRed = loyaltyCard ? loyaltyRedemption(loyaltyCard.points, subtotal - discountAmount, loyaltyCard.settings, 0) : null;
+  const total = Math.round((subtotal-discountAmount-(loyaltyRed?.discount ?? 0))*100)/100;
   const remaining = paymentRemaining(total,payments);
   const partN = part ? Number(part.replace(",",".")) : remaining;
   const givenN = Number(given.replace(",", "."));
   const change = method === "cash" ? changeDue(partN, given ? givenN : partN) : 0;
-  const clearCart = () => { setLines([]); setDiscount(null); setPayments([]); setPart(""); setGiven(""); requestId.current=null; };
+  const clearCart = () => { setLines([]); setDiscount(null); setLoyaltyToken(null); setPayments([]); setPart(""); setGiven(""); requestId.current=null; };
 
   const addLine = (itemId: string, sel: Selections, qty: number) => {
     const key = itemId + JSON.stringify(sel);
@@ -154,7 +162,7 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
     try {
       requestId.current ??= crypto.randomUUID();
       const settled = payments.length ? payments : [{method,amount:total,...(method === "cash" && given ? {given:givenN} : {})}];
-      const res = await sell({ data: { restaurantId, requestId: requestId.current, mode, lines: lines.map(({ itemId, sel, qty }) => ({ itemId, sel, qty })), discount, payments:settled } });
+      const res = await sell({ data: { restaurantId, requestId: requestId.current, mode, lines: lines.map(({ itemId, sel, qty }) => ({ itemId, sel, qty })), discount, ...(loyaltyToken ? { loyalty_card: loyaltyToken } : {}), payments:settled } });
       requestId.current = null;
       toast.success(`Ticket n°${res.pos_receipt_number} encaissé${res.pos_tender.change ? ` — rendu ${euro(res.pos_tender.change)}` : ""}`);
       clearCart(); setPay(false); setMethod("cash"); refresh();
@@ -227,6 +235,7 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
             ))}
           </ul>
           <div className="space-y-2 border-t border-border p-3">
+            {loyaltyOn && lines.length > 0 && <KioskLoyaltyField token={loyaltyToken} onToken={setLoyaltyToken} summary={!loyaltyCard ? "Carte introuvable" : loyaltyRed ? `Fidélité : -${euro(loyaltyRed.discount)}` : `Cagnotte : ${euro(loyaltyCard.value)}`} />}
             <div className="flex gap-2"><Button variant="secondary" className="min-h-12 flex-1" disabled={!lines.length} onClick={()=>setDiscountOpen(true)}>Remise{discount ? ` · ${euro(discountAmount)}` : ""}</Button><Button variant="secondary" className="min-h-12 flex-1" disabled={!lines.length} onClick={()=>setParkOpen(true)}>Mettre en attente</Button></div>
             {discount && <p className="text-sm text-muted-foreground">{discount.reason} · −{euro(discountAmount)}</p>}
             {discountError && <p className="text-sm text-destructive">{discountError}</p>}

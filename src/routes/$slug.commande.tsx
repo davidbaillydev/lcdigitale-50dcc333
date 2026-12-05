@@ -35,6 +35,8 @@ import { useOrderingState } from "@/hooks/use-orders-paused";
 import { OrderingBanners } from "@/components/OrderingBanners";
 import { useEmbedMode, orderSource, isEmbedded, embedReturnTo, openTop, pendingOrderKey } from "@/lib/embed";
 import { featuresOf } from "@/lib/features";
+import { useLoyaltyCard } from "@/hooks/use-loyalty-card";
+import { loyaltyRedemption } from "@/lib/loyalty";
 import { orderTrackingSearch, orderTrackingReturnUrl } from "@/lib/order-tracking-link";
 
 export const Route = createFileRoute("/$slug/commande")({
@@ -81,6 +83,9 @@ function Checkout() {
   const [online, setOnline] = useState<{ stripe: string | null; paypal: boolean; lyra: boolean; mollie: boolean; preauth?: boolean }>({ stripe: null, paypal: false, lyra: false, mollie: false });
   const [payment, setPayment] = useState<{ id: string; access: string; clientSecret: string; back?: string | undefined } | null>(null);
   const [promo, setPromo] = useState<{ d: AppliedDiscount | null; code?: string | undefined }>({ d: null });
+  const loyaltyOn = featuresOf(restaurant.enabled_features).loyalty;
+  const { token: loyaltyToken, card: loyaltyCard } = useLoyaltyCard(restaurant.slug, loyaltyOn);
+  const [useLoyalty, setUseLoyalty] = useState(true);
   const onSiteOk = restaurant.config.payments?.on_site !== false;
   const embed = useEmbedMode(restaurant.slug, featuresOf(restaurant.enabled_features).embed);
 
@@ -161,7 +166,9 @@ function Checkout() {
     lines: promoLines(catalog, lines, unitPrice), categoryIdOf: (id) => catalog.categories.find((c) => c.items.some((i) => i.id === id))?.id,
   }) : null;
   const serviceFee = computeServiceFee(restaurant.config.serviceFee, subtotal, mode as ServiceFeeChannel);
-  const total = Math.round((subtotal - discount + fee + serviceFee) * 100) / 100;
+  const loyaltyRed = loyaltyCard ? loyaltyRedemption(loyaltyCard.points, subtotal - discount, loyaltyCard.settings, discount) : null;
+  const loyaltyDiscount = useLoyalty && loyaltyRed ? loyaltyRed.discount : 0;
+  const total = Math.round((subtotal - discount - loyaltyDiscount + fee + serviceFee) * 100) / 100;
   const pickupMin = pickupMinOrder(restaurant);
   const belowMin = mode === "delivery" ? subtotal < (geoZones.length ? (geo?.zone?.minOrder ?? 0) : DELIVERY.minOrder) : mode === "pickup" && pickupMin != null && subtotal < pickupMin;
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
@@ -182,7 +189,7 @@ function Checkout() {
     try {
       const res = await submitFn({
         data: {
-          ...f, restaurant: restaurant.slug, ...(table ? { mode: "dine_in" as const, ...(tableNo ? { table: tableNo } : {}), ...(qr.room ? { room: qr.room } : {}), ...(qr.self ? { qr: "self" as const } : {}), slot: new Date().toISOString(), address: "", postal_code: "" } : { mode, slot: asap ? new Date().toISOString() : slot, asap, ...(mode === "delivery" && geo ? { lat: geo.lat, lng: geo.lng } : {}) }), ...(promo.code ? { promo_code: promo.code } : {}), ...(campaignOfferId ? { campaign_offer: campaignOfferId } : {}),
+          ...f, restaurant: restaurant.slug, ...(table ? { mode: "dine_in" as const, ...(tableNo ? { table: tableNo } : {}), ...(qr.room ? { room: qr.room } : {}), ...(qr.self ? { qr: "self" as const } : {}), slot: new Date().toISOString(), address: "", postal_code: "" } : { mode, slot: asap ? new Date().toISOString() : slot, asap, ...(mode === "delivery" && geo ? { lat: geo.lat, lng: geo.lng } : {}) }), ...(promo.code ? { promo_code: promo.code } : {}), ...(campaignOfferId ? { campaign_offer: campaignOfferId } : {}), ...(loyaltyCard && loyaltyToken ? { loyalty_card: loyaltyToken, loyalty_use: loyaltyDiscount > 0 } : {}),
           payment_method: pay === "on_site" ? "on_site" : "online", cgv: true as const,
           ...(pro ? { billing: bill } : {}),
           origin: window.location.origin,
@@ -410,6 +417,12 @@ function Checkout() {
           <div className="space-y-1 border-t border-border pt-3 text-sm">
             <div className="flex justify-between"><span>Sous-total</span><span className={discount > 0 ? "text-muted-foreground line-through" : undefined}>{euro(subtotal)}</span></div>
             {discount > 0 && <div className="flex justify-between text-primary"><span>{promo.d?.label}</span><span>-{euro(discount)}</span></div>}
+            {loyaltyCard && (loyaltyRed ? (
+              <label className="flex items-center justify-between gap-2 rounded-lg bg-primary/10 p-2 text-primary">
+                <span className="flex items-center gap-2"><input type="checkbox" className="h-5 w-5" checked={useLoyalty} onChange={(e) => setUseLoyalty(e.target.checked)} />Utiliser ma cagnotte fidélité ({euro(loyaltyCard.value)})</span>
+                {useLoyalty && <span>-{euro(loyaltyRed.discount)}</span>}
+              </label>
+            ) : <p className="text-xs text-muted-foreground">Cagnotte fidélité : {euro(loyaltyCard.value)} ({loyaltyCard.points} pts){discount > 0 && !loyaltyCard.settings.stackWithPromo ? " — non cumulable avec cette remise" : ""}</p>)}
             {serviceFee > 0 && <div className="flex justify-between"><span>{serviceFeeLabel(restaurant.config.serviceFee)}</span><span>{euro(serviceFee)}</span></div>}
             {mode === "delivery" && <div className="flex justify-between"><span>Livraison</span><span>{fee ? euro(fee) : "Offerte"}</span></div>}
             <div className="flex justify-between pt-2 text-lg font-bold"><span>Total</span><span className="text-primary">{euro(total)}</span></div>

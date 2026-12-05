@@ -1,0 +1,39 @@
+/** LC Loyalty : règles pures partagées (navigateur et serveur). */
+export type LoyaltySettings = {
+  pointsPerEuro: number;   // points gagnés par euro payé (hors frais)
+  euroPer100: number;      // valeur en euros de 100 points
+  minPoints: number;       // minimum de points pour utiliser la cagnotte
+  expiryMonths: number;    // expiration après inactivité
+  stackWithPromo: boolean; // cumul avec codes promo / remises automatiques
+};
+
+export const LOYALTY_DEFAULTS: LoyaltySettings = { pointsPerEuro: 1, euroPer100: 5, minPoints: 100, expiryMonths: 12, stackWithPromo: false };
+
+export function loyaltySettings(raw: Partial<LoyaltySettings> | null | undefined): LoyaltySettings {
+  return { ...LOYALTY_DEFAULTS, ...(raw ?? {}) };
+}
+
+export const pointsValue = (points: number, s: LoyaltySettings) => Math.floor(points * s.euroPer100) / 100;
+
+/** Points à dépenser et remise, plafonnés au montant restant ; null si non utilisable. */
+export function loyaltyRedemption(balance: number, payable: number, s: LoyaltySettings, promoDiscount: number) {
+  if (balance < s.minPoints || payable <= 0 || s.euroPer100 <= 0) return null;
+  if (promoDiscount > 0 && !s.stackWithPromo) return null;
+  const maxPoints = Math.floor((payable * 100) / s.euroPer100);
+  const points = Math.min(balance, maxPoints);
+  if (points <= 0) return null;
+  return { points, discount: Math.min(pointsValue(points, s), payable) };
+}
+
+/** Points gagnés pour un montant payé hors frais (même règle que la base). */
+export const pointsEarned = (net: number, s: LoyaltySettings) => Math.floor(Math.max(net, 0) * s.pointsPerEuro);
+
+export const phoneKey = (phone: string) => phone.replace(/\D/g, "").slice(-9);
+
+/** Extrait le jeton d'une URL de carte scannée ou d'un code saisi. */
+export function cardToken(input: string): string | null {
+  const m = /fidelite\/([A-Za-z0-9_-]{20,64})/.exec(input) ?? /^([A-Za-z0-9_-]{20,64})$/.exec(input.trim());
+  return m ? m[1]! : null;
+}
+
+export const cardStorageKey = (slug: string) => `loyalty-card:${slug}`;

@@ -477,6 +477,13 @@
       "when": 1796467734301,
       "tag": "0067_create_display_screens",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1796468775684,
+      "tag": "0068_create_loyalty",
+      "breakpoints": true
     }
   ]
 }
