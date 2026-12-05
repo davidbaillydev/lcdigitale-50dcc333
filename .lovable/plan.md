@@ -1,13 +1,13 @@
 # LC Loyalty — fidélité en points et carte dans le wallet (module payant)
 
 ## Objectif
-Chaque commande réellement payée rapporte des points, convertibles en euros de remise. Le client garde une carte de fidélité dématérialisée dans le wallet de son téléphone (Apple Wallet / Google Wallet), utilisable sur le site, la borne et la caisse.
+Chaque commande réellement payée rapporte des points, convertibles en euros de remise. Le client garde une carte de fidélité dématérialisée sur son téléphone : une carte web personnelle avec QR code, à ajouter à l'écran d'accueil, utilisable sur le site, la borne et la caisse. Aucun compte payant n'est nécessaire.
 
 ## Ce que verra l'utilisateur
 - **Agence** : module « LC Loyalty — Fidélité » (100 € / an), désactivé par défaut. Réglages par restaurant : points gagnés par euro (ex. 1 pt / €), valeur d'un point (ex. 100 pts = 5 €), minimum d'utilisation, expiration (ex. 12 mois).
-- **Client, site** : après sa commande, bouton « Ajouter ma carte fidélité au wallet » (téléphone + consentement). Au panier, s'il est reconnu : « Vous avez 6,50 € de cagnotte — Utiliser ».
-- **Client, borne et caisse** : il présente le QR de sa carte wallet ; le solde s'affiche et peut être utilisé.
-- **Carte wallet** : logo et couleurs du restaurant, solde mis à jour automatiquement.
+- **Client, site** : après sa commande, bouton « Obtenir ma carte fidélité » (téléphone + consentement). Au panier, s'il est reconnu : « Vous avez 6,50 € de cagnotte — Utiliser ».
+- **Client, borne et caisse** : il présente le QR de sa carte ; le solde s'affiche et peut être utilisé.
+- **Carte** : page personnelle aux logo et couleurs du restaurant, solde à jour à chaque ouverture, ajoutable à l'écran d'accueil comme une app. Lien envoyé par e-mail pour la retrouver.
 - **Gérant** : onglet « Fidélité » dans Clients : membres, soldes, historique, ajustement manuel motivé.
 
 ## Règles
@@ -22,14 +22,9 @@ Chaque commande réellement payée rapporte des points, convertibles en euros de
 - Tables : `loyalty_accounts` (restaurant, téléphone normalisé, customer_id, solde, jeton de carte haché), `loyalty_ledger` (append-only, unique par commande+type pour l'idempotence : earn/redeem/reverse/expire/adjust), réglages dans `restaurants.config.loyalty`. Accès service-role ; lecture staff via RLS `can_access_restaurant`.
 - Crédit branché sur le passage « payé » (fonction SQL appelée par trigger sur orders.payment_status), débit réservé au createOrder, inversion dans record_refund.
 - Expiration : planifiée une fois par jour.
-- Wallet : Google Wallet (API Generic Pass, compte de service Google) et Apple Wallet (.pkpass signé, certificat Pass Type ID Apple Developer). Mise à jour du solde via les API de mise à jour de pass. QR = jeton signé de la carte, jamais le téléphone.
+- Carte : route publique `/{slug}/fidelite/{jeton}` (jeton aléatoire, seul le hash est stocké), installable sur l'écran d'accueil ; QR = ce jeton, jamais le téléphone.
 - Reconnaissance site : téléphone + code reçu par e-mail ou lien de la carte ; borne/caisse : scan du QR par la caméra.
 - Tests : idempotence du crédit, pas de points sur test/impayé, remboursement, expiration, recalcul serveur, opt-in par défaut.
 
-## Prérequis à fournir
-- Compte Apple Developer (99 $/an) et certificat Pass Type ID pour Apple Wallet.
-- Compte Google Cloud avec Google Wallet API activé pour Google Wallet.
-Sans eux, la carte reste accessible par lien/QR web en attendant.
-
 ## Hors périmètre
-Fidélité partagée entre restaurants d'un même groupe ; facturation automatique du module.
+Apple Wallet / Google Wallet (possibles plus tard, nécessitent des comptes développeur) ; fidélité partagée entre restaurants d'un même groupe ; facturation automatique du module.
