@@ -39,7 +39,15 @@ describe("NF525 chain verification", () => {
 });
 
 import { nextTrainingNumber, trainingTicketLines } from "@/lib/pos-offline";
+import { posRegisterScreen } from "@/lib/pos-register";
 describe("NF525 training mode", () => {
+  it("lets a cashier train without an open session while real sales still need one", () => {
+    expect(posRegisterScreen({ training: false, hasSession: false, canManage: false })).toBe("closed-cashier");
+    expect(posRegisterScreen({ training: true, hasSession: false, canManage: false })).toBe("register");
+    expect(posRegisterScreen({ training: false, hasSession: false, canManage: true })).toBe("open-session");
+    expect(posRegisterScreen({ training: true, hasSession: false, canManage: true })).toBe("register");
+    expect(posRegisterScreen({ training: false, hasSession: true, canManage: false })).toBe("register");
+  });
   it("numbers training tickets F-n apart from fiscal tickets and marks them non-fiscal", () => {
     const m = new Map<string, string>(); const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
     expect(nextTrainingNumber("r", store)).toBe("F-1");

@@ -66,6 +66,16 @@ export function posEnabled(r: { config?: unknown; enabled_features?: unknown } |
   return featuresOf(r?.enabled_features).pos || c.pos?.enabled === true;
 }
 
+/**
+ * Écran de caisse : le mode formation s'ouvre sans session ouverte (entraînement du caissier),
+ * alors qu'une vraie vente exige une session. Sans session : gérant → ouverture, caissier → entraînement.
+ */
+export function posRegisterScreen(o: { training: boolean; hasSession: boolean; canManage: boolean }): "register" | "closed-cashier" | "open-session" {
+  if (o.training) return "register";
+  if (!o.hasSession) return o.canManage ? "open-session" : "closed-cashier";
+  return "register";
+}
+
 /** Rendu de monnaie ; null si la somme remise est insuffisante. */
 export function changeDue(total: number, given: number): number | null {
   if (!Number.isFinite(given) || given + 1e-9 < total) return null;

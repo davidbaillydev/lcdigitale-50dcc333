@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { getPosRestaurant, getPosState, openPosSession, closePosSession, createPosOrder, getPosReceipts, getPosClosures, type PosReceipt } from "@/lib/pos-register.functions";
-import { posEnabled, changeDue, CASH_QUICK_AMOUNTS, posClosuresCsv, POS_TENDER_LABELS, type PosTenderMethod, type ZReport } from "@/lib/pos-register";
+import { posEnabled, changeDue, CASH_QUICK_AMOUNTS, posClosuresCsv, posRegisterScreen, POS_TENDER_LABELS, type PosTenderMethod, type ZReport } from "@/lib/pos-register";
 import type { Restaurant } from "@/lib/shop";
 import { printPosReceipt, printPosReport, type PosReportTicket } from "@/lib/pos-print";
 import type { TicketShop } from "@/lib/ticket";
@@ -178,6 +178,7 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
     } catch (e) { toast.error((e as Error).message); }
   };
   const canManage = st?.canManage === true;
+  const noSession = !st?.session;
   const journalControls = canManage && <><Button variant="secondary" className="min-h-12" onClick={() => {setTools(false);setJournal(true);}}><History />Journal Z</Button><Button asChild variant="secondary" className="min-h-12"><Link to="/espace/$slug/caisse/gestion" params={{ slug }}>Gestion caisse</Link></Button></>;
   const reports = <>
     <Dialog open={journal} onOpenChange={setJournal}><DialogContent className="max-h-[85dvh] overflow-y-auto"><DialogHeader><DialogTitle>Journal des clôtures Z</DialogTitle></DialogHeader>
@@ -257,14 +258,25 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
 
   if (!st) return <RegisterLoading />;
 
-  if (!st.session && !canManage) return <main className="mx-auto max-w-xl space-y-4 p-6"><Crumbs slug={slug} page="Caisse" /><h1 className="text-2xl">Caisse fermée</h1><p className="text-muted-foreground">Le responsable doit ouvrir la caisse avant votre premier encaissement.</p><Button asChild variant="secondary"><Link to="/espace">Mes restaurants</Link></Button></main>;
+  const screen = posRegisterScreen({ training, hasSession: !!st.session, canManage });
 
-  if (!st.session) return (
+  if (screen === "closed-cashier") return (
+    <main className="mx-auto max-w-xl space-y-4 p-6">
+      <Crumbs slug={slug} page="Caisse" />
+      <h1 className="text-2xl">Caisse fermée</h1>
+      <p className="text-muted-foreground">Le responsable doit ouvrir la caisse avant votre premier encaissement. Vous pouvez vous entraîner : aucune vente enregistrée, aucun numéro fiscal.</p>
+      <Button className="min-h-14 w-full text-lg" disabled={offline} onClick={() => void setTraining(true)}><GraduationCap />S'entraîner en mode formation</Button>
+      <Button asChild variant="secondary" className="min-h-12 w-full"><Link to="/espace">Mes restaurants</Link></Button>
+    </main>
+  );
+
+  if (screen === "open-session") return (
     <main className="mx-auto max-w-xl space-y-6 p-6">
       <Crumbs slug={slug} page="Caisse" />
       <h1 className="text-2xl font-semibold">Ouvrir la caisse</h1>
       <div className="space-y-2"><Label htmlFor="float">Fond de caisse ({unit})</Label><Input id="float" inputMode="decimal" className="h-14 text-lg" value={float} onChange={(e) => setFloat(e.target.value)} /></div>
       <Button className="min-h-14 w-full text-lg" onClick={async () => { try { await open({ data: { restaurantId, openingFloat: Number(float.replace(",", ".")) || 0 } }); refresh(); } catch (e) { toast.error((e as Error).message); } }}><Unlock />Ouvrir la caisse</Button>
+      <Button variant="secondary" className="min-h-12 w-full" disabled={offline} onClick={() => void setTraining(true)}><GraduationCap />S'entraîner en mode formation</Button>
       {journalControls}
       {reports}
       {z && <ReportView report={z.report} />}
@@ -295,20 +307,20 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
           <div className="min-w-0"><p className="truncate text-xs font-medium text-muted-foreground">Caisse comptoir</p><h1 className="pos-title">{name}</h1></div>
         </div>
         <div className="pos-header-actions">
-          <span className="pos-session"><span className={cn("size-2 rounded-full", offline ? "bg-destructive" : "bg-success")} />{offline ? "Hors ligne" : "Caisse ouverte"}</span>
+          <span className="pos-session"><span className={cn("size-2 rounded-full", offline ? "bg-destructive" : "bg-success")} />{offline ? "Hors ligne" : noSession ? "Mode formation" : "Caisse ouverte"}</span>
           {(offline || outbox.length > 0) && <Button variant={outbox.some((x) => x.status === "rejected") ? "destructive" : "outline"} className="min-h-12" onClick={() => setOutboxOpen(true)}><RefreshCw />{outbox.length} en attente</Button>}
-          <Button variant="outline" className="min-h-12" onClick={()=>setParkOpen(true)}><Clock3 /><span className="hidden sm:inline">En attente</span><span className="font-semibold tabular-nums">{parked?.length ?? 0}</span></Button>
+          {!noSession && <Button variant="outline" className="min-h-12" onClick={()=>setParkOpen(true)}><Clock3 /><span className="hidden sm:inline">En attente</span><span className="font-semibold tabular-nums">{parked?.length ?? 0}</span></Button>}
           <ThemeToggle className="size-12" />
           <Button size="icon" variant="ghost" className="hidden size-12 sm:inline-flex" title={fullscreen ? "Quitter le plein écran" : "Plein écran"} aria-label={fullscreen ? "Quitter le plein écran" : "Plein écran"} onClick={() => void toggleFullscreen()}>{fullscreen ? <Minimize /> : <Maximize />}</Button>
           <Button size="icon" variant="outline" className="size-12" title="Actions de caisse" aria-label="Actions de caisse" onClick={() => setTools(true)}><Settings2 /></Button>
         </div>
       </header>
       <Dialog open={tools} onOpenChange={setTools}><DialogContent className="max-h-[85dvh] overflow-y-auto"><DialogHeader><DialogTitle>Actions de caisse</DialogTitle></DialogHeader>
-        <p className="text-sm text-muted-foreground">Ouverte le {new Date(st.session.opened_at).toLocaleString("fr-FR")}{canManage ? ` · ${st.live?.orders ?? 0} ventes · ${euro(st.live?.total ?? 0)}` : " · Caissier"}</p>
+        <p className="text-sm text-muted-foreground">{st.session ? <>Ouverte le {new Date(st.session.opened_at).toLocaleString("fr-FR")}{canManage ? ` · ${st.live?.orders ?? 0} ventes · ${euro(st.live?.total ?? 0)}` : " · Caissier"}</> : "Caisse non ouverte : entraînement sans vente ni numéro fiscal."}</p>
         <div className="grid grid-cols-2 gap-3">
           <Button variant={training ? "default" : "secondary"} className="col-span-2 min-h-12" disabled={offline} onClick={() => { setTools(false); void setTraining(!training); }}><GraduationCap />{training ? "Quitter le mode formation" : "Mode formation"}</Button>
           {canManage && <Button variant="secondary" className="min-h-12" onClick={()=>{setTools(false);setMovement(true);}}><Banknote />Mouvements</Button>}
-          <Button variant="secondary" className="min-h-12" onClick={() => { setTools(false); setPage(0); setTickets(true); }}><History />Tickets</Button>
+          {!noSession && <Button variant="secondary" className="min-h-12" onClick={() => { setTools(false); setPage(0); setTickets(true); }}><History />Tickets</Button>}
           {canManage && <Button variant="secondary" className="min-h-12" onClick={async () => { try { const fresh = await state({ data: { restaurantId } }); if (fresh.session && fresh.live) {setTools(false);setReportTicket({ kind: "X", openedAt: fresh.session.opened_at, at: new Date().toISOString(), report: fresh.live });} else { refresh(); toast.error("La caisse est fermée."); } } catch (e) { toast.error((e as Error).message); } }}><Ticket />Ticket X</Button>}
           {journalControls}
           <Button asChild variant="ghost"><Link to="/espace">Retour</Link></Button>
@@ -361,7 +373,7 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
           </ul>
           <div className="pos-cart-footer space-y-3 border-t border-border p-4">
             {loyaltyOn && lines.length > 0 && <Button variant="outline" className="min-h-11 w-full justify-start" onClick={() => setLoyaltyOpen(true)}><Gift />{loyaltyToken ? loyaltyRed ? `Fidélité : −${euro(loyaltyRed.discount)}` : "Carte fidélité associée" : "Carte fidélité"}</Button>}
-            <div className="flex gap-2">{canManage && <Button variant="secondary" className="min-h-11 flex-1" disabled={!lines.length} onClick={()=>setDiscountOpen(true)}>Remise{discount ? ` · ${euro(discountAmount)}` : ""}</Button>}<Button variant="secondary" className="min-h-11 flex-1" disabled={!lines.length} onClick={()=>setParkOpen(true)}>Mettre en attente</Button></div>
+            {(canManage || !noSession) && <div className="flex gap-2">{canManage && <Button variant="secondary" className="min-h-11 flex-1" disabled={!lines.length} onClick={()=>setDiscountOpen(true)}>Remise{discount ? ` · ${euro(discountAmount)}` : ""}</Button>}{!noSession && <Button variant="secondary" className="min-h-11 flex-1" disabled={!lines.length} onClick={()=>setParkOpen(true)}>Mettre en attente</Button>}</div>}
             {(discount || loyaltyRed) && <div className="space-y-1 text-sm text-muted-foreground"><div className="flex justify-between"><span>Sous-total</span><span className="tabular-nums">{euro(subtotal)}</span></div>{discount && <div className="flex justify-between"><span>{discount.reason}</span><span className="tabular-nums">−{euro(discountAmount)}</span></div>}{loyaltyRed && <div className="flex justify-between"><span>Fidélité</span><span className="tabular-nums">−{euro(loyaltyRed.discount)}</span></div>}</div>}
             {discountError && <p className="text-sm text-destructive">{discountError}</p>}
             <div className="flex items-baseline justify-between"><span className="text-sm text-muted-foreground">Total TTC</span><strong className="text-3xl tabular-nums">{euro(total)}</strong></div>
