@@ -101,6 +101,13 @@ function SettingsForm({ restaurantId, initial }: { restaurantId: string; initial
   return (
     <section className="space-y-3 rounded-xl border p-4">
       <h2 className="text-xl">Règles du programme (agence)</h2>
+      <div>
+        <Label htmlFor="l-label">Nom du programme affiché aux clients</Label>
+        <Input id="l-label" className="h-12" maxLength={40} value={s.label} placeholder="Fidélité + nom du restaurant" onChange={(e) => setS({ ...s, label: e.target.value })} />
+        <p className="mt-1 text-xs text-muted-foreground">
+          Vide : « Fidélité » suivi du nom de l'établissement. Ex. « Le Club Tacos House », « Fidélité Maison ».
+        </p>
+      </div>
       <div className="grid gap-3 sm:grid-cols-2">
         {num("pointsPerEuro", "Points gagnés par euro", "0.1")}
         {num("euroPer100", "Valeur de 100 points (€)", "0.1")}

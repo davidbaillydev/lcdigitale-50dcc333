@@ -243,7 +243,7 @@ function Checkout() {
   if (!lines.length)
     return (
       <div className="min-h-screen">{embed ? <EmbedBar hideCart /> : <SiteHeader hideCart />}
-        <LoyaltyBanner enabledFeatures={restaurant.enabled_features} />
+        <LoyaltyBanner enabledFeatures={restaurant.enabled_features} name={restaurant.name} label={restaurant.config.loyalty?.label} />
         <div className="mx-auto max-w-md px-4 py-20 text-center">
           <p className="text-muted-foreground">Votre panier est vide.</p>
           <Button asChild className="mt-4"><Link to="/$slug" params={{ slug: restaurant.slug }} search={{ offre: campaignOfferId }}>Voir la carte</Link></Button>
@@ -255,7 +255,7 @@ function Checkout() {
     <div className={`min-h-screen ${embed ? "pb-6" : "pb-16"}`}>
       {embed ? <EmbedBar hideCart /> : <SiteHeader hideCart />}
       {!table && <OrderingBanners state={ordering} />}
-      <LoyaltyBanner enabledFeatures={restaurant.enabled_features} />
+      <LoyaltyBanner enabledFeatures={restaurant.enabled_features} name={restaurant.name} label={restaurant.config.loyalty?.label} />
       <div className={`mx-auto grid max-w-6xl gap-8 px-4 ${embed ? "py-4" : "py-8"} grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_380px]`}>
         <div className="min-w-0 space-y-8">
           {table ? <section className="rounded-xl border border-primary bg-primary/10 p-4"><h2 className="text-3xl">{onsiteTitle}</h2><p className="text-sm text-muted-foreground">{onsiteText}</p></section> : <>

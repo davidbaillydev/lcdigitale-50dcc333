@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { featuresOf } from "@/lib/features";
-import { cardToken, loyaltyRedemption, loyaltySettings, phoneKey, pointsEarned, pointsValue } from "@/lib/loyalty";
+import { cardToken, loyaltyProgramName, loyaltyRedemption, loyaltySettings, phoneKey, pointsEarned, pointsValue } from "@/lib/loyalty";
 
 const s = loyaltySettings({});
 
@@ -28,5 +28,11 @@ describe("LC Loyalty", () => {
     const t = "a".repeat(32);
     expect(cardToken(`https://x.fr/resto/fidelite/${t}`)).toBe(t);
     expect(cardToken("court")).toBeNull();
+  });
+  it("nom du programme personalisé par établissement, sinon nom du restaurant", () => {
+    expect(loyaltyProgramName("Tacos House", "")).toBe("Fidélité Tacos House");
+    expect(loyaltyProgramName("Tacos House", undefined)).toBe("Fidélité Tacos House");
+    expect(loyaltyProgramName("Tacos House", "  Le Club Tacos House  ")).toBe("Le Club Tacos House");
+    expect(loyaltySettings({}).label).toBe("");
   });
 });

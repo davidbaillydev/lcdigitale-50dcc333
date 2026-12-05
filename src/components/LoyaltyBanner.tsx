@@ -1,15 +1,18 @@
 import { Wallet } from "lucide-react";
 import { featuresOf } from "@/lib/features";
+import { loyaltyProgramName } from "@/lib/loyalty";
 
 /**
  * Shared public banner: the paid module must be explicitly enabled.
- * Presentation only — no order, payment or loyalty data is read here.
+ * Customer-facing wording carries the establishment's own program name — the
+ * agency product name is never shown to customers.
  */
-export function LoyaltyBanner({ enabledFeatures }: { enabledFeatures: unknown }) {
+export function LoyaltyBanner({ enabledFeatures, name, label }: { enabledFeatures: unknown; name: string; label?: string | undefined }) {
   if (!featuresOf(enabledFeatures).loyalty) return null;
+  const program = loyaltyProgramName(name, label);
 
   return (
-    <section aria-label="Fidélité LC Loyalty" className="mx-auto max-w-6xl px-4 py-4 sm:py-6">
+    <section aria-label={program} className="mx-auto max-w-6xl px-4 py-4 sm:py-6">
       <div className="relative overflow-hidden rounded-2xl border border-primary/30 bg-primary/10">
         <div
           aria-hidden
@@ -24,7 +27,9 @@ export function LoyaltyBanner({ enabledFeatures }: { enabledFeatures: unknown })
             <Wallet aria-hidden="true" className="h-5 w-5 sm:h-6 sm:w-6" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">LC Loyalty</p>
+            <p className="truncate text-[11px] font-bold uppercase tracking-[0.2em] text-primary">
+              {program}
+            </p>
             <p className="mt-1 break-words font-display text-2xl leading-none tracking-wide sm:text-3xl">
               Gagnez des euros à chaque commande
             </p>
@@ -46,8 +51,8 @@ export function LoyaltyBanner({ enabledFeatures }: { enabledFeatures: unknown })
                   ))}
                 </span>
               </div>
-              <p className="mt-2.5 font-display text-sm tracking-[0.14em] text-primary">LC LOYALTY</p>
-              <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">carte fidélité</p>
+              <p className="mt-2.5 truncate font-display text-sm tracking-[0.14em] text-primary">{name}</p>
+              <p className="truncate text-[10px] uppercase tracking-[0.18em] text-muted-foreground">carte fidélité</p>
             </div>
           </div>
         </div>

@@ -91,7 +91,7 @@ function MenuPage() {
         </div>
       </section>
 
-      <LoyaltyBanner enabledFeatures={restaurant.enabled_features} />
+      <LoyaltyBanner enabledFeatures={restaurant.enabled_features} name={restaurant.name} label={restaurant.config.loyalty?.label} />
 
       <nav className="sticky top-[61px] z-30 border-b-2 border-primary/40 bg-background/95 shadow-md backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5">

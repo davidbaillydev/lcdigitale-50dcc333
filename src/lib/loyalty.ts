@@ -5,9 +5,11 @@ export type LoyaltySettings = {
   minPoints: number;       // minimum de points pour utiliser la cagnotte
   expiryMonths: number;    // expiration après inactivité
   stackWithPromo: boolean; // cumul avec codes promo / remises automatiques
+  /** Nom du programme vu par le client ; vide = « Fidélité {nom du restaurant} ». */
+  label: string;
 };
 
-export const LOYALTY_DEFAULTS: LoyaltySettings = { pointsPerEuro: 1, euroPer100: 5, minPoints: 100, expiryMonths: 12, stackWithPromo: false };
+export const LOYALTY_DEFAULTS: LoyaltySettings = { pointsPerEuro: 1, euroPer100: 5, minPoints: 100, expiryMonths: 12, stackWithPromo: false, label: "" };
 
 export function loyaltySettings(raw: Partial<LoyaltySettings> | null | undefined): LoyaltySettings {
   return { ...LOYALTY_DEFAULTS, ...(raw ?? {}) };
@@ -37,3 +39,7 @@ export function cardToken(input: string): string | null {
 }
 
 export const cardStorageKey = (slug: string) => `loyalty-card:${slug}`;
+
+/** Nom du programme vu par le client : réglage de l'établissement, sinon nom du restaurant. */
+export const loyaltyProgramName = (restaurantName: string, label?: string | null) =>
+  label?.trim() || `Fidélité ${restaurantName}`;
