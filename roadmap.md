@@ -1,2 +1,4 @@
 # Roadmap
-- [ ] Coffre Scaleway : en attente du compte et des accès Scaleway de l'utilisateur
+
+- [x] Fermer les 4 sessions de caisse restées ouvertes (Chick'N Co Gaillac, Express Saveur, french poulet braise, ISTANBUL), puis remettre leur module caisse à « désactivé » comme avant.
+- [x] Chez Miami Crousty Léguevin : ouvrir la caisse, encaisser un ticket en **mode formation**, vérifier qu'il ne compte ni dans les ventes ni dans le Z, puis clôturer.
