@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { featuresOf } from "./features";
-import { loyaltySettings, phoneKey, pointsValue } from "./loyalty";
+import { assertLoyaltyAdjustAllowed, loyaltySettings, phoneKey, pointsValue } from "./loyalty";
 
 const token = z.string().regex(/^[A-Za-z0-9_-]{20,64}$/);
 
@@ -94,7 +94,7 @@ export const adjustLoyalty = createServerFn({ method: "POST" })
     if (data.points > 0) {
       // Créditer des points revient à offrir de l'argent : réservé à l'agence (un gérant peut seulement retirer).
       const { data: agency } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
-      if (!agency) throw new Error("Seule l'agence peut créditer des points ; un responsable peut uniquement en retirer.");
+      assertLoyaltyAdjustAllowed(data.points, !!agency);
     }
     const { data: acc } = await db.from("loyalty_accounts").select("id").eq("id", data.accountId).eq("restaurant_id", data.restaurantId).maybeSingle();
     if (!acc) throw new Error("Compte introuvable");

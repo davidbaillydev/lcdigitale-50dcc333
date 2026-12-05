@@ -43,3 +43,8 @@ export const cardStorageKey = (slug: string) => `loyalty-card:${slug}`;
 /** Nom du programme vu par le client : réglage de l'établissement, sinon nom du restaurant. */
 export const loyaltyProgramName = (restaurantName: string, label?: string | null) =>
   label?.trim() || `Fidélité ${restaurantName}`;
+
+/** Créditer des points revient à offrir de l'argent : réservé à l'agence ; un gérant peut seulement retirer. */
+export function assertLoyaltyAdjustAllowed(points: number, agency: boolean) {
+  if (points > 0 && !agency) throw new Error("Seule l'agence peut créditer des points ; un responsable peut uniquement en retirer.");
+}

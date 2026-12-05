@@ -16,3 +16,7 @@ export async function assertPosAccess(db: SupabaseClient<Database>, userId: stri
 export function assertPosDiscount(manager: boolean, discount: unknown) {
   if (!manager && discount != null) throw new Error("Les remises manuelles sont réservées au responsable.");
 }
+/** Au-delà de 50 % du ticket, une remise manuelle est réservée à l'agence (gérant compris). */
+export function assertManualDiscountCap(subtotal: number, manualDiscount: number, agency: boolean) {
+  if (!agency && manualDiscount * 2 > subtotal) throw new Error("Remise manuelle limitée à 50 % du ticket ; contactez l'agence pour une remise plus forte.");
+}
