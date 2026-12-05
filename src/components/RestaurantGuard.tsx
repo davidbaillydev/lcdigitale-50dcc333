@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { rememberLastRestaurant } from "@/lib/last-restaurant";
 import { posEnabled } from "@/lib/pos-register";
+import { canSeeDisplayScreens, canSeeLoyalty } from "@/lib/restaurant-sections";
 import { CountryFlag } from "@/components/CountryFlag";
 import { countryOf } from "@/lib/country";
 
@@ -72,8 +73,8 @@ export function RestaurantNav({ slug, className }: { slug: string; className?: s
     { to: "/espace/$slug/reglages", label: "Réglages", show: mgr },
     { to: "/espace/$slug/livraison", label: "Livraison", show: mgr && f.livraison },
     { to: "/espace/$slug/qr", label: "QR codes", show: mgr && f.qrcode },
-    { to: "/espace/$slug/ecrans", label: "Écrans de suivi", show: mgr && f.display },
-    { to: "/espace/$slug/fidelite", label: "Fidélité", show: mgr && f.loyalty },
+    { to: "/espace/$slug/ecrans", label: "Écrans de suivi", show: canSeeDisplayScreens(r.role, f) },
+    { to: "/espace/$slug/fidelite", label: "Fidélité", show: canSeeLoyalty(r.role, f) },
     { to: "/espace/$slug/clients", label: "Clients", show: mgr },
     { to: "/espace/$slug/statistiques", label: "Statistiques", show: mgr },
     { to: "/espace/$slug/equipe", label: "Équipe", show: r.role === "agency" },

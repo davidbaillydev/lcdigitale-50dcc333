@@ -1,5 +1,6 @@
 import { startOfTodayIso } from "@/lib/kitchen-overview";
 import { posEnabled } from "@/lib/pos-register";
+import { canSeeDisplayScreens, canSeeLoyalty } from "@/lib/restaurant-sections";
 import type { LegalInfo } from "@/lib/legal";
 import { useRestaurantFeatures } from "@/hooks/use-restaurant-features";
 import { FeatureGate } from "@/components/FeatureGate";
@@ -432,6 +433,8 @@ function Kitchen({ onLock, pinEnabled }: { onLock: () => void; pinEnabled: boole
         {feat.reservation && <Button asChild variant="secondary"><Link to="/espace/$slug/reservations" params={{ slug }}>Réservations</Link></Button>}
         {isAdmin && <Button asChild variant="secondary"><Link to="/espace/$slug/reglages" params={{ slug }}>Réglages</Link></Button>}
         {isAdmin && feat.qrcode && <Button asChild variant="secondary"><Link to="/espace/$slug/qr" params={{ slug }}>QR tables & avis</Link></Button>}
+        {canSeeDisplayScreens(restaurant?.role ?? "kitchen", feat) && <Button asChild variant="secondary"><Link to="/espace/$slug/ecrans" params={{ slug }}>Écrans de suivi</Link></Button>}
+        {canSeeLoyalty(restaurant?.role ?? "kitchen", feat) && <Button asChild variant="secondary"><Link to="/espace/$slug/fidelite" params={{ slug }}>Fidélité</Link></Button>}
         {showPos && <Button asChild variant="secondary"><Link to="/espace/$slug/caisse" params={{ slug }}>Caisse comptoir</Link></Button>}
         {isAdmin && feat.livraison && <Button asChild variant="secondary"><Link to="/espace/$slug/livraison" params={{ slug }}>Livraison & livreurs</Link></Button>}
         {restaurant?.role === "agency" && <Button asChild variant="secondary"><Link to="/espace/$slug/equipe" params={{ slug }}><Users /> Équipe</Link></Button>}
