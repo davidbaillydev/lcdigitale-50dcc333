@@ -102,3 +102,15 @@ export function campaignHtml(o: { restaurant: string; body: string; ctaUrl?: str
     footer: `Vous recevez cet e-mail car vous avez accepté les offres de ${esc(o.restaurant)}.<br><a href="{{params.unsub}}" style="color:#6b7280">Se désabonner</a>`,
   });
 }
+
+/** Lien vers la carte fidélité (récupération sur un nouvel appareil). */
+export function loyaltyLinkHtml(name: string | null, r: EmailRestaurant, url: string) {
+  return emailLayout(brandOf(r), {
+    preheader: `Votre carte fidélité ${r.name}`,
+    title: "Votre carte fidélité",
+    body: `<p style="margin:0 0 12px">${greetingText(name)}</p>
+<p style="margin:0 0 12px">Voici le lien vers votre carte fidélité et votre cagnotte. Ouvrez-le sur l'appareil de votre choix.</p>
+${emailButton(url, "Ouvrir ma carte fidélité", colorOf(r))}`,
+    footer: "Vous n'avez rien demandé ? Ignorez simplement cet e-mail : votre cagnotte reste intacte.",
+  });
+}

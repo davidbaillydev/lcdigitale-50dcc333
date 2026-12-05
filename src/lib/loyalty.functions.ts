@@ -13,19 +13,18 @@ export const enrollLoyalty = createServerFn({ method: "POST" })
     const { requireCustomerAccess } = await import("./customer-access.server");
     requireCustomerAccess("order", data.orderId, data.access);
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-    const { sha256 } = await import("./loyalty.server");
+    const { issueCard } = await import("./loyalty.server");
     const { data: o } = await db.from("orders").select("id,restaurant_id,phone,first_name,customer_name,email,is_test,loyalty_account_id,restaurants(slug,enabled_features)").eq("id", data.orderId).maybeSingle();
     const rest = o?.restaurants as unknown as { slug: string; enabled_features: unknown } | null;
     if (!o || !rest || !featuresOf(rest.enabled_features).loyalty) throw new Error("Programme de fidélité indisponible");
     if (o.is_test) throw new Error("Commande de test : pas de carte fidélité");
     const key = phoneKey(o.phone ?? "");
     if (key.length !== 9) throw new Error("Numéro de téléphone requis pour la carte fidélité");
-    const { randomBytes } = await import("crypto");
-    const t = randomBytes(24).toString("base64url");
     const { data: acc, error } = await db.from("loyalty_accounts")
-      .upsert({ restaurant_id: o.restaurant_id, phone_key: key, name: o.first_name ?? o.customer_name, email: o.email, card_token_hash: await sha256(t), consent_at: new Date().toISOString() }, { onConflict: "restaurant_id,phone_key" })
+      .upsert({ restaurant_id: o.restaurant_id, phone_key: key, name: o.first_name ?? o.customer_name, ...(o.email ? { email: o.email } : {}), consent_at: new Date().toISOString() }, { onConflict: "restaurant_id,phone_key" })
       .select("id").single();
     if (error || !acc) throw new Error("Impossible de créer la carte");
+    const t = await issueCard(db, acc.id);
     if (!o.loyalty_account_id) await db.from("orders").update({ loyalty_account_id: acc.id }).eq("id", o.id).is("loyalty_account_id", null);
     return { token: t, slug: rest.slug };
   });
@@ -35,14 +34,45 @@ export const getLoyaltyCard = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ slug: z.string().min(1).max(60), token }).parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-    const { sha256 } = await import("./loyalty.server");
+    const { accountByToken } = await import("./loyalty.server");
     const { data: r } = await db.from("restaurants").select("id,name,logo_url,brand,config,enabled_features").eq("slug", data.slug).eq("active", true).maybeSingle();
     if (!r || !featuresOf(r.enabled_features).loyalty) return null;
-    const { data: acc } = await db.from("loyalty_accounts").select("id,name,balance").eq("restaurant_id", r.id).eq("card_token_hash", await sha256(data.token)).maybeSingle();
+    const acc = await accountByToken(db, r.id, data.token);
     if (!acc) return null;
     const s = loyaltySettings((r.config as { loyalty?: object } | null)?.loyalty);
     const { data: history } = await db.from("loyalty_ledger").select("kind,points,created_at").eq("account_id", acc.id).order("created_at", { ascending: false }).limit(10);
     return { restaurant: { name: r.name, logo: r.logo_url, brand: r.brand as { primary?: string; accent?: string } | null }, name: acc.name, points: acc.balance, value: pointsValue(acc.balance, s), settings: s, history: history ?? [] };
+  });
+
+/**
+ * Client sur un autre appareil : saisit son téléphone, reçoit par e-mail un lien vers une nouvelle carte.
+ * Réponse identique que le compte existe ou non ; un envoi au plus toutes les 2 minutes par compte.
+ */
+export const requestLoyaltyLink = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ slug: z.string().min(1).max(60), phone: z.string().trim().regex(/^[0-9 +().-]{8,20}$/) }).parse(d))
+  .handler(async ({ data }) => {
+    const done = { ok: true as const };
+    const key = phoneKey(data.phone);
+    if (key.length !== 9) return done;
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { data: r } = await db.from("restaurants").select("id,slug,name,email,brand,logo_url,enabled_features").eq("slug", data.slug).eq("active", true).maybeSingle();
+    if (!r || !featuresOf(r.enabled_features).loyalty) return done;
+    const cutoff = new Date(Date.now() - 120_000).toISOString();
+    const { data: acc } = await db.from("loyalty_accounts").update({ link_sent_at: new Date().toISOString() })
+      .eq("restaurant_id", r.id).eq("phone_key", key).not("email", "is", null).or(`link_sent_at.is.null,link_sent_at.lt.${cutoff}`)
+      .select("id,name,email").maybeSingle();
+    if (!acc?.email) return done;
+    const { issueCard } = await import("./loyalty.server");
+    const { brevo, brevoReady } = await import("./order-email.server");
+    const { loyaltyLinkHtml } = await import("./email-templates");
+    if (!brevoReady()) return done;
+    const { getRequestHeader } = await import("@tanstack/react-start/server");
+    const { trustedOrigin } = await import("./trusted-origin");
+    let base = "https://restaurant.lcdigitale.fr";
+    try { base = trustedOrigin(getRequestHeader("origin")); } catch { /* repli */ }
+    const t = await issueCard(db, acc.id);
+    await brevo({ sender: { email: "contact@lcdigitale.fr", name: r.name }, ...(r.email ? { replyTo: { email: r.email, name: r.name } } : {}), to: [{ email: acc.email }], subject: `${r.name} — votre carte fidélité`, htmlContent: loyaltyLinkHtml(acc.name, r as never, `${base}/${r.slug}/fidelite/${t}`) }, "loyalty-link");
+    return done;
   });
 
 async function requireManager(supabase: any, userId: string, restaurantId: string) {

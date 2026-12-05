@@ -36,6 +36,7 @@ import { OrderingBanners } from "@/components/OrderingBanners";
 import { useEmbedMode, orderSource, isEmbedded, embedReturnTo, openTop, pendingOrderKey } from "@/lib/embed";
 import { featuresOf } from "@/lib/features";
 import { useLoyaltyCard } from "@/hooks/use-loyalty-card";
+import { LoyaltyRecover } from "@/components/LoyaltyRecover";
 import { loyaltyRedemption } from "@/lib/loyalty";
 import { orderTrackingSearch, orderTrackingReturnUrl } from "@/lib/order-tracking-link";
 
@@ -417,6 +418,7 @@ function Checkout() {
           <div className="space-y-1 border-t border-border pt-3 text-sm">
             <div className="flex justify-between"><span>Sous-total</span><span className={discount > 0 ? "text-muted-foreground line-through" : undefined}>{euro(subtotal)}</span></div>
             {discount > 0 && <div className="flex justify-between text-primary"><span>{promo.d?.label}</span><span>-{euro(discount)}</span></div>}
+            {loyaltyOn && !loyaltyCard && !payment && <LoyaltyRecover slug={restaurant.slug} phone={f.phone} />}
             {loyaltyCard && (loyaltyRed ? (
               <label className="flex items-center justify-between gap-2 rounded-lg bg-primary/10 p-2 text-primary">
                 <span className="flex items-center gap-2"><input type="checkbox" className="h-5 w-5" checked={useLoyalty} onChange={(e) => setUseLoyalty(e.target.checked)} />Utiliser ma cagnotte fidélité ({euro(loyaltyCard.value)})</span>

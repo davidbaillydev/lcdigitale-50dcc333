@@ -369,6 +369,7 @@ export type Database = {
           email: string | null
           id: string
           last_activity_at: string
+          link_sent_at: string | null
           name: string | null
           phone_key: string
           restaurant_id: string
@@ -382,6 +383,7 @@ export type Database = {
           email?: string | null
           id?: string
           last_activity_at?: string
+          link_sent_at?: string | null
           name?: string | null
           phone_key: string
           restaurant_id: string
@@ -394,6 +396,7 @@ export type Database = {
           email?: string | null
           id?: string
           last_activity_at?: string
+          link_sent_at?: string | null
           name?: string | null
           phone_key?: string
           restaurant_id?: string
@@ -404,6 +407,36 @@ export type Database = {
             columns: ["restaurant_id"]
             isOneToOne: false
             referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      loyalty_cards: {
+        Row: {
+          account_id: string
+          created_at: string
+          id: string
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          created_at?: string
+          id?: string
+          token_hash: string
+        }
+        Update: {
+          account_id?: string
+          created_at?: string
+          id?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "loyalty_cards_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "loyalty_accounts"
             referencedColumns: ["id"]
           },
         ]

@@ -37,7 +37,7 @@ async function release(admin: Admin, id: string, col: "confirmation_email_at" | 
   await admin.from("orders").update({ [col]: null } as never).eq("id", id);
 }
 
-async function brevo(payload: Record<string, unknown>, tag: string) {
+export async function brevo(payload: Record<string, unknown>, tag: string) {
   const res = await fetch(`${GATEWAY}/smtp/email`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env["LOVABLE_API_KEY"]}`, "X-Connection-Api-Key": process.env["BREVO_API_KEY"]! },
@@ -46,7 +46,7 @@ async function brevo(payload: Record<string, unknown>, tag: string) {
   if (!res.ok) console.error(`Brevo ${tag} [${res.status}]: ${await res.text()}`);
   return res.ok;
 }
-const brevoReady = () => !!process.env["BREVO_API_KEY"] && !!process.env["LOVABLE_API_KEY"];
+export const brevoReady = () => !!process.env["BREVO_API_KEY"] && !!process.env["LOVABLE_API_KEY"];
 
 
 /** « Commande reçue » (client) : création en paiement sur place ou paiement en ligne confirmé. */
