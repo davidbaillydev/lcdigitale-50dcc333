@@ -463,6 +463,13 @@
       "when": 1796416833541,
       "tag": "0065_can_access_restaurant_self_only",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796460758636,
+      "tag": "0066_secure_reservations_atomic_no_show",
+      "breakpoints": true
     }
   ]
 }

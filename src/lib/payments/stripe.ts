@@ -7,16 +7,24 @@ import { assertManager, getRow, markPaid } from "./shared";
 // ───────────── Stripe (paiement en ligne sur le site) ─────────────
 export const STRIPE = "https://api.stripe.com/v1";
 
-export async function stripeCall(path: string, secret: string, form?: Record<string, string>) {
+// Server-only detail for controlled reconciliation; never serialize this error to a client.
+export class StripeRequestError extends Error {
+  constructor(message: string, readonly paymentIntent: unknown) { super(message); }
+}
+
+export async function stripeCall(path: string, secret: string, form?: Record<string, string>, options?: { idempotencyKey?: string; timeoutMs?: number }) {
   const res = await fetch(`${STRIPE}${path}`, {
     method: form ? "POST" : "GET",
-    headers: { Authorization: `Bearer ${secret}`, ...(form ? { "Content-Type": "application/x-www-form-urlencoded" } : {}) },
+    headers: { Authorization: `Bearer ${secret}`, ...(form ? { "Content-Type": "application/x-www-form-urlencoded" } : {}), ...(options?.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}) },
     body: form ? new URLSearchParams(form).toString() : null,
+    ...(options ? { signal: AbortSignal.timeout(options.timeoutMs ?? 20_000) } : {}),
   });
-  const body = await res.json().catch(() => null) as { error?: { message?: string } } | null;
+  const body = await res.json().catch(() => null) as { error?: { message?: string; payment_intent?: unknown } } | null;
   if (!res.ok) {
     console.error("Stripe", path, res.status, body?.error?.message);
-    throw new Error(`Stripe : ${body?.error?.message ?? `erreur ${res.status}`}`);
+    const message = `Stripe : ${body?.error?.message ?? `erreur ${res.status}`}`;
+    if (options) throw new StripeRequestError(message, body?.error?.payment_intent);
+    throw new Error(message);
   }
   return body as Record<string, unknown>;
 }

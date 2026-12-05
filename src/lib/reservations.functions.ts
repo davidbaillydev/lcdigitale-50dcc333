@@ -5,6 +5,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { stripeCall, stripeForRestaurant } from "@/lib/payments.functions";
+import { RESERVATION_DISPLAY_COLUMNS, reservationDisplay, reservationStatusInput, type ReservationDisplayRow } from "./reservation-security";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 
 export type ReservationSettings = { enabled: boolean; noShowFee: number; maxParty: number };
 
@@ -19,6 +22,50 @@ const settingsOf = (config: any): ReservationSettings => ({
   noShowFee: Math.max(0, Number(config?.reservations?.noShowFee ?? 0)),
   maxParty: Math.min(30, Math.max(1, Number(config?.reservations?.maxParty ?? 10))),
 });
+
+async function managerReservation(context: { supabase: SupabaseClient<Database>; userId: string }, id: string) {
+  if (!context.userId) throw new Error("Accès refusé");
+  const { data: res, error } = await context.supabase.from("reservations")
+    .select("id, restaurant_id, status, no_show_fee").eq("id", id).maybeSingle();
+  if (error || !res) throw new Error("Réservation introuvable");
+  const { data: access, error: accessError } = await context.supabase.rpc("can_access_restaurant", { _user_id: context.userId, _restaurant_id: res.restaurant_id });
+  const { data: manager, error: managerError } = await context.supabase.rpc("is_restaurant_manager", { _user_id: context.userId, _restaurant_id: res.restaurant_id });
+  if (accessError || access !== true) throw new Error("Accès refusé");
+  if (managerError || manager !== true) throw new Error("Réservé au gérant");
+  return res;
+}
+
+/** Read under caller RLS; only display data and a card-presence flag cross the RPC boundary. */
+export const listReservations = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ restaurantId: z.string().uuid() }).strict().parse(d))
+  .handler(async ({ data, context }) => {
+    const since = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    const { data: rows, error } = await context.supabase.from("reservations")
+      .select(RESERVATION_DISPLAY_COLUMNS).eq("restaurant_id", data.restaurantId)
+      .gte("starts_at", since).neq("status", "pending_card").order("starts_at").limit(200);
+    if (error) throw new Error("Impossible de lire les réservations");
+    if (!rows?.length) return [];
+    const safeRows = rows as unknown as ReservationDisplayRow[];
+    const db = await admin();
+    const { data: cards, error: cardError } = await db.from("reservations").select("id, payment_method")
+      .eq("restaurant_id", data.restaurantId).in("id", safeRows.map((row) => row.id)).limit(200);
+    if (cardError) throw new Error("Impossible de lire les réservations");
+    const cardIds = new Set<string>((cards ?? []).filter((row: { payment_method: string | null }) => !!row.payment_method).map((row: { id: string }) => row.id));
+    return safeRows.map((row) => reservationDisplay(row, cardIds.has(row.id)));
+  });
+
+/** Managers/agency only. The atomic RPC rechecks actor, scope, current status and payment attempts. */
+export const updateReservationStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => reservationStatusInput.parse(d))
+  .handler(async ({ data, context }) => {
+    await managerReservation(context, data.id);
+    const db = await admin();
+    const { error } = await db.rpc("change_reservation_status", { _reservation_id: data.id, _actor_id: context.userId, _status: data.status });
+    if (error) throw new Error("Modification refusée : réservation déjà modifiée ou prélèvement engagé.");
+    return { status: data.status };
+  });
 
 /** Infos publiques pour le formulaire de réservation. */
 export const reservationInfo = createServerFn({ method: "POST" })
@@ -50,6 +97,8 @@ export const createReservation = createServerFn({ method: "POST" })
     if (!featuresOf(r.enabled_features).reservation) throw new Error("Ce restaurant ne prend pas de réservations en ligne.");
     const s = settingsOf(r.config);
     if (!s.enabled) throw new Error("Ce restaurant ne prend pas de réservations en ligne.");
+    if (!Number.isFinite(s.noShowFee) || s.noShowFee > 200) throw new Error("Garantie de réservation invalide.");
+    if (s.noShowFee > 0 && (r.config?.currency ?? "EUR") !== "EUR") throw new Error("La garantie Stripe des réservations est disponible en euros uniquement.");
     if (data.party_size > s.maxParty) throw new Error(`Au-delà de ${s.maxParty} personnes, appelez le restaurant.`);
     const when = new Date(data.starts_at);
     if (when.getTime() < Date.now() + 30 * 60_000) throw new Error("Choisissez un horaire au moins 30 minutes à l'avance.");
@@ -73,7 +122,8 @@ export const createReservation = createServerFn({ method: "POST" })
       "metadata[reservation_id]": row.id, "metadata[restaurant_id]": r.id,
       description: `Garantie réservation ${r.name}`,
     }) as { id: string; client_secret: string };
-    await db.from("reservations").update({ stripe_customer: cus.id, setup_intent: si.id }).eq("id", row.id);
+    const { error: cardError } = await db.from("reservations").update({ stripe_customer: cus.id, setup_intent: si.id }).eq("id", row.id).eq("status", "pending_card");
+    if (cardError) throw new Error("Impossible d'enregistrer la garantie bancaire.");
     return { id: row.id as string, clientSecret: si.client_secret };
   });
 
@@ -91,8 +141,15 @@ export const confirmReservation = createServerFn({ method: "POST" })
       if (stripe) {
         const si = await stripeCall(`/setup_intents/${encodeURIComponent(res.setup_intent)}`, stripe.secret) as { status: string; payment_method?: string; metadata?: { reservation_id?: string } };
         if (si.metadata?.reservation_id === res.id && si.status === "succeeded" && si.payment_method) {
-          await db.from("reservations").update({ status: "confirmed", payment_method: si.payment_method }).eq("id", res.id);
-          res.status = "confirmed";
+          const { data: confirmed, error } = await db.from("reservations").update({ status: "confirmed", payment_method: si.payment_method })
+            .eq("id", res.id).eq("status", "pending_card").select("status").maybeSingle();
+          if (error) throw new Error("Confirmation impossible");
+          if (confirmed) res.status = confirmed.status;
+          else {
+            const { data: current, error: readError } = await db.from("reservations").select("status").eq("id", res.id).single();
+            if (readError || !current) throw new Error("Confirmation impossible");
+            res.status = current.status;
+          }
         }
       }
     }
@@ -102,31 +159,32 @@ export const confirmReservation = createServerFn({ method: "POST" })
 /** Débite le montant no-show sur la carte enregistrée (équipe du restaurant). */
 export const chargeNoShow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).strict().parse(d))
   .handler(async ({ data, context }) => {
-    // Lecture via RLS : vérifie l'accès au restaurant
-    const { data: res } = await context.supabase.from("reservations").select("id, restaurant_id, status, stripe_customer, payment_method, no_show_fee, starts_at, charge_ref, charged_amount").eq("id", data.id).maybeSingle();
-    if (!res) throw new Error("Réservation introuvable");
-    const { data: manager } = await context.supabase.rpc("is_restaurant_manager", { _user_id: context.userId, _restaurant_id: res.restaurant_id });
-    if (manager !== true) throw new Error("Réservé au gérant");
-    if (res.charge_ref || res.charged_amount != null) throw new Error("Cette réservation a déjà été débitée.");
-    if (res.status !== "confirmed") throw new Error("Seule une réservation confirmée peut être déclarée no-show.");
-    if (new Date(res.starts_at).getTime() > Date.now()) throw new Error("L'heure de la réservation n'est pas encore passée.");
+    const res = await managerReservation(context, data.id);
     const db = await admin();
-    if (!res.payment_method || !res.stripe_customer || Number(res.no_show_fee) <= 0) {
-      await db.from("reservations").update({ status: "no_show" }).eq("id", res.id);
-      return { charged: 0 };
-    }
     const stripe = await stripeForRestaurant(res.restaurant_id);
-    if (!stripe) throw new Error("Stripe n'est plus actif pour ce restaurant.");
-    const amount = Math.round(Number(res.no_show_fee) * 100);
-    const pi = await stripeCall("/payment_intents", stripe.secret, {
-      amount: String(amount), currency: "eur", customer: res.stripe_customer, payment_method: res.payment_method,
-      off_session: "true", confirm: "true", "metadata[reservation_id]": res.id, description: "Frais de non-présentation",
-    }) as { id: string; status: string };
-    if (pi.status !== "succeeded") throw new Error(`Débit non abouti (${pi.status}).`);
-    await db.from("reservations").update({ status: "no_show", charged_amount: Number(res.no_show_fee), charge_ref: pi.id }).eq("id", res.id);
-    return { charged: Number(res.no_show_fee) };
+    const { runNoShowCharge, stripeCredentialFingerprint } = await import("./reservation-charge.server");
+    return runNoShowCharge({
+      fingerprint: stripe ? await stripeCredentialFingerprint(stripe.secret) : "",
+      claim: async (fingerprint) => {
+        const { data: claim, error } = await db.rpc("claim_reservation_charge", {
+          _reservation_id: res.id, _actor_id: context.userId, _provider_fingerprint: fingerprint,
+        });
+        if (error || !claim) throw new Error("Prélèvement refusé : garantie indisponible, réservation modifiée ou sécurité non installée.");
+        return claim;
+      },
+      finish: async (attempt, state, intent) => {
+        const { error } = await db.rpc("finish_reservation_charge", {
+          _attempt_id: attempt.id, _actor_id: context.userId, _state: state, _payment_intent: intent,
+        });
+        if (error) throw new Error("Résultat bancaire non enregistré ; rapprochement nécessaire, ne pas relancer un débit.");
+      },
+      stripe: (path, form, key) => {
+        if (!stripe) throw new Error("Stripe n'est plus actif pour ce restaurant.");
+        return stripeCall(path, stripe.secret, form, key ? { idempotencyKey: key, timeoutMs: 20_000 } : { timeoutMs: 20_000 });
+      },
+    });
   });
 
 /** Réglages réservation (gérant ou agence). */
@@ -136,8 +194,8 @@ export const saveReservationSettings = createServerFn({ method: "POST" })
     restaurantId: z.string().uuid(), enabled: z.boolean(), noShowFee: z.number().min(0).max(200), maxParty: z.number().int().min(1).max(30),
   }).parse(d))
   .handler(async ({ data, context }) => {
-    const { data: ok } = await context.supabase.rpc("is_restaurant_manager", { _user_id: context.userId, _restaurant_id: data.restaurantId });
-    if (!ok) throw new Error("Réservé au gérant");
+    const { data: ok, error: roleError } = await context.supabase.rpc("is_restaurant_manager", { _user_id: context.userId, _restaurant_id: data.restaurantId });
+    if (roleError || ok !== true) throw new Error("Réservé au gérant");
     const db = await admin();
     const { data: r } = await db.from("restaurants").select("config").eq("id", data.restaurantId).single();
     const config = { ...(r?.config ?? {}), reservations: { enabled: data.enabled, noShowFee: data.noShowFee, maxParty: data.maxParty } };

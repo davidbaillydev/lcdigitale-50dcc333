@@ -1404,6 +1404,76 @@ export type Database = {
           },
         ]
       }
+      reservation_charge_attempts: {
+        Row: {
+          actor_id: string
+          amount_minor: number
+          created_at: string
+          currency: string
+          finished_at: string | null
+          id: string
+          idempotency_key: string
+          payment_intent: string | null
+          payment_method: string
+          provider_fingerprint: string
+          reservation_id: string
+          restaurant_id: string
+          state: string
+          stripe_customer: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          amount_minor: number
+          created_at?: string
+          currency: string
+          finished_at?: string | null
+          id?: string
+          idempotency_key: string
+          payment_intent?: string | null
+          payment_method: string
+          provider_fingerprint: string
+          reservation_id: string
+          restaurant_id: string
+          state?: string
+          stripe_customer: string
+          updated_at?: string
+        }
+        Update: {
+          actor_id?: string
+          amount_minor?: number
+          created_at?: string
+          currency?: string
+          finished_at?: string | null
+          id?: string
+          idempotency_key?: string
+          payment_intent?: string | null
+          payment_method?: string
+          provider_fingerprint?: string
+          reservation_id?: string
+          restaurant_id?: string
+          state?: string
+          stripe_customer?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservation_charge_attempts_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: true
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservation_charge_attempts_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reservations: {
         Row: {
           charge_ref: string | null
@@ -2578,9 +2648,21 @@ export type Database = {
         Args: { _restaurant_id: string; _user_id: string }
         Returns: boolean
       }
+      change_reservation_status: {
+        Args: { _actor_id: string; _reservation_id: string; _status: string }
+        Returns: undefined
+      }
       claim_kiosk_pin_attempt: {
         Args: { _caller_key: string }
         Returns: boolean
+      }
+      claim_reservation_charge: {
+        Args: {
+          _actor_id: string
+          _provider_fingerprint: string
+          _reservation_id: string
+        }
+        Returns: Json
       }
       close_pos_register: {
         Args: {
@@ -2621,6 +2703,15 @@ export type Database = {
       }
       expire_order_at_deadline: {
         Args: { _order_id: string }
+        Returns: undefined
+      }
+      finish_reservation_charge: {
+        Args: {
+          _actor_id: string
+          _attempt_id: string
+          _payment_intent: string
+          _state: string
+        }
         Returns: undefined
       }
       has_role: {

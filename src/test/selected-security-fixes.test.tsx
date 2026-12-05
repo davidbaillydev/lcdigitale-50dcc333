@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { KitchenAccessGate } from "@/components/KitchenAccessGate";
 import { zoneTooltip } from "@/lib/map-tooltip";
+import { reservationStatusInput } from "@/lib/reservation-security";
 
 const mocks = vi.hoisted(() => ({ check: vi.fn(), query: vi.fn(), stop: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
@@ -64,13 +65,11 @@ describe("Delivery-zone tooltip text", () => {
   });
 });
 describe("Reservation guarantee protection", () => {
-  it("protects the persisted fee and saved card from browser updates", () => {
-    const sql = readFileSync("supabase/migrations/20261111105842_ad847be6-772c-47ae-bdec-817de70a7e0a.sql", "utf8");
-    for (const field of ["no_show_fee", "stripe_customer", "payment_method"]) expect(sql).toContain(`new.${field} is distinct from old.${field}`);
-    expect(sql).toContain("auth.role()");
-    expect(sql).toContain("raise exception");
-    expect(sql).toContain("before update on public.reservations");
-    const fn = readFileSync("src/lib/reservations.functions.ts", "utf8");
-    expect(fn).toContain('if (manager !== true) throw new Error("Réservé au gérant")');
+  it("rejects sensitive fields in the operational action input", () => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    for (const field of ["no_show_fee", "stripe_customer", "payment_method", "setup_intent", "charged_amount", "charge_ref"]) {
+      expect(reservationStatusInput.safeParse({ id, status: "cancelled", [field]: "forged" }).success).toBe(false);
+    }
+    expect(reservationStatusInput.parse({ id, status: "cancelled" })).toEqual({ id, status: "cancelled" });
   });
 });

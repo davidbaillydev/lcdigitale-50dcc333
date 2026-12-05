@@ -16,7 +16,8 @@ import { ThemeToggle } from "@/lib/theme";
 import { useStaff } from "@/hooks/use-staff";
 import { supabase } from "@/integrations/supabase/client";
 import { euro } from "@/lib/menu";
-import { chargeNoShow, saveReservationSettings, reservationInfo } from "@/lib/reservations.functions";
+import { chargeNoShow, saveReservationSettings, reservationInfo, listReservations, updateReservationStatus } from "@/lib/reservations.functions";
+import type { ReservationActionStatus } from "@/lib/reservation-security";
 
 export const Route = createFileRoute("/_authenticated/espace/$slug/reservations")({
   head: () => ({
@@ -41,13 +42,14 @@ function Page() {
   const rid = r?.id;
   const qc = useQueryClient();
   const key = ["reservations", rid];
+  const readList = useServerFn(listReservations);
+  const changeStatus = useServerFn(updateReservationStatus);
+  const canManage = r?.role === "manager" || r?.role === "agency";
   const list = useQuery({
     queryKey: key, enabled: !!rid,
     queryFn: async () => {
-      const since = new Date(Date.now() - 2 * 86_400_000).toISOString();
-      const { data, error } = await supabase.from("reservations").select("*").eq("restaurant_id", rid!).gte("starts_at", since).neq("status", "pending_card").order("starts_at");
-      if (error) throw error;
-      return data;
+      if (!rid) return [];
+      return readList({ data: { restaurantId: rid } });
     },
   });
   // Realtime : la liste se met à jour dès qu'un client réserve
@@ -66,10 +68,7 @@ function Page() {
     onError: (e) => toast.error((e as Error).message),
   });
   const setStatus = useMutation({
-    mutationFn: async ({ id, status }: { id: string; status: string }) => {
-      const { error } = await supabase.from("reservations").update({ status }).eq("id", id);
-      if (error) throw error;
-    },
+    mutationFn: ({ id, status }: { id: string; status: ReservationActionStatus }) => changeStatus({ data: { id, status } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: key }),
     onError: (e) => toast.error((e as Error).message),
   });
@@ -92,12 +91,12 @@ function Page() {
                   <p className="text-sm">{x.customer_name} · <a href={`tel:${x.phone}`} className="underline">{x.phone}</a></p>
                   {x.notes && <p className="text-xs text-muted-foreground">{x.notes}</p>}
                 </div>
-                <Badge variant={x.status === "no_show" ? "destructive" : "secondary"}>{LABEL[x.status] ?? x.status}{x.payment_method ? " · carte" : ""}{x.charged_amount ? ` · ${euro(Number(x.charged_amount))}` : ""}</Badge>
-                {x.status === "confirmed" && <>
-                  <Button size="sm" className="min-h-11" onClick={() => setStatus.mutate({ id: x.id, status: "seated" })}>Arrivé</Button>
-                  <Button size="sm" variant="secondary" className="min-h-11" onClick={() => setStatus.mutate({ id: x.id, status: "cancelled" })}>Annuler</Button>
+                <Badge variant={x.status === "no_show" ? "destructive" : "secondary"}>{LABEL[x.status] ?? x.status}{x.has_card ? " · carte" : ""}{x.charged_amount ? ` · ${euro(Number(x.charged_amount))}` : ""}</Badge>
+                {canManage && x.status === "confirmed" && <>
+                  <Button size="sm" className="min-h-11" disabled={setStatus.isPending || noShow.isPending} onClick={() => setStatus.mutate({ id: x.id, status: "seated" })}>Arrivé</Button>
+                  <Button size="sm" variant="secondary" className="min-h-11" disabled={setStatus.isPending || noShow.isPending} onClick={() => setStatus.mutate({ id: x.id, status: "cancelled" })}>Annuler</Button>
                   {past && <Button size="sm" variant="destructive" className="min-h-11" disabled={noShow.isPending}
-                    onClick={() => { if (confirm(x.payment_method && Number(x.no_show_fee) > 0 ? `Débiter ${euro(Number(x.no_show_fee))} sur la carte ?` : "Marquer no-show ?")) noShow.mutate(x.id); }}>No-show</Button>}
+                    onClick={() => { if (confirm(x.has_card && Number(x.no_show_fee) > 0 ? `Débiter ${euro(Number(x.no_show_fee))} sur la carte ?` : "Marquer no-show ?")) noShow.mutate(x.id); }}>No-show</Button>}
                 </>}
               </li>
             );
@@ -116,7 +115,10 @@ function Settings({ slug, restaurantId }: { slug: string; restaurantId: string }
   const [s, setS] = useState<{ enabled: boolean; noShowFee: number; maxParty: number } | null>(null);
   useEffect(() => { if (info.data && !s) setS({ enabled: info.data.enabled, noShowFee: info.data.noShowFee, maxParty: info.data.maxParty }); }, [info.data, s]);
   const save = useMutation({
-    mutationFn: () => saveFn({ data: { restaurantId, ...s! } }),
+    mutationFn: () => {
+      if (!s) throw new Error("Réglages indisponibles");
+      return saveFn({ data: { restaurantId, ...s } });
+    },
     onSuccess: () => { toast.success("Réglages enregistrés"); qc.invalidateQueries({ queryKey: ["reservation-info", slug] }); qc.invalidateQueries({ queryKey: ["restaurant", slug] }); },
     onError: (e) => toast.error((e as Error).message),
   });
