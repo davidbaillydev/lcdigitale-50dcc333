@@ -1,26 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { sha256, verifyChain, ZERO_HASH, type ChainEntry } from "./pos-integrity";
-import type { LegalInfo } from "./legal";
+import { sha256 } from "./pos-integrity";
+import { checkPosSnapshot, type PosSnapshot } from "./pos-fiscal.server";
 
-type Snapshot = {
-  version: string; capturedAt: string;
-  restaurant: { id: string; name: string; slug: string; address: string | null; legal: LegalInfo | null };
-  head: { starts_at: string; legacy_last_number: number; receipt_number: number; receipt_hash: string; event_number: number; event_hash: string } | null;
-  receipts: ChainEntry[]; jet: (ChainEntry & { id: string; event_type: string; actor_id: string | null; created_at: string })[];
-  sessions: unknown[]; cashEvents: unknown[]; legacyReceipts: unknown[];
-};
+type Snapshot = PosSnapshot;
 const input = z.object({ restaurantId: z.string().uuid() });
-async function check(snapshot: Snapshot): Promise<boolean> {
-  const h = snapshot.head;
-  if (!h) return snapshot.receipts.length === 0 && snapshot.jet.length === 0;
-  const lastReceipt = snapshot.receipts.at(-1), lastEvent = snapshot.jet.at(-1);
-  return await verifyChain(snapshot.receipts, h.legacy_last_number) && await verifyChain(snapshot.jet)
-    && (lastReceipt?.sequence ?? h.legacy_last_number) === h.receipt_number
-    && (lastReceipt?.hash ?? ZERO_HASH) === h.receipt_hash
-    && (lastEvent?.sequence ?? 0) === h.event_number && (lastEvent?.hash ?? ZERO_HASH) === h.event_hash;
-}
+const check = checkPosSnapshot;
 export const getPosFiscalOverview = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth]).inputValidator((d: unknown) => input.parse(d))
   .handler(async ({ data, context }) => {

@@ -46,3 +46,4 @@
 - POS hashes/JET are DB-atomic; exports agency-only, legacy explicit, attestation unsigned. Why: integrity is not compliance.
 - On-site loyalty enrollment (kiosk/POS, enrollLoyaltyOnSite) only creates new accounts; an already-registered phone never gets a card there. Why: typing someone's number must not hand over their balance.
 - Cashier membership uses can_use_pos, not can_access_restaurant; POS checks roles per request, restricts employee tickets/drafts to their author and keeps session management, reports, manual discounts and voids manager-only. Why: employee settlement must not grant manager or kitchen powers.
+- Counter POS back office (/espace/$slug/caisse/gestion, sections in URL search) is manager/agency-only via assertPosAccess(managerOnly) and reads existing POS chains server-side; prints are logged to the JET (print/reprint/report), archive creation stays agency-only. Why: one control screen without new mutable fiscal tables.

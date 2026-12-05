@@ -28,6 +28,7 @@ import { useLoyaltyCard } from "@/hooks/use-loyalty-card";
 import { loyaltyRedemption } from "@/lib/loyalty";
 import { featuresOf } from "@/lib/features";
 import { directDiscount, paymentRemaining, posMonthlyCsv, type PosPayment, type PosDiscount } from "@/lib/pos-register";
+import { logPosPrint } from "@/lib/pos-backoffice.functions";
 import { getParkedCarts, parkPosCart, recallPosCart, addPosCashMovement, voidPosSale } from "@/lib/pos-operations.functions";
 
 export const Route = createFileRoute("/_authenticated/espace/$slug/caisse")({
@@ -49,8 +50,14 @@ type Line = { key: string; itemId: string; sel: Selections; qty: number };
 function Page() {
   const { slug } = Route.useParams();
   const load = useServerFn(getPosRestaurant);
-  const { data: r, error } = useQuery({ queryKey: ["pos-restaurant", slug], queryFn: () => load({ data: { slug } }) });
-  if (error) return <p role="alert" className="p-6 text-destructive">{error.message}</p>;
+  const { data: r, error, refetch } = useQuery({ queryKey: ["pos-restaurant", slug], queryFn: () => load({ data: { slug } }) });
+  if (error) return (
+    <main className="mx-auto max-w-xl space-y-4 p-6" role="alert">
+      <h1 className="text-2xl font-semibold">Caisse indisponible</h1>
+      <p className="text-muted-foreground">{error.message} Vérifiez la connexion Wi-Fi de la tablette puis réessayez.</p>
+      <Button className="min-h-12" onClick={() => void refetch()}>Réessayer</Button>
+    </main>
+  );
   if (!r) return <p className="p-6 text-muted-foreground">Chargement…</p>;
   if (!posEnabled(r)) return (
     <main className="mx-auto max-w-xl space-y-4 p-6">
@@ -76,6 +83,8 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
   const moveCash = useServerFn(addPosCashMovement); const voidSale = useServerFn(voidPosSale);
   const loadReceipts = useServerFn(getPosReceipts);
   const loadClosures = useServerFn(getPosClosures);
+  const logPrint = useServerFn(logPosPrint);
+  const track = (kind: "print_receipt" | "reprint_receipt" | "print_report", ok: boolean, orderId?: string) => { void logPrint({ data: { restaurantId, kind, ok, orderId, sessionId: st?.session?.id } }).catch(() => undefined); };
   const { data: st } = useQuery({ queryKey: ["pos-state", restaurantId], queryFn: () => state({ data: { restaurantId } }), refetchInterval: 15000 });
   const { data: options } = useQuery({ queryKey: ["pos-options", restaurantId], queryFn: () => loadOptionData(supabase, restaurantId) });
   const catalog = useMemo(() => withOptions(getCatalog(restaurant), options ?? EMPTY_OPTIONS), [restaurant, options]);
@@ -115,8 +124,8 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
   const { data: receipts } = useQuery({ queryKey: ["pos-receipts", restaurantId, st?.session?.id, page], enabled: tickets && !!st?.session, queryFn: () => loadReceipts({ data: { restaurantId, sessionId: st?.session?.id ?? "", page } }), refetchInterval: tickets ? 15000 : false });
   const { data: closures } = useQuery({ queryKey: ["pos-closures", restaurantId], enabled: journal, queryFn: () => loadClosures({ data: { restaurantId } }) });
   const refresh = () => qc.invalidateQueries({ queryKey: ["pos-state", restaurantId] });
-  const printReport = async (t: PosReportTicket) => { if (!await printPosReport(shop, t)) toast.error("Impression impossible. Vous pouvez réimprimer le rapport."); };
-  const reprint = async (o: PosReceipt) => { if (!await printPosReceipt(o, shop, true)) toast.error("Ticket enregistré, imprimante indisponible."); else if (failedReceipt?.id === o.id) setFailedReceipt(null); };
+  const printReport = async (t: PosReportTicket) => { const ok = await printPosReport(shop, t); track("print_report", ok); if (!ok) toast.error("Impression impossible. Vous pouvez réimprimer le rapport."); };
+  const reprint = async (o: PosReceipt) => { const ok = await printPosReceipt(o, shop, true); track("reprint_receipt", ok, o.id); if (!ok) toast.error("Ticket enregistré, imprimante indisponible."); else if (failedReceipt?.id === o.id) setFailedReceipt(null); };
   const exportJournal = async (monthly = false) => {
     try {
       const rows = await loadClosures({ data: { restaurantId } });
@@ -125,7 +134,7 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
     } catch (e) { toast.error((e as Error).message); }
   };
   const canManage = st?.canManage === true;
-  const journalControls = canManage && <Button variant="secondary" className="min-h-12" onClick={() => setJournal(true)}><History />Journal Z</Button>;
+  const journalControls = canManage && <><Button variant="secondary" className="min-h-12" onClick={() => setJournal(true)}><History />Journal Z</Button><Button asChild variant="secondary" className="min-h-12"><Link to="/espace/$slug/caisse/gestion" params={{ slug }}>Gestion caisse</Link></Button></>;
   const reports = <>
     <Dialog open={journal} onOpenChange={setJournal}><DialogContent className="max-h-[85dvh] overflow-y-auto"><DialogHeader><DialogTitle>Journal des clôtures Z</DialogTitle></DialogHeader>
       <Button variant="secondary" className="min-h-12" onClick={()=>exportJournal()}><Download />Exporter CSV</Button>
@@ -168,7 +177,7 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
       toast.success(`Ticket n°${res.pos_receipt_number} encaissé${res.pos_tender.change ? ` — rendu ${euro(res.pos_tender.change)}` : ""}`);
       clearCart(); setPay(false); setMethod("cash"); refresh();
       qc.invalidateQueries({ queryKey: ["pos-receipts", restaurantId] });
-      if (!await printPosReceipt(res, shop)) { setFailedReceipt(res); toast.error("Vente encaissée, mais impression impossible. Réimprimez le ticket sans encaisser à nouveau."); }
+      const printed = await printPosReceipt(res, shop); track("print_receipt", printed, res.id); if (!printed) { setFailedReceipt(res); toast.error("Vente encaissée, mais impression impossible. Réimprimez le ticket sans encaisser à nouveau."); }
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); saleLock.current = false; }
   };
 

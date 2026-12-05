@@ -76,6 +76,7 @@ import { Route as ApiPublicPushMessageRouteImport } from './routes/api/public/pu
 import { Route as ApiPublicPushStaffMessagesRouteImport } from './routes/api/public/push/staff-messages'
 import { Route as ApiPublicRestaurantBannerIdRouteImport } from './routes/api/public/restaurant-banner/$id'
 import { Route as ApiPublicVapiRestaurantIdRouteImport } from './routes/api/public/vapi.$restaurantId'
+import { Route as AuthenticatedEspaceSlugCaisseGestionRouteImport } from './routes/_authenticated/espace.$slug.caisse_.gestion'
 import { Route as ApiPublicMenuPhotoRestaurantIdFileRouteImport } from './routes/api/public/menu-photo.$restaurantId.$file'
 
 const IndexRoute = IndexRouteImport.update({
@@ -443,6 +444,12 @@ const ApiPublicVapiRestaurantIdRoute =
     path: '/api/public/vapi/$restaurantId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AuthenticatedEspaceSlugCaisseGestionRoute =
+  AuthenticatedEspaceSlugCaisseGestionRouteImport.update({
+    id: '/espace/$slug/caisse_/gestion',
+    path: '/espace/$slug/caisse/gestion',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const ApiPublicMenuPhotoRestaurantIdFileRoute =
   ApiPublicMenuPhotoRestaurantIdFileRouteImport.update({
     id: '/api/public/menu-photo/$restaurantId/$file',
@@ -517,6 +524,7 @@ export interface FileRoutesByFullPath {
   '/api/public/restaurant-banner/$id': typeof ApiPublicRestaurantBannerIdRoute
   '/api/public/vapi/$restaurantId': typeof ApiPublicVapiRestaurantIdRoute
   '/espace/$slug/': typeof AuthenticatedEspaceSlugIndexRoute
+  '/espace/$slug/caisse/gestion': typeof AuthenticatedEspaceSlugCaisseGestionRoute
   '/api/public/menu-photo/$restaurantId/$file': typeof ApiPublicMenuPhotoRestaurantIdFileRoute
 }
 export interface FileRoutesByTo {
@@ -584,6 +592,7 @@ export interface FileRoutesByTo {
   '/api/public/restaurant-banner/$id': typeof ApiPublicRestaurantBannerIdRoute
   '/api/public/vapi/$restaurantId': typeof ApiPublicVapiRestaurantIdRoute
   '/espace/$slug': typeof AuthenticatedEspaceSlugIndexRoute
+  '/espace/$slug/caisse/gestion': typeof AuthenticatedEspaceSlugCaisseGestionRoute
   '/api/public/menu-photo/$restaurantId/$file': typeof ApiPublicMenuPhotoRestaurantIdFileRoute
 }
 export interface FileRoutesById {
@@ -655,6 +664,7 @@ export interface FileRoutesById {
   '/api/public/restaurant-banner/$id': typeof ApiPublicRestaurantBannerIdRoute
   '/api/public/vapi/$restaurantId': typeof ApiPublicVapiRestaurantIdRoute
   '/_authenticated/espace/$slug/': typeof AuthenticatedEspaceSlugIndexRoute
+  '/_authenticated/espace/$slug/caisse_/gestion': typeof AuthenticatedEspaceSlugCaisseGestionRoute
   '/api/public/menu-photo/$restaurantId/$file': typeof ApiPublicMenuPhotoRestaurantIdFileRoute
 }
 export interface FileRouteTypes {
@@ -726,6 +736,7 @@ export interface FileRouteTypes {
     | '/api/public/restaurant-banner/$id'
     | '/api/public/vapi/$restaurantId'
     | '/espace/$slug/'
+    | '/espace/$slug/caisse/gestion'
     | '/api/public/menu-photo/$restaurantId/$file'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -793,6 +804,7 @@ export interface FileRouteTypes {
     | '/api/public/restaurant-banner/$id'
     | '/api/public/vapi/$restaurantId'
     | '/espace/$slug'
+    | '/espace/$slug/caisse/gestion'
     | '/api/public/menu-photo/$restaurantId/$file'
   id:
     | '__root__'
@@ -863,6 +875,7 @@ export interface FileRouteTypes {
     | '/api/public/restaurant-banner/$id'
     | '/api/public/vapi/$restaurantId'
     | '/_authenticated/espace/$slug/'
+    | '/_authenticated/espace/$slug/caisse_/gestion'
     | '/api/public/menu-photo/$restaurantId/$file'
   fileRoutesById: FileRoutesById
 }
@@ -1367,6 +1380,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicVapiRestaurantIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/espace/$slug/caisse_/gestion': {
+      id: '/_authenticated/espace/$slug/caisse_/gestion'
+      path: '/espace/$slug/caisse/gestion'
+      fullPath: '/espace/$slug/caisse/gestion'
+      preLoaderRoute: typeof AuthenticatedEspaceSlugCaisseGestionRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/public/menu-photo/$restaurantId/$file': {
       id: '/api/public/menu-photo/$restaurantId/$file'
       path: '/api/public/menu-photo/$restaurantId/$file'
@@ -1430,6 +1450,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEspaceSlugReservationsRoute: typeof AuthenticatedEspaceSlugReservationsRoute
   AuthenticatedEspaceSlugStatistiquesRoute: typeof AuthenticatedEspaceSlugStatistiquesRoute
   AuthenticatedEspaceSlugIndexRoute: typeof AuthenticatedEspaceSlugIndexRoute
+  AuthenticatedEspaceSlugCaisseGestionRoute: typeof AuthenticatedEspaceSlugCaisseGestionRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -1451,6 +1472,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedEspaceSlugStatistiquesRoute:
     AuthenticatedEspaceSlugStatistiquesRoute,
   AuthenticatedEspaceSlugIndexRoute: AuthenticatedEspaceSlugIndexRoute,
+  AuthenticatedEspaceSlugCaisseGestionRoute:
+    AuthenticatedEspaceSlugCaisseGestionRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
