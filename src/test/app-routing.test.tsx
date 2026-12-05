@@ -5,14 +5,27 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { routeTree } from "@/routeTree.gen";
 
-function renderAt(path: string) {
+// Keep route loaders deterministic: this suite checks routing, not remote data.
+vi.mock("@/lib/restaurants.functions", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/restaurants.functions")>(),
+  listRestaurants: vi.fn(async () => []),
+  getRestaurant: vi.fn(async () => null),
+}));
+vi.mock("@/lib/directory-country.functions", () => ({
+  getDirectoryCountry: vi.fn(async () => "FR"),
+}));
+
+async function renderAt(path: string) {
   const queryClient = new QueryClient();
   const router = createRouter({
     routeTree,
     context: { queryClient },
     history: createMemoryHistory({ initialEntries: [path] }),
   });
-  return render(<RouterProvider router={router} />);
+  await router.load();
+  // RootShell owns <html>/<head>/<body>, so mount at the document, not a div.
+  render(<RouterProvider router={router} />, { container: document });
+  return router;
 }
 
 afterEach(() => {
@@ -20,20 +33,23 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// Assert only that the router mounts and paints, never page content:
-// routes are rewritten as the app is built and this must keep passing.
+// Assert resolved route state rather than page copy or document markup.
 describe("App routing", () => {
   it("renders the index route", async () => {
-    const { container } = renderAt("/");
+    const router = await renderAt("/");
 
-    await waitFor(() => expect(container.firstChild).not.toBeNull());
+    await waitFor(() => expect(router.state.status).toBe("idle"));
+    expect(router.state.matches.at(-1)).toMatchObject({ routeId: "/", status: "success" });
   });
 
   it("renders the not-found route", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
 
-    const { container } = renderAt("/this-route-does-not-exist");
+    const router = await renderAt("/this-route-does-not-exist");
 
-    await waitFor(() => expect(container.firstChild).not.toBeNull());
+    await waitFor(() => expect(router.state.status).toBe("idle"));
+    // A one-segment path matches /$slug; the missing restaurant must be a 404,
+    // not an RPC/runtime error or a successful empty page.
+    expect(router.state.matches.find((match) => match.routeId === "/$slug")).toMatchObject({ status: "notFound" });
   });
 });

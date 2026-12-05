@@ -9,6 +9,8 @@ vi.mock("@/lib/menu-photos.functions", () => ({ MENU_PHOTO_RE: /^\/api\/public\/
 vi.mock("@/lib/menu-options", () => ({ loadOptionData: async () => ({}), withOptions: (c: unknown) => c }));
 vi.mock("@/lib/payments.functions", () => ({ stripeForRestaurant: async () => ({}), stripeCall: async () => ({ id: "pi_test", client_secret: "secret_test" }), startOnlinePayment: vi.fn() }));
 vi.mock("@/lib/promo.server", () => ({ resolveDiscount: async () => ({ discount: 0, code: null }) }));
+vi.mock("@/lib/order-email.server", () => ({ notifyNewOrder: vi.fn(async () => ({ sent: false })) }));
+vi.mock("@/lib/customer-access.server", () => ({ grantAccess: vi.fn(), issueAccessToken: () => "test-capability" }));
 vi.mock("@/lib/pos.server", () => ({ syncOrderToPos: async () => ({ status: "skipped" }) }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: () => {
   const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: restaurant }), then: (resolve: (d: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve), insert: mocks.insert, update: () => ({ eq: async () => ({ error: null }) }) }; return q;
@@ -29,17 +31,17 @@ afterEach(() => vi.useRealTimers());
 describe("minimum de commande à emporter", () => {
   it("aucun minimum par défaut : toute commande à emporter passe", async () => {
     await (createOrder as unknown as Invoke)({ data: base });
-    expect(mocks.insert).toHaveBeenCalled();
+    expect(mocks.insert.mock.calls[0]?.[0]).toMatchObject({ mode: "pickup", subtotal: 10, total: 10 });
   });
   it("refuse un retrait sous le minimum configuré, sans insérer", async () => {
     restaurant.config = { pickupMinOrder: 15 };
-    await expect((createOrder as unknown as Invoke)({ data: base })).rejects.toThrow("Minimum de commande à emporter : 15 €");
+    await expect((createOrder as unknown as Invoke)({ data: base })).rejects.toThrow("Minimum de commande à emporter : 15,00 €");
     expect(mocks.insert).not.toHaveBeenCalled();
   });
-  it("accepte un retrait au minimum exact ou au-dessus", async () => {
-    restaurant.config = { pickupMinOrder: 15 };
+  it.each([15, 20])("accepte un retrait de 20 € avec un minimum de %s €", async (minimum) => {
+    restaurant.config = { pickupMinOrder: minimum };
     await (createOrder as unknown as Invoke)({ data: { ...base, lines: [{ itemId: "wok", qty: 2, sel: {} }] } });
-    expect(mocks.insert).toHaveBeenCalled();
+    expect(mocks.insert.mock.calls[0]?.[0]).toMatchObject({ mode: "pickup", subtotal: 20, total: 20 });
   });
   it("pickupMinOrder ignore les valeurs absentes, nulles ou nulles/négatives", () => {
     expect(pickupMinOrder({ config: {} } as never)).toBeNull();

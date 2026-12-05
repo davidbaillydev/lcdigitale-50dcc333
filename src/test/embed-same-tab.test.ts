@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { runInNewContext } from "node:vm";
+import { describe, expect, it, vi } from "vitest";
 
 const widgetSrc = readFileSync("scripts/embed.src.js", "utf8");
 const widgetServed = readFileSync("public/embed.js", "utf8");
@@ -10,10 +11,30 @@ const lib = readFileSync("src/lib/embed.ts", "utf8");
 // plateforme dans un nouvel onglet, quel que soit l'écran.
 describe("entrée de commande : toujours dans le même onglet", () => {
   it("le widget n'ouvre pas de nouvel onglet (source et fichier servi)", () => {
-    expect(widgetSrc).not.toContain("_blank");
-    expect(widgetServed).not.toContain("_blank");
-    expect(widgetSrc).toContain("window.top.location=u");
-    expect(widgetServed).toContain("window.top.location=u");
+    // Execute both versions: minification may rename the URL variable.
+    for (const source of [widgetSrc, widgetServed]) {
+      const script = {
+        src: "https://restaurant.lcdigitale.fr/embed.js",
+        getAttribute: (name: string) => name === "data-restaurant" ? "chick-n-co" : null,
+      };
+      const top = { location: "https://restaurant.example" };
+      const window: { top: typeof top; addEventListener: ReturnType<typeof vi.fn>; open: ReturnType<typeof vi.fn>; LCDigitale?: { open: (slug: string) => void } } = {
+        top, addEventListener: vi.fn(), open: vi.fn(),
+      };
+      runInNewContext(source, {
+        window,
+        document: { currentScript: script, body: {}, querySelectorAll: () => [script] },
+        navigator: { cookieEnabled: false },
+        location: { hostname: "restaurant.example" },
+        URL,
+        // No remote request or asynchronous DOM mounting in this unit test.
+        fetch: vi.fn(() => new Promise(() => {})),
+      });
+      expect(window.LCDigitale).toBeDefined();
+      window.LCDigitale?.open("chick-n-co");
+      expect(top.location).toBe("https://restaurant.lcdigitale.fr/chick-n-co?src=embed");
+      expect(window.open).not.toHaveBeenCalled();
+    }
   });
 
   it("le lien simple fourni au restaurant ne force pas un nouvel onglet", () => {

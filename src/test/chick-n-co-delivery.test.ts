@@ -10,6 +10,8 @@ vi.mock("@/lib/menu-photos.functions", () => ({ MENU_PHOTO_RE: /^\/api\/public\/
 vi.mock("@/lib/menu-options", () => ({ loadOptionData: async () => ({}), withOptions: (c: unknown) => c }));
 vi.mock("@/lib/payments.functions", () => ({ stripeForRestaurant: async () => null, stripeCall: async () => ({}), startOnlinePayment: mocks.startOnlinePayment }));
 vi.mock("@/lib/promo.server", () => ({ resolveDiscount: async () => ({ discount: 0, code: null }) }));
+vi.mock("@/lib/order-email.server", () => ({ notifyNewOrder: vi.fn(async () => ({ sent: false })) }));
+vi.mock("@/lib/customer-access.server", () => ({ grantAccess: vi.fn(), issueAccessToken: () => "test-capability" }));
 vi.mock("@/lib/pos.server", () => ({ syncOrderToPos: async () => ({ status: "skipped" }) }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: () => {
   const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: restaurant }), then: (resolve: (d: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve), insert: mocks.insert, update: () => ({ eq: async () => ({ error: null }) }) }; return q;
@@ -33,7 +35,7 @@ const order = (qty: number, postal_code = "81600", payment_method = "online") =>
 beforeEach(() => {
   vi.clearAllMocks(); vi.useFakeTimers(); vi.setSystemTime(new Date("2026-10-26T08:00:00Z"));
   mocks.insert.mockReturnValue({ select: () => ({ single: async () => ({ data: { id: "o1", order_number: 1, total: 0 }, error: null }) }) });
-  mocks.startOnlinePayment.mockResolvedValue({ url: "https://mollie.test/checkout" });
+  mocks.startOnlinePayment.mockResolvedValue({ redirectUrl: "https://mollie.test/checkout" });
 });
 afterEach(() => vi.useRealTimers());
 
@@ -47,7 +49,7 @@ describe("Chick'N Co : livraison Gaillac", () => {
     expect(mocks.insert.mock.calls[0]?.[0]).toMatchObject({ subtotal: 50, delivery_fee: 0, total: 50 });
   });
   it("refuse sous le minimum de 20 €", async () => {
-    await expect(order(1)).rejects.toThrow("Minimum de commande en livraison : 20 €");
+    await expect(order(1)).rejects.toThrow("Minimum de commande en livraison : 20,00 €");
     expect(mocks.insert).not.toHaveBeenCalled();
   });
   it("refuse un code postal hors zone", async () => {
@@ -59,7 +61,9 @@ describe("Chick'N Co : livraison Gaillac", () => {
     expect(mocks.insert).not.toHaveBeenCalled();
   });
   it("passe par Mollie et reste cachée de la cuisine avant paiement", async () => {
-    await order(2);
-    expect(mocks.startOnlinePayment).toHaveBeenCalledWith("mollie", expect.objectContaining({ restaurant_id: restaurant.id }), expect.anything(), expect.any(String), "delivery");
+    const result = await order(2);
+    expect(mocks.startOnlinePayment).toHaveBeenCalledWith("mollie", expect.objectContaining({ restaurant_id: restaurant.id }), restaurant.name, "https://restaurant.lcdigitale.fr/chick-n-co/suivi/o1?access=test-capability", "delivery", false);
+    expect(mocks.insert.mock.calls[0]?.[0]).toMatchObject({ status: "awaiting_payment", payment_method: "online" });
+    expect(result).toMatchObject({ redirectUrl: "https://mollie.test/checkout", access: "test-capability" });
   });
 });
