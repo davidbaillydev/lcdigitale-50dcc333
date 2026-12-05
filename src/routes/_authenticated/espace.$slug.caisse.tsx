@@ -3,7 +3,7 @@ import { MoneyProvider, useMoney } from "@/lib/money-context";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useMemo, useState, useRef } from "react";
+import { useMemo, useState, useRef, useEffect, useCallback } from "react";
 import { Banknote, CreditCard, Minus, Plus, Ticket, Trash2, Lock, Unlock, Printer, History, Download } from "lucide-react";
 import { toast } from "sonner";
 import { RestaurantGuard } from "@/components/RestaurantGuard";
@@ -29,6 +29,9 @@ import { loyaltyRedemption } from "@/lib/loyalty";
 import { featuresOf } from "@/lib/features";
 import { directDiscount, paymentRemaining, posMonthlyCsv, type PosPayment, type PosDiscount } from "@/lib/pos-register";
 import { logPosPrint } from "@/lib/pos-backoffice.functions";
+import { saveCache, loadCache, saveSlugIndex, restaurantIdForSlug, loadOutbox, saveOutbox, enqueueSale, flushOutbox, isNetworkError, nextProvisional, offlineBlocker, retrySale, type OfflineSale } from "@/lib/pos-offline";
+import { printPosLines } from "@/lib/pos-print";
+import { WifiOff, RefreshCw } from "lucide-react";
 import { getParkedCarts, parkPosCart, recallPosCart, addPosCashMovement, voidPosSale } from "@/lib/pos-operations.functions";
 
 export const Route = createFileRoute("/_authenticated/espace/$slug/caisse")({
@@ -50,8 +53,13 @@ type Line = { key: string; itemId: string; sel: Selections; qty: number };
 function Page() {
   const { slug } = Route.useParams();
   const load = useServerFn(getPosRestaurant);
-  const { data: r, error, refetch } = useQuery({ queryKey: ["pos-restaurant", slug], queryFn: () => load({ data: { slug } }) });
-  if (error) return (
+  const { data: fresh, error, refetch } = useQuery({ queryKey: ["pos-restaurant", slug], queryFn: async () => {
+    const row = await load({ data: { slug } }); saveSlugIndex(slug, row.id); saveCache(row.id, "restaurant", row); return row;
+  }, retry: 1 });
+  const cachedId = typeof window === "undefined" ? null : restaurantIdForSlug(slug);
+  const cached = cachedId ? loadCache<Restaurant>(cachedId, "restaurant")?.value ?? null : null;
+  const r = fresh ?? (error && isNetworkError(error) ? cached : null);
+  if (error && !r) return (
     <main className="mx-auto max-w-xl space-y-4 p-6" role="alert">
       <h1 className="text-2xl font-semibold">Caisse indisponible</h1>
       <p className="text-muted-foreground">{error.message} Vérifiez la connexion Wi-Fi de la tablette puis réessayez.</p>
@@ -85,8 +93,30 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
   const loadClosures = useServerFn(getPosClosures);
   const logPrint = useServerFn(logPosPrint);
   const track = (kind: "print_receipt" | "reprint_receipt" | "print_report", ok: boolean, orderId?: string) => { void logPrint({ data: { restaurantId, kind, ok, orderId, sessionId: st?.session?.id } }).catch(() => undefined); };
-  const { data: st } = useQuery({ queryKey: ["pos-state", restaurantId], queryFn: () => state({ data: { restaurantId } }), refetchInterval: 15000 });
-  const { data: options } = useQuery({ queryKey: ["pos-options", restaurantId], queryFn: () => loadOptionData(supabase, restaurantId) });
+  const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
+  useEffect(() => { const up = () => setOnline(true), down = () => setOnline(false); window.addEventListener("online", up); window.addEventListener("offline", down); return () => { window.removeEventListener("online", up); window.removeEventListener("offline", down); }; }, []);
+  const { data: stFresh, error: stError } = useQuery({ queryKey: ["pos-state", restaurantId], queryFn: async () => { const v = await state({ data: { restaurantId } }); saveCache(restaurantId, "state", v); setOnline(true); return v; }, refetchInterval: 15000, retry: 1 });
+  const stCached = useMemo(() => loadCache<Awaited<ReturnType<typeof state>>>(restaurantId, "state")?.value, [restaurantId]);
+  const offline = !online || (!!stError && isNetworkError(stError));
+  const st = stFresh && !offline ? stFresh : offline ? (stFresh ?? stCached) : stFresh;
+  const { data: optFresh } = useQuery({ queryKey: ["pos-options", restaurantId], queryFn: async () => { const v = await loadOptionData(supabase, restaurantId); saveCache(restaurantId, "options", v); return v; } });
+  const options = optFresh ?? loadCache<typeof optFresh>(restaurantId, "options")?.value;
+  const [outbox, setOutbox] = useState<OfflineSale[]>(() => loadOutbox(restaurantId));
+  const [outboxOpen, setOutboxOpen] = useState(false);
+  const flushing = useRef(false);
+  const flush = useCallback(async () => {
+    if (flushing.current) return; const pending = loadOutbox(restaurantId);
+    if (!pending.some((x) => x.status === "pending")) return;
+    flushing.current = true;
+    try {
+      const { remaining, synced } = await flushOutbox(pending, (x) => sell({ data: { restaurantId, requestId: x.requestId, mode: x.mode, lines: x.lines, payments: x.payments, offline: { soldAt: x.soldAt, provisional: x.provisional, sessionId: x.sessionId } } }));
+      saveOutbox(restaurantId, remaining); setOutbox(remaining);
+      if (synced) { toast.success(`${synced} vente(s) hors ligne synchronisée(s) avec leur numéro définitif.`); qc.invalidateQueries({ queryKey: ["pos-state", restaurantId] }); qc.invalidateQueries({ queryKey: ["pos-receipts", restaurantId] }); }
+      if (remaining.some((x) => x.status === "rejected")) toast.error("Une vente hors ligne a été refusée : vérifiez la liste des ventes en attente.");
+    } finally { flushing.current = false; }
+  }, [restaurantId, sell, qc]);
+  useEffect(() => { if (!offline) void flush(); }, [offline, flush]);
+  useEffect(() => { const t = window.setInterval(() => { if (navigator.onLine) void flush(); }, 30000); return () => window.clearInterval(t); }, [flush]);
   const catalog = useMemo(() => withOptions(getCatalog(restaurant), options ?? EMPTY_OPTIONS), [restaurant, options]);
   const unit = currencyUnit(currencyOf(restaurant));
   const shop: TicketShop = { currency: currencyOf(restaurant), name, address: restaurant.address, phone: restaurant.phone, slug, customDomains: restaurant.config.customDomains, catalog, optionData: options, legal: restaurant.legal };
@@ -172,7 +202,24 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
     try {
       requestId.current ??= crypto.randomUUID();
       const settled = payments.length ? payments : [{method,amount:total,...(method === "cash" && given ? {given:givenN} : {})}];
-      const res = await sell({ data: { restaurantId, requestId: requestId.current, mode, lines: lines.map(({ itemId, sel, qty }) => ({ itemId, sel, qty })), discount, ...(loyaltyToken ? { loyalty_card: loyaltyToken } : {}), payments:settled } });
+      const saleOffline = async () => {
+        const blocker = offlineBlocker({ hasDiscount: !!discount, hasLoyalty: !!loyaltyToken, sessionId: st?.session?.id });
+        if (blocker) throw new Error(blocker);
+        const provisional = nextProvisional(restaurantId); const soldAt = new Date().toISOString();
+        const sale = { requestId: requestId.current!, provisional, soldAt, sessionId: st!.session!.id, mode, lines: lines.map(({ itemId, sel, qty }) => ({ itemId, sel, qty })), payments: settled, total };
+        setOutbox(enqueueSale(restaurantId, sale)); requestId.current = null;
+        const cash = settled.some((p) => p.method === "cash"); const given = settled.find((p) => p.method === "cash")?.given;
+        toast.success(`Vente ${provisional} enregistrée hors ligne${given && given > total ? ` — rendu ${euro(given - total)}` : ""}`);
+        clearCart(); setPay(false); setMethod("cash");
+        const printed = await printPosLines([name, `TICKET PROVISOIRE ${provisional}`, new Date(soldAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris" }), "--------------------------------",
+          ...priced.map((l) => `${l.qty} x ${l.it?.name ?? l.itemId}  ${euro(l.total)}`), "--------------------------------", `TOTAL TTC  ${euro(total)}`,
+          ...settled.map((p) => `${POS_TENDER_LABELS[p.method]}  ${euro(p.amount)}`), "", "Numéro définitif attribué", "à la synchronisation."], cash);
+        if (!printed) toast.error("Vente gardée, imprimante indisponible.");
+      };
+      if (offline) { await saleOffline(); return; }
+      let res;
+      try { res = await sell({ data: { restaurantId, requestId: requestId.current, mode, lines: lines.map(({ itemId, sel, qty }) => ({ itemId, sel, qty })), discount, ...(loyaltyToken ? { loyalty_card: loyaltyToken } : {}), payments:settled } }); }
+      catch (e) { if (isNetworkError(e)) { setOnline(false); await saleOffline(); return; } throw e; }
       requestId.current = null;
       toast.success(`Ticket n°${res.pos_receipt_number} encaissé${res.pos_tender.change ? ` — rendu ${euro(res.pos_tender.change)}` : ""}`);
       clearCart(); setPay(false); setMethod("cash"); refresh();
@@ -204,16 +251,26 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
 
   return (
     <main className="pos-register flex h-full min-h-0 flex-col">
+      {offline && <p role="status" className="flex items-center gap-2 bg-destructive/10 px-3 py-2 text-sm text-destructive"><WifiOff className="size-4 shrink-0" />Connexion perdue : espèces, titres restaurant et terminal CB autonome restent possibles. Tickets provisoires, envoi automatique au retour du réseau.</p>}
+      <Dialog open={outboxOpen} onOpenChange={setOutboxOpen}><DialogContent className="max-h-[85dvh] overflow-y-auto"><DialogHeader><DialogTitle>Ventes hors ligne en attente</DialogTitle></DialogHeader>
+        {outbox.length === 0 ? <p className="text-muted-foreground">Toutes les ventes sont synchronisées.</p> : <ul className="divide-y rounded-lg border">{outbox.map((x) => <li key={x.requestId} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3">
+          <div className="min-w-0"><p className="font-medium">{x.provisional} · {euro(x.total)}</p><p className="truncate text-sm text-muted-foreground">{new Date(x.soldAt).toLocaleString("fr-FR")}{x.status === "rejected" ? ` · Refusée : ${x.error ?? ""}` : " · En attente"}</p></div>
+          {x.status === "rejected" && <Button variant="secondary" className="min-h-12 shrink-0" onClick={() => { const n = retrySale(loadOutbox(restaurantId), x.requestId); saveOutbox(restaurantId, n); setOutbox(n); void flush(); }}>Renvoyer</Button>}
+        </li>)}</ul>}
+        <Button className="min-h-12" disabled={offline || !outbox.some((x) => x.status === "pending")} onClick={() => void flush()}><RefreshCw />Synchroniser maintenant</Button>
+        {outbox.some((x) => x.status === "rejected") && <p className="text-sm text-muted-foreground">Une vente refusée reste gardée sur cette tablette. Corrigez la cause (caisse clôturée, plat retiré) puis renvoyez-la, ou saisissez-la à nouveau en caisse.</p>}
+      </DialogContent></Dialog>
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-3">
         <div><p className="font-semibold">{name} — Caisse</p><p className="text-xs text-muted-foreground">Ouverte le {new Date(st.session.opened_at).toLocaleString("fr-FR")} {canManage ? ` · ${st.live?.orders ?? 0} ventes · ${euro(st.live?.total ?? 0)}` : " · Caissier"}</p></div>
         <div className="flex flex-wrap gap-2">
+          {(offline || outbox.length > 0) && <Button variant={outbox.some((x) => x.status === "rejected") ? "destructive" : "secondary"} className="min-h-12" onClick={() => setOutboxOpen(true)}>{offline && <WifiOff />}{offline ? "Hors ligne" : "Synchronisation"} · {outbox.length} en attente</Button>}
           <Button variant="secondary" className="min-h-12" onClick={()=>setParkOpen(true)}>En attente ({parked?.length ?? 0})</Button>
           {canManage && <Button variant="secondary" className="min-h-12" onClick={()=>setMovement(true)}><Banknote />Mouvements</Button>}
           <Button variant="secondary" className="min-h-12" onClick={() => { setPage(0); setTickets(true); }}><History />Tickets</Button>
           {canManage && <Button variant="secondary" className="min-h-12" onClick={async () => { try { const fresh = await state({ data: { restaurantId } }); if (fresh.session && fresh.live) setReportTicket({ kind: "X", openedAt: fresh.session.opened_at, at: new Date().toISOString(), report: fresh.live }); else { refresh(); toast.error("La caisse est fermée."); } } catch (e) { toast.error((e as Error).message); } }}><Ticket />Ticket X</Button>}
           {journalControls}
           <Button asChild variant="ghost"><Link to="/espace">Retour</Link></Button>
-          {canManage && <Button variant="secondary" className="min-h-12" onClick={() => setClosing(true)}><Lock />Clôturer</Button>}
+          {canManage && <Button variant="secondary" className="min-h-12" disabled={offline || outbox.length > 0} title={outbox.length ? "Synchronisez les ventes hors ligne avant la clôture" : undefined} onClick={() => setClosing(true)}><Lock />Clôturer</Button>}
         </div>
       </header>
       {failedReceipt && <div className="flex items-center justify-between gap-2 border-b border-border p-2 text-sm text-destructive"><span>Ticket n°{failedReceipt.pos_receipt_number} : impression à relancer</span><Button variant="secondary" onClick={() => reprint(failedReceipt)}><Printer />Réimprimer</Button></div>}

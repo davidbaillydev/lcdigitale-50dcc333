@@ -61,3 +61,23 @@ export function printPosReport(shop: TicketShop, ticket: PosReportTicket): Promi
     });
   });
 }
+/** Provisional offline ticket: plain lines, drawer pulse for cash, never a fiscal receipt number. */
+export function printPosLines(lines: string[], openDrawer: boolean): Promise<boolean> {
+  return queued(async () => {
+    const printer = getPrinter();
+    const width = printer?.width ?? getTicketWidth();
+    if (printer) {
+      const body = reportEscpos(lines, width); const pulse = openDrawer ? cashDrawerPulse() : new Uint8Array();
+      const data = new Uint8Array(body.length + pulse.length); data.set(body); data.set(pulse, body.length);
+      try { await sendToPrinter(printer, data); return true; } catch { return false; }
+    }
+    return new Promise<boolean>((resolve) => {
+      const frame = document.createElement("iframe");
+      frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0"; document.body.appendChild(frame);
+      const d = frame.contentDocument; const w = frame.contentWindow;
+      if (!d || !w) { frame.remove(); resolve(false); return; }
+      d.open(); d.write(posReportHtml(lines, width)); d.close();
+      setTimeout(() => { try { w.focus(); w.print(); resolve(true); } catch { resolve(false); } setTimeout(() => frame.remove(), 60000); }, 250);
+    });
+  });
+}

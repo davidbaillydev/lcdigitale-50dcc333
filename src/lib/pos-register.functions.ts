@@ -82,6 +82,7 @@ export const createPosOrder = createServerFn({ method: "POST" })
     discount: posDiscountSchema.nullable().optional(),
     loyalty_card: z.string().regex(/^[A-Za-z0-9_-]{20,64}$/).optional(),
     payments: z.array(z.object({ method: z.enum(["cash","card","meal_voucher"]), amount: z.number().positive().max(10000), given: z.number().min(0).max(10000).optional() })).min(1).max(10),
+    offline: z.object({ soldAt: z.string().datetime(), provisional: z.string().regex(/^HL-\d{1,9}$/), sessionId: z.string().uuid() }).optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { r, admin, manager } = await guard(context.supabase, context.userId, data.restaurantId);
@@ -92,12 +93,19 @@ export const createPosOrder = createServerFn({ method: "POST" })
       return existing as unknown as PosReceipt;
     }
     const { data: s } = await admin.from("pos_sessions").select("id").eq("restaurant_id", r.id).is("closed_at", null).maybeSingle();
-    if (!s) throw new Error("Ouvrez la caisse avant d'encaisser.");
+    if (!s) throw new Error(data.offline ? "Caisse clôturée avant la synchronisation : vente à régulariser par le gérant." : "Ouvrez la caisse avant d'encaisser.");
+    let soldAt = new Date();
+    if (data.offline) {
+      if (data.discount || data.loyalty_card) throw new Error("Remise et fidélité indisponibles hors ligne.");
+      if (s.id !== data.offline.sessionId) throw new Error("Vente provisoire d'une autre session : à régulariser par le gérant.");
+      soldAt = new Date(data.offline.soldAt);
+      if (soldAt.getTime() > Date.now() + 5 * 60_000 || soldAt.getTime() < Date.now() - 7 * 86_400_000) throw new Error("Heure de vente provisoire invalide.");
+    }
     const { getCatalog } = await import("./catalogs");
     const { withOptions, loadOptionData } = await import("./menu-options");
     const { validateSelections, orderLine } = await import("./menu");
     const catalog = withOptions(getCatalog(r), await loadOptionData(admin, r.id));
-    const now = new Date();
+    const now = soldAt;
     const items = data.lines.map((l) => {
       const item = catalog.itemsById[l.itemId];
       if (!item) throw new Error("Article inconnu");
@@ -130,6 +138,10 @@ export const createPosOrder = createServerFn({ method: "POST" })
         if (retry && (manager || retry.pos_created_by === context.userId)) return retry as unknown as PosReceipt;
       }
       console.error(error); throw new Error("Impossible d'enregistrer la vente. Vérifiez que la caisse est toujours ouverte.");
+    }
+    if (data.offline) {
+      const { error: jetError } = await admin.rpc("pos_append_jet", { _restaurant: r.id, _type: "offline_sale_synced", _actor: context.userId, _details: { orderId: row.id, number: row.pos_receipt_number, provisional: data.offline.provisional, soldAt: data.offline.soldAt } });
+      if (jetError) console.error(jetError);
     }
     return row as unknown as PosReceipt;
   });

@@ -19,7 +19,7 @@ export const POS_EVENT_LABELS: Record<string, string> = {
   sale: "Vente", discount: "Remise", void: "Annulation", cash_in: "Entrée d’espèces", cash_out: "Sortie d’espèces",
   open_session: "Ouverture de caisse", close_z: "Clôture Z", configuration_change: "Modification de configuration",
   archive_created: "Archive fiscale", integrity_error: "Anomalie d’intégrité",
-  print_receipt: "Impression ticket", reprint_receipt: "Duplicata ticket", print_report: "Impression rapport",
+  offline_sale_synced: "Vente hors ligne synchronisée", print_receipt: "Impression ticket", reprint_receipt: "Duplicata ticket", print_report: "Impression rapport",
 };
 export const posEventLabel = (t: string) => POS_EVENT_LABELS[t] ?? t;
 /** Technical log = every JET event except plain sales and their discounts. */
