@@ -9,7 +9,7 @@ export const FEATURES = [
   ["pos_sync", "Intégration API caisse", "Synchronisation avec le logiciel de caisse."],
   ["pos", "Caisse comptoir (POS)", "Écran d'encaissement tactile, espèces, CB, titres restaurant et clôture Z."],
   ["borne_cash_payment", "Espèces sur la borne", "Autoriser le paiement au comptoir depuis la borne."],
-  ["display", "LC Display — Écran de suivi", "Écran public des numéros de commande en préparation et prêts. 29 € / mois."],
+  ["display", "LC Display — Écran de suivi", "Écran public des numéros de commande en préparation et prêts. 29 € HT / mois."],
   ["embed", "Bouton pour site web", "Bouton de commande à intégrer sur le site ou la page Facebook du restaurant."],
 ] as const;
 
