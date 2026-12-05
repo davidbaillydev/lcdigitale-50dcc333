@@ -11,7 +11,10 @@ export const Route = createFileRoute("/api/public/jobs/pos-archives")({
         const { runPeriodicArchives } = await import("@/lib/pos-archive.server");
         const result = await runPeriodicArchives(supabaseAdmin);
         if (result.failures.length) console.error("pos-archives failures", result.failures);
-        return Response.json({ created: result.created, failed: result.failures.length });
+        const { syncVault } = await import("@/lib/pos-vault.server");
+        const vault = await syncVault(supabaseAdmin);
+        if (vault.failures.length) console.error("pos-vault failures", vault.failures);
+        return Response.json({ created: result.created, failed: result.failures.length, vaulted: vault.copied, vaultFailed: vault.failures.length });
       },
     },
   },

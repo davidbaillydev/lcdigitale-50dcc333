@@ -25,6 +25,11 @@ export async function createSignedArchive(admin: SupabaseClient<any>, restaurant
   if (saveError || !saved) throw new Error("Conservation de l’archive impossible.");
   const copy = await storeArchiveCopy(admin, restaurantId, saved.id as string, content, { hash, signature: signed.signature, keyId: signed.keyId, publicKeyPem: signed.publicKeyPem, kind, periodKey });
   await admin.rpc("pos_append_jet", { _restaurant: restaurantId, _type: copy ? "archive_copied" : "archive_copy_failed", _actor: actor === SYSTEM_ACTOR ? null : actor, _details: { archiveId: saved.id, path: copy, hash } });
+  try {
+    const { pushArchiveToVault } = await import("./pos-vault.server");
+    const vaulted = await pushArchiveToVault(admin, { id: saved.id as string, restaurantId, createdAt: saved.created_at as string, content, hash, seal: { signature: signed.signature, keyId: signed.keyId, publicKeyPem: signed.publicKeyPem, kind, periodKey } });
+    if (vaulted) await admin.rpc("pos_append_jet", { _restaurant: restaurantId, _type: "archive_vaulted", _actor: actor === SYSTEM_ACTOR ? null : actor, _details: { archiveId: saved.id, hash } });
+  } catch (e) { console.error("vault push failed", e); }
   return { id: saved.id as string, createdAt: saved.created_at as string, content, hash, signature: signed.signature, publicKeyPem: signed.publicKeyPem, slug: snapshot.restaurant.slug };
 }
 

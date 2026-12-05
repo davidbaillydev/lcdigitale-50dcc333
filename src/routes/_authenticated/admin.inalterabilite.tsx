@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Download, FileText, ShieldCheck, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { PosVaultPanel } from "@/components/PosVaultPanel";
 import { Crumbs } from "@/components/Crumbs";
 import { ThemeToggle } from "@/lib/theme";
 import { listAgencyRestaurants } from "@/lib/agency.functions";
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/_authenticated/admin/inalterabilite")({
   loader: ({ context }) => context.queryClient.ensureQueryData(restaurantsOptions),
   component: Page,
 });
-const labels: Record<string, string> = { sale: "Vente encaissée", discount: "Remise", open_session: "Ouverture caisse", close_z: "Clôture Z", void: "Annulation", cash_in: "Entrée espèces", cash_out: "Sortie espèces", configuration_change: "Configuration modifiée", integrity_error: "Anomalie d’intégrité", archive_created: "Archive créée" };
+const labels: Record<string, string> = { sale: "Vente encaissée", discount: "Remise", open_session: "Ouverture caisse", close_z: "Clôture Z", void: "Annulation", cash_in: "Entrée espèces", cash_out: "Sortie espèces", configuration_change: "Configuration modifiée", integrity_error: "Anomalie d’intégrité", archive_created: "Archive créée", archive_vaulted: "Archive déposée au coffre", auditor_dossier: "Dossier auditeur généré" };
 function saveFile(content: string, filename: string, type = "application/json") {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const a = document.createElement("a"); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -69,6 +70,7 @@ function Page() {
       <div className="flex flex-wrap gap-3"><Button className="min-h-12" disabled={busy || !data.valid} onClick={() => void exportArchive()}><Download />Exporter l’archive technique</Button><Button variant="outline" className="min-h-12" disabled={busy} onClick={() => void exportDraft()}><FileText />Projet d’attestation · non signé</Button><Button asChild variant="ghost" className="min-h-12"><a href={BOFIP_ATTESTATION_URL} target="_blank" rel="noreferrer">Modèle officiel BOFiP</a></Button></div>
       {fingerprint && <p className="break-all border-y py-3 font-mono text-xs">SHA-256 : {fingerprint}</p>}
       <section><h2 className="text-2xl">Archives conservées</h2><div className="mt-3 divide-y border-y">{data.archives.map((a) => <div key={a.id} className="flex flex-wrap items-center gap-3 py-3"><div className="min-w-0 flex-1"><p>{new Date(a.created_at).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}</p><p className="break-all font-mono text-xs text-muted-foreground">{a.hash}</p></div><Button variant="outline" className="min-h-12" disabled={busy} aria-label="Télécharger cette archive" onClick={() => void exportArchive(a.id)}><Download />Télécharger</Button></div>)}{!data.archives.length && <p className="py-5 text-muted-foreground">Aucune archive enregistrée.</p>}</div></section>
+      <PosVaultPanel restaurantId={restaurantId} />
       <section><h2 className="text-2xl">Journal des événements techniques</h2><p className="mt-1 text-sm text-muted-foreground">100 derniers événements ; journal complet dans l’archive.</p><div className="mt-3 divide-y border-y">{data.jet.map((j) => <div key={j.id} className="grid gap-1 py-3 sm:grid-cols-[180px_1fr]"><p className="text-sm text-muted-foreground">{new Date(j.created_at).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}</p><div className="min-w-0"><p className="font-medium">{labels[j.event_type] || j.event_type}</p><p className="break-all font-mono text-xs text-muted-foreground">{j.hash}</p>{j.actor_id && <p className="break-all text-xs text-muted-foreground">Responsable : {j.actor_id}</p>}</div></div>)}{!data.jet.length && <p className="py-5 text-muted-foreground">Aucun événement enregistré.</p>}</div></section>
     </>}
   </main>;

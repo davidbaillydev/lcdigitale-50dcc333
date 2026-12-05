@@ -1603,6 +1603,45 @@ export type Database = {
           },
         ]
       }
+      pos_vault_copies: {
+        Row: {
+          archive_id: string
+          hash: string
+          object_key: string
+          restaurant_id: string
+          retain_until: string
+          seal_key: string
+          synced_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          archive_id: string
+          hash: string
+          object_key: string
+          restaurant_id: string
+          retain_until: string
+          seal_key: string
+          synced_at?: string
+        }
+        Update: {
+          archive_id?: string
+          hash?: string
+          object_key?: string
+          restaurant_id?: string
+          retain_until?: string
+          seal_key?: string
+          synced_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pos_vault_copies_archive_id_fkey"
+            columns: ["archive_id"]
+            isOneToOne: true
+            referencedRelation: "pos_fiscal_archives"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_option_groups: {
         Row: {
           created_at: string

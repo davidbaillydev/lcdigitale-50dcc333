@@ -46,3 +46,50 @@ export const downloadPosFiscalArchive = createServerFn({ method: "POST" })
     if (error || !row || await sha256(row.content_text) !== row.hash) throw new Error("Archive absente ou empreinte incorrecte.");
     return { content: row.content_text, hash: row.hash, filename: `archive-caisse-${row.id}.json` };
   });
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function assertAgency(context: { supabase: any; userId: string }) {
+  const { data: agency, error } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+  if (error || !agency) throw new Error("Réservé à l’agence.");
+}
+export const getPosVaultStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth]).inputValidator((d: unknown) => input.parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAgency(context);
+    const { vaultConfig } = await import("./pos-vault.server");
+    const cfg = vaultConfig();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ count: total }, { data: copies }] = await Promise.all([
+      supabaseAdmin.from("pos_fiscal_archives").select("id", { count: "exact", head: true }).eq("restaurant_id", data.restaurantId),
+      supabaseAdmin.from("pos_vault_copies").select("archive_id, synced_at, retain_until").eq("restaurant_id", data.restaurantId).order("synced_at", { ascending: false }).limit(1000),
+    ]);
+    return { configured: !!cfg, bucket: cfg?.bucket ?? null, region: cfg?.region ?? null, total: total ?? 0, vaulted: copies?.length ?? 0, lastSync: copies?.[0]?.synced_at ?? null };
+  });
+export const syncPosVaultNow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth]).inputValidator((d: unknown) => input.parse(d))
+  .handler(async ({ context }) => {
+    await assertAgency(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { syncVault } = await import("./pos-vault.server");
+    const r = await syncVault(supabaseAdmin);
+    if (!r.configured) throw new Error("Coffre-fort non configuré.");
+    return { copied: r.copied, failed: r.failures.length };
+  });
+/** Auditor dossier: static HTML with 7-day signed links straight to the vault — the auditor never touches the database. */
+export const createPosAuditorDossier = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth]).inputValidator((d: unknown) => input.parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAgency(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { presign } = await import("./pos-vault.server");
+    const { buildAuditorDossier } = await import("./pos-vault-dossier");
+    const { data: r } = await supabaseAdmin.from("restaurants").select("name, slug").eq("id", data.restaurantId).single();
+    const { data: copies, error } = await supabaseAdmin.from("pos_vault_copies").select("archive_id, object_key, seal_key, hash, retain_until, synced_at, pos_fiscal_archives(kind, period_key, created_at)").eq("restaurant_id", data.restaurantId).order("synced_at");
+    if (error || !copies?.length) throw new Error("Aucune archive dans le coffre pour ce restaurant.");
+    const expires = new Date(Date.now() + 7 * 864e5);
+    const rows = await Promise.all(copies.map(async (c) => {
+      const a = c.pos_fiscal_archives as unknown as { kind: string; period_key: string | null; created_at: string } | null;
+      return { id: c.archive_id, kind: a?.kind ?? "", period: a?.period_key ?? null, createdAt: a?.created_at ?? c.synced_at, hash: c.hash, retainUntil: c.retain_until, archiveUrl: await presign(c.object_key), sealUrl: await presign(c.seal_key) };
+    }));
+    await supabaseAdmin.rpc("pos_append_jet", { _restaurant: data.restaurantId, _type: "auditor_dossier", _actor: context.userId, _details: { archives: rows.length, expiresAt: expires.toISOString() } });
+    return { html: buildAuditorDossier(r?.name ?? "Restaurant", rows, expires), filename: `dossier-auditeur-${r?.slug ?? "caisse"}.html` };
+  });
