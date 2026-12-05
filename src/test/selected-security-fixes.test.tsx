@@ -1,6 +1,6 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { KitchenAccessGate } from "@/components/KitchenAccessGate";
 import { zoneTooltip } from "@/lib/map-tooltip";
@@ -10,7 +10,8 @@ const mocks = vi.hoisted(() => ({ check: vi.fn(), query: vi.fn(), stop: vi.fn() 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/kitchen-pin.functions", () => ({ hasKitchenPin: mocks.check }));
 vi.mock("@/components/KitchenLock", () => ({ KitchenLock: ({ onUnlock }: { onUnlock: () => void }) => <button onClick={onUnlock}>Verified PIN</button> }));
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+beforeEach(() => { mocks.check.mockReset(); mocks.query.mockReset(); mocks.stop.mockReset(); });
+afterEach(() => { cleanup(); sessionStorage.removeItem("kitchen-lock-restaurant-1"); vi.clearAllMocks(); });
 function Orders({ lock }: { lock: () => void }) {
   useEffect(() => { mocks.query(); return mocks.stop; }, []);
   return <button onClick={lock}>Lock orders</button>;
@@ -20,14 +21,21 @@ function mount() {
 }
 describe("Kitchen PIN data gate", () => {
   it("does not mount orders while checking or locked, and unmounts on relock", async () => {
-    mocks.check.mockResolvedValue({ enabled: true });
+    // Keep the check pending until the checking-state assertions have run.
+    let resolveCheck: (value: { enabled: boolean }) => void = () => { throw new Error("PIN check not initialized"); };
+    mocks.check.mockReturnValue(new Promise<{ enabled: boolean }>((resolve) => { resolveCheck = resolve; }));
     mount();
+    expect(mocks.check).toHaveBeenCalledWith({ data: { restaurantId: "restaurant-1" } });
+    expect(mocks.query).not.toHaveBeenCalled();
+    expect(mocks.stop).not.toHaveBeenCalled();
+    await act(async () => { resolveCheck({ enabled: true }); });
     expect(mocks.query).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByText("Verified PIN"));
     await waitFor(() => expect(mocks.query).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByText("Lock orders"));
+    await waitFor(() => expect(mocks.stop).toHaveBeenCalledTimes(1));
+    expect(mocks.query).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("Lock orders")).toBeNull();
-    expect(mocks.stop).toHaveBeenCalledTimes(1);
   });
   it("fails closed if the PIN check fails", async () => {
     mocks.check.mockRejectedValue(new Error("Offline"));
@@ -41,7 +49,8 @@ describe("Kitchen PIN data gate", () => {
     mocks.check.mockResolvedValue({ enabled: false });
     mount();
     await screen.findByText("Lock orders");
-    expect(mocks.query).toHaveBeenCalledTimes(1);
+    // DOM insertion can precede the passive useEffect that starts order reads.
+    await waitFor(() => expect(mocks.query).toHaveBeenCalledTimes(1));
   });
   it("requires PIN again on a fresh mount despite browser storage", async () => {
     sessionStorage.setItem("kitchen-lock-restaurant-1", "0");
@@ -49,7 +58,6 @@ describe("Kitchen PIN data gate", () => {
     mount();
     await screen.findByText("Verified PIN");
     expect(mocks.query).not.toHaveBeenCalled();
-    sessionStorage.clear();
   });
 });
 describe("Delivery-zone tooltip text", () => {
