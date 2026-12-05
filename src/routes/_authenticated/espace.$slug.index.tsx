@@ -4,7 +4,7 @@ import { canSeeDisplayScreens, canSeeLoyalty } from "@/lib/restaurant-sections";
 import type { LegalInfo } from "@/lib/legal";
 import { useRestaurantFeatures } from "@/hooks/use-restaurant-features";
 import { FeatureGate } from "@/components/FeatureGate";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { applyOutbox, enqueueChange, flushOutbox, isNetworkError, loadSnapshot, readOutbox, saveSnapshot, type StatusChange } from "@/lib/kitchen-offline";
@@ -652,5 +652,6 @@ function Gated() {
   const restaurant = restaurants.find((r) => r.slug === slug);
   if (loading) return <p role="status" className="p-6">Chargement…</p>;
   if (!restaurant) return <p role="alert" className="p-6">Accès refusé</p>;
+  if (restaurant.role === "cashier") return <Navigate to="/espace/$slug/caisse" params={{ slug }} replace />;
   return <FeatureGate slug={slug} feature="kds"><KitchenAccessGate key={restaurant.id} restaurantId={restaurant.id} name={restaurant.name}>{(onLock, pinEnabled) => <Kitchen onLock={onLock} pinEnabled={pinEnabled} />}</KitchenAccessGate></FeatureGate>;
 }

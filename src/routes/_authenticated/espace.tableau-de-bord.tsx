@@ -1,4 +1,5 @@
 import { ManagerOnlyGuard } from "@/components/RestaurantGuard";
+import { managesRestaurant } from "@/lib/staff-access";
 import { Crumbs } from "@/components/Crumbs";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -59,7 +60,7 @@ async function fetchOrders(ids: string[], from: string, to: string) {
 
 function Dashboard() {
   const { loading, restaurants } = useStaff();
-  const managed = restaurants.filter((r) => r.role !== "kitchen");
+  const managed = restaurants.filter((r) => managesRestaurant(r.role));
   const [rid, setRid] = useState("all");
   const [preset, setPreset] = useState("30");
   const [[from, to], setRange] = useState(() => range("30"));

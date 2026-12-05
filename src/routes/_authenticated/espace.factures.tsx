@@ -1,4 +1,5 @@
 import { ManagerOnlyGuard } from "@/components/RestaurantGuard";
+import { managesRestaurant } from "@/lib/staff-access";
 import { FeatureOff } from "@/components/FeatureGate";
 import { useStaff } from "@/hooks/use-staff";
 import { createFileRoute } from "@tanstack/react-router";
@@ -53,7 +54,7 @@ function Invoices() {
   const [blocked, setBlocked] = useState<{ row: Row; errors: { msg: string; fix: "invoice" | "pdp" }[] } | null>(null);
   const fetchPdp = useServerFn(getPdpStatuses);
   const staff = useStaff();
-  const allowed = staff.isAgency ? null : new Set(staff.restaurants.filter((r) => r.features.facturx && r.role !== "kitchen").map((r) => r.id));
+  const allowed = staff.isAgency ? null : new Set(staff.restaurants.filter((r) => r.features.facturx && managesRestaurant(r.role)).map((r) => r.id));
   const { data: raw = [], isLoading } = useQuery({
     queryKey: ["invoices", from, to],
     staleTime: 60_000,

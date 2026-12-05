@@ -14,8 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
-import { loadRestaurantAdmin } from "@/lib/restaurant-settings.functions";
-import { getPosState, openPosSession, closePosSession, createPosOrder, getPosReceipts, getPosClosures, type PosReceipt } from "@/lib/pos-register.functions";
+import { getPosRestaurant, getPosState, openPosSession, closePosSession, createPosOrder, getPosReceipts, getPosClosures, type PosReceipt } from "@/lib/pos-register.functions";
 import { posEnabled, changeDue, CASH_QUICK_AMOUNTS, posClosuresCsv, POS_TENDER_LABELS, type PosTenderMethod, type ZReport } from "@/lib/pos-register";
 import type { Restaurant } from "@/lib/shop";
 import { printPosReceipt, printPosReport, type PosReportTicket } from "@/lib/pos-print";
@@ -42,15 +41,16 @@ export const Route = createFileRoute("/_authenticated/espace/$slug/caisse")({
       { name: "robots", content: "noindex" },
     ],
   }),
-  component: () => <RestaurantGuard level="manager"><Page /></RestaurantGuard>,
+  component: () => <RestaurantGuard level="cashier"><Page /></RestaurantGuard>,
 });
 
 type Line = { key: string; itemId: string; sel: Selections; qty: number };
 
 function Page() {
   const { slug } = Route.useParams();
-  const load = useServerFn(loadRestaurantAdmin);
-  const { data: r } = useQuery({ queryKey: ["pos-restaurant", slug], queryFn: () => load({ data: { slug } }) });
+  const load = useServerFn(getPosRestaurant);
+  const { data: r, error } = useQuery({ queryKey: ["pos-restaurant", slug], queryFn: () => load({ data: { slug } }) });
+  if (error) return <p role="alert" className="p-6 text-destructive">{error.message}</p>;
   if (!r) return <p className="p-6 text-muted-foreground">Chargement…</p>;
   if (!posEnabled(r)) return (
     <main className="mx-auto max-w-xl space-y-4 p-6">
@@ -124,7 +124,8 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
       const a = document.createElement("a"); a.href = url; a.download = `${monthly ? `grand-livre-${month}` : "journal-Z"}-${slug}.csv`; a.click(); URL.revokeObjectURL(url);
     } catch (e) { toast.error((e as Error).message); }
   };
-  const journalControls = <Button variant="secondary" className="min-h-12" onClick={() => setJournal(true)}><History />Journal Z</Button>;
+  const canManage = st?.canManage === true;
+  const journalControls = canManage && <Button variant="secondary" className="min-h-12" onClick={() => setJournal(true)}><History />Journal Z</Button>;
   const reports = <>
     <Dialog open={journal} onOpenChange={setJournal}><DialogContent className="max-h-[85dvh] overflow-y-auto"><DialogHeader><DialogTitle>Journal des clôtures Z</DialogTitle></DialogHeader>
       <Button variant="secondary" className="min-h-12" onClick={()=>exportJournal()}><Download />Exporter CSV</Button>
@@ -173,6 +174,8 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
 
   if (!st) return <p className="p-6 text-muted-foreground">Chargement…</p>;
 
+  if (!st.session && !canManage) return <main className="mx-auto max-w-xl space-y-4 p-6"><Crumbs slug={slug} page="Caisse" /><h1 className="text-2xl">Caisse fermée</h1><p className="text-muted-foreground">Le responsable doit ouvrir la caisse avant votre premier encaissement.</p><Button asChild variant="secondary"><Link to="/espace">Mes restaurants</Link></Button></main>;
+
   if (!st.session) return (
     <main className="mx-auto max-w-xl space-y-6 p-6">
       <Crumbs slug={slug} page="Caisse" />
@@ -193,15 +196,15 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
   return (
     <main className="pos-register flex h-full min-h-0 flex-col">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-3">
-        <div><p className="font-semibold">{name} — Caisse</p><p className="text-xs text-muted-foreground">Ouverte le {new Date(st.session.opened_at).toLocaleString("fr-FR")} · {st.live?.orders ?? 0} ventes · {euro(st.live?.total ?? 0)}</p></div>
+        <div><p className="font-semibold">{name} — Caisse</p><p className="text-xs text-muted-foreground">Ouverte le {new Date(st.session.opened_at).toLocaleString("fr-FR")} {canManage ? ` · ${st.live?.orders ?? 0} ventes · ${euro(st.live?.total ?? 0)}` : " · Caissier"}</p></div>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" className="min-h-12" onClick={()=>setParkOpen(true)}>En attente ({parked?.length ?? 0})</Button>
-          <Button variant="secondary" className="min-h-12" onClick={()=>setMovement(true)}><Banknote />Mouvements</Button>
+          {canManage && <Button variant="secondary" className="min-h-12" onClick={()=>setMovement(true)}><Banknote />Mouvements</Button>}
           <Button variant="secondary" className="min-h-12" onClick={() => { setPage(0); setTickets(true); }}><History />Tickets</Button>
-          <Button variant="secondary" className="min-h-12" onClick={async () => { try { const fresh = await state({ data: { restaurantId } }); if (fresh.session && fresh.live) setReportTicket({ kind: "X", openedAt: fresh.session.opened_at, at: new Date().toISOString(), report: fresh.live }); else { refresh(); toast.error("La caisse est fermée."); } } catch (e) { toast.error((e as Error).message); } }}><Ticket />Ticket X</Button>
+          {canManage && <Button variant="secondary" className="min-h-12" onClick={async () => { try { const fresh = await state({ data: { restaurantId } }); if (fresh.session && fresh.live) setReportTicket({ kind: "X", openedAt: fresh.session.opened_at, at: new Date().toISOString(), report: fresh.live }); else { refresh(); toast.error("La caisse est fermée."); } } catch (e) { toast.error((e as Error).message); } }}><Ticket />Ticket X</Button>}
           {journalControls}
-          <Button asChild variant="ghost"><Link to="/espace/$slug" params={{ slug }}>Retour</Link></Button>
-          <Button variant="secondary" className="min-h-12" onClick={() => setClosing(true)}><Lock />Clôturer</Button>
+          <Button asChild variant="ghost"><Link to="/espace">Retour</Link></Button>
+          {canManage && <Button variant="secondary" className="min-h-12" onClick={() => setClosing(true)}><Lock />Clôturer</Button>}
         </div>
       </header>
       {failedReceipt && <div className="flex items-center justify-between gap-2 border-b border-border p-2 text-sm text-destructive"><span>Ticket n°{failedReceipt.pos_receipt_number} : impression à relancer</span><Button variant="secondary" onClick={() => reprint(failedReceipt)}><Printer />Réimprimer</Button></div>}
@@ -236,7 +239,7 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
           </ul>
           <div className="space-y-2 border-t border-border p-3">
             {loyaltyOn && lines.length > 0 && <KioskLoyaltyField slug={slug} token={loyaltyToken} onToken={setLoyaltyToken} summary={!loyaltyCard ? "Carte introuvable" : loyaltyRed ? `Fidélité : -${euro(loyaltyRed.discount)}` : `Cagnotte : ${euro(loyaltyCard.value)}`} />}
-            <div className="flex gap-2"><Button variant="secondary" className="min-h-12 flex-1" disabled={!lines.length} onClick={()=>setDiscountOpen(true)}>Remise{discount ? ` · ${euro(discountAmount)}` : ""}</Button><Button variant="secondary" className="min-h-12 flex-1" disabled={!lines.length} onClick={()=>setParkOpen(true)}>Mettre en attente</Button></div>
+            <div className="flex gap-2">{canManage && <Button variant="secondary" className="min-h-12 flex-1" disabled={!lines.length} onClick={()=>setDiscountOpen(true)}>Remise{discount ? ` · ${euro(discountAmount)}` : ""}</Button>}<Button variant="secondary" className="min-h-12 flex-1" disabled={!lines.length} onClick={()=>setParkOpen(true)}>Mettre en attente</Button></div>
             {discount && <p className="text-sm text-muted-foreground">{discount.reason} · −{euro(discountAmount)}</p>}
             {discountError && <p className="text-sm text-destructive">{discountError}</p>}
             <div className="flex justify-between text-xl font-bold"><span>Total</span><span>{euro(total)}</span></div>
@@ -252,7 +255,7 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
 
       {reports}
       <Dialog open={tickets} onOpenChange={setTickets}><DialogContent className="max-h-[85dvh] overflow-y-auto"><DialogHeader><DialogTitle>Tickets de la session · {receipts?.count ?? 0}</DialogTitle></DialogHeader>
-        {!receipts ? <p>Chargement…</p> : receipts.receipts.length === 0 ? <p className="text-muted-foreground">Aucun ticket.</p> : receipts.receipts.map((o) => <div key={o.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3"><div><p className="font-semibold">Ticket n°{o.pos_receipt_number} · {euro(Number(o.total))}</p><p className="text-sm text-muted-foreground">{o.created_at ? new Date(o.created_at).toLocaleTimeString("fr-FR") : ""} · {(o.pos_payments ?? [o.pos_tender]).map((p)=>POS_TENDER_LABELS[p.method]).join(" + ")}{o.status === "cancelled" ? " · Annulé" : ""}</p></div><div className="flex gap-2"><Button variant="secondary" className="min-h-12" aria-label={`Réimprimer ticket ${o.pos_receipt_number}`} onClick={() => reprint(o)}><Printer /></Button><Button variant="destructive" className="min-h-12" disabled={o.status==="cancelled"} aria-label={`Annuler ticket ${o.pos_receipt_number}`} onClick={()=>{setTickets(false);setVoidOrder(o);}}>Annuler</Button></div></div>)}
+        {!receipts ? <p>Chargement…</p> : receipts.receipts.length === 0 ? <p className="text-muted-foreground">Aucun ticket.</p> : receipts.receipts.map((o) => <div key={o.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3"><div><p className="font-semibold">Ticket n°{o.pos_receipt_number} · {euro(Number(o.total))}</p><p className="text-sm text-muted-foreground">{o.created_at ? new Date(o.created_at).toLocaleTimeString("fr-FR") : ""} · {(o.pos_payments ?? [o.pos_tender]).map((p)=>POS_TENDER_LABELS[p.method]).join(" + ")}{o.status === "cancelled" ? " · Annulé" : ""}</p></div><div className="flex gap-2"><Button variant="secondary" className="min-h-12" aria-label={`Réimprimer ticket ${o.pos_receipt_number}`} onClick={() => reprint(o)}><Printer /></Button>{canManage && <Button variant="destructive" className="min-h-12" disabled={o.status==="cancelled"} aria-label={`Annuler ticket ${o.pos_receipt_number}`} onClick={()=>{setTickets(false);setVoidOrder(o);}}>Annuler</Button>}</div></div>)}
         <div className="flex justify-between gap-2"><Button variant="secondary" className="min-h-12" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>Précédents</Button><Button variant="secondary" className="min-h-12" disabled={(page + 1) * 30 >= (receipts?.count ?? 0)} onClick={() => setPage((p) => p + 1)}>Suivants</Button></div>
       </DialogContent></Dialog>
       <Dialog open={pay} onOpenChange={(v) => { if (!busy) setPay(v); }}>

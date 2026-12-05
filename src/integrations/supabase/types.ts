@@ -2842,6 +2842,10 @@ export type Database = {
         Args: { _restaurant_id: string; _user_id: string }
         Returns: boolean
       }
+      can_use_pos: {
+        Args: { _restaurant_id: string; _user_id: string }
+        Returns: boolean
+      }
       change_reservation_status: {
         Args: { _actor_id: string; _reservation_id: string; _status: string }
         Returns: undefined

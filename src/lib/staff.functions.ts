@@ -33,7 +33,7 @@ export const listStaff = createServerFn({ method: "GET" })
 export const inviteMember = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({ restaurantId: z.string().uuid(), email: z.string().trim().toLowerCase().email().max(255), role: z.enum(["kitchen", "manager"]), origin: z.string().url().max(200) }).parse(d),
+    z.object({ restaurantId: z.string().uuid(), email: z.string().trim().toLowerCase().email().max(255), role: z.enum(["kitchen", "cashier", "manager"]), origin: z.string().url().max(200) }).parse(d),
   )
   .handler(async ({ data, context }) => {
     await assertAgency(context.supabase, context.userId);
@@ -58,7 +58,7 @@ export const inviteMember = createServerFn({ method: "POST" })
 export const setStaffRole = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    z.object({ restaurantId: z.string().uuid(), userId: z.string().uuid(), role: z.enum(["kitchen", "manager"]), grant: z.boolean() }).parse(d),
+    z.object({ restaurantId: z.string().uuid(), userId: z.string().uuid(), role: z.enum(["kitchen", "cashier", "manager"]), grant: z.boolean() }).parse(d),
   )
   .handler(async ({ data, context }) => {
     await assertAgency(context.supabase, context.userId);

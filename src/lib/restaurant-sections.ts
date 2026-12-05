@@ -1,6 +1,6 @@
 import type { Features } from "@/lib/features";
 
-type Role = "agency" | "manager" | "kitchen";
+import { managesRestaurant, type RestaurantRole as Role } from "./staff-access";
 
 /**
  * Sections des modules payants : jamais visibles en cuisine, et seulement si
@@ -8,7 +8,7 @@ type Role = "agency" | "manager" | "kitchen";
  * Une seule source pour la navigation du restaurant et l'écran cuisine.
  */
 const canSeeSection = (role: Role, features: Features, key: "display" | "loyalty") =>
-  role !== "kitchen" && features[key] === true;
+  managesRestaurant(role) && features[key] === true;
 
 /** « Écrans de suivi » (LC Display) */
 export const canSeeDisplayScreens = (role: Role, features: Features) => canSeeSection(role, features, "display");

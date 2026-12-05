@@ -11,6 +11,8 @@ import { automaticRestaurant } from "@/lib/last-restaurant";
 import { useKitchenCounts, ZERO_COUNTS, type KitchenCounts } from "@/components/KitchenOverview";
 import { CountryFlag } from "@/components/CountryFlag";
 import { countryOf } from "@/lib/country";
+import { managesRestaurant } from "@/lib/staff-access";
+import { posEnabled } from "@/lib/pos-register";
 
 export const Route = createFileRoute("/_authenticated/espace/")({
   head: () => ({
@@ -26,19 +28,20 @@ export const Route = createFileRoute("/_authenticated/espace/")({
   component: Hub,
 });
 
-const ROLE = { agency: "Agence", manager: "Gérant", kitchen: "Cuisine" } as const;
+const ROLE = { agency: "Agence", manager: "Gérant", kitchen: "Cuisine", cashier: "Caissier" } as const;
 const norm = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 function Hub() {
   const { loading, user, restaurants, isAgency } = useStaff();
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
-  const counts = useKitchenCounts(restaurants);
+  const kitchens = useMemo(() => restaurants.filter((r) => r.role !== "cashier"), [restaurants]);
+  const counts = useKitchenCounts(kitchens);
   useEffect(() => { if (!loading && !user) navigate({ to: "/connexion" }); }, [loading, user, navigate]);
   useEffect(() => {
     if (loading || !user) return;
     const chosen = automaticRestaurant(restaurants, isAgency);
-    if (chosen) navigate({ to: "/espace/$slug", params: { slug: chosen.slug }, replace: true });
+    if (chosen) navigate({ to: chosen.role === "cashier" ? "/espace/$slug/caisse" : "/espace/$slug", params: { slug: chosen.slug }, replace: true });
   }, [loading, user, isAgency, restaurants, navigate]);
 
   const shown = useMemo(() => {
@@ -56,7 +59,7 @@ function Hub() {
       </div>
     );
 
-  const canStats = restaurants.some((r) => r.role !== "kitchen" && (r.role === "agency" || r.features.facturx));
+  const canStats = restaurants.some((r) => managesRestaurant(r.role) && (r.role === "agency" || r.features.facturx));
   const totals = Object.values(counts).reduce((a, c) => ({ fresh: a.fresh + c.fresh, cooking: a.cooking + c.cooking, ready: a.ready + c.ready }), ZERO_COUNTS);
 
   return (
@@ -103,7 +106,8 @@ function Hub() {
 function RestaurantCard({ r, c }: { r: StaffRestaurant; c: KitchenCounts }) {
   const online = r.active !== false;
   const total = c.fresh + c.cooking + c.ready;
-  const canManage = r.role !== "kitchen";
+  const canManage = managesRestaurant(r.role);
+  const cashier = r.role === "cashier";
   return (
     <li className="flex flex-col rounded-xl border border-border bg-card p-5 text-card-foreground shadow-sm transition-shadow hover:shadow-md">
       <div className="flex items-start gap-4">
@@ -118,15 +122,15 @@ function RestaurantCard({ r, c }: { r: StaffRestaurant; c: KitchenCounts }) {
         </div>
       </div>
 
-      <div className="mt-5 grid grid-cols-3 gap-2 text-center">
+      {!cashier && <div className="mt-5 grid grid-cols-3 gap-2 text-center">
         <Counter label="Nouvelles" value={c.fresh} strong />
         <Counter label="En préparation" value={c.cooking} />
         <Counter label="Prêtes" value={c.ready} />
-      </div>
+      </div>}
 
-      <Button asChild size="lg" className="mt-5 h-12 w-full text-base">
-        <Link to="/espace/$slug" params={{ slug: r.slug }} aria-label={`Ouvrir la cuisine de ${r.name}`}>
-          <ChefHat /> Ouvrir la cuisine{total > 0 ? ` (${total})` : ""}
+      <Button asChild size="lg" className="mt-5 h-12 w-full text-base" disabled={cashier && !posEnabled({config:r.config, enabled_features:r.features})}>
+        <Link to={cashier ? "/espace/$slug/caisse" : "/espace/$slug"} params={{ slug: r.slug }} aria-label={`Ouvrir ${cashier ? "la caisse" : "la cuisine"} de ${r.name}`}>
+          <ChefHat /> {cashier ? "Ouvrir la caisse" : `Ouvrir la cuisine${total > 0 ? ` (${total})` : ""}`}
         </Link>
       </Button>
 

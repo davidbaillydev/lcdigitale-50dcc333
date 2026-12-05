@@ -45,7 +45,7 @@ function Team() {
 
   const invite = useServerFn(inviteMember);
   const [email, setEmail] = useState("");
-  const [role, setRoleSel] = useState<"kitchen" | "manager">("kitchen");
+  const [role, setRoleSel] = useState<"kitchen" | "cashier" | "manager">("kitchen");
   const [busy, setBusy] = useState(false);
   const linkFn = useServerFn(getActivationLink);
   const [link, setLink] = useState<{ email: string; link: string } | null>(null);
@@ -71,7 +71,7 @@ function Team() {
     } catch (e) { toast.error(e instanceof Error ? e.message : "Erreur"); } finally { setBusy(false); }
   };
 
-  const toggle = async (userId: string, role: "kitchen" | "manager", grant: boolean) => {
+  const toggle = async (userId: string, role: "kitchen" | "cashier" | "manager", grant: boolean) => {
     try { await setRole({ data: { restaurantId: rid, userId, role, grant } }); qc.invalidateQueries({ queryKey: ["staff", rid] }); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Erreur"); }
   };
@@ -109,11 +109,11 @@ function Team() {
       <div className="flex items-center justify-between"><Crumbs slug={slug} page="Équipe" /><ThemeToggle /></div>
       <RestaurantNav slug={slug} className="print:hidden" />
       <h1 className="mt-4 text-5xl">Équipe · {restaurant?.name}</h1>
-      <p className="text-sm text-muted-foreground">Invitez vos gérants et votre équipe cuisine par email : ils reçoivent un lien pour choisir leur mot de passe. Ils n'accèdent qu'à ce restaurant.</p>
+      <p className="text-sm text-muted-foreground">Invitez vos gérants, caissiers et équipe cuisine par email. Le caissier encaisse dans une caisse ouverte et réimprime ses tickets, sans réglages, remise manuelle ni clôture.</p>
       <div className="mt-4 flex flex-wrap gap-2 rounded-xl border border-border bg-card p-4">
         <Input type="email" placeholder="email@exemple.fr" value={email} onChange={(e) => setEmail(e.target.value)} className="min-w-56 flex-1" aria-label="Email à inviter" />
-        <select value={role} onChange={(e) => setRoleSel(e.target.value as "kitchen" | "manager")} className="h-9 rounded-md border border-input bg-background px-2" aria-label="Rôle">
-          <option value="kitchen">Cuisine</option><option value="manager">Gérant</option>
+        <select value={role} onChange={(e) => setRoleSel(e.target.value as "kitchen" | "cashier" | "manager")} className="h-9 rounded-md border border-input bg-background px-2" aria-label="Rôle">
+          <option value="kitchen">Cuisine</option><option value="cashier">Caissier — encaissement uniquement</option><option value="manager">Gérant</option>
         </select>
         <Button onClick={sendInvite} disabled={busy || !email.includes("@")}>{busy ? "Envoi…" : "Inviter"}</Button>
       </div>
@@ -123,6 +123,7 @@ function Team() {
           <li key={u.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 sm:flex sm:flex-wrap">
             <span className="col-span-2 min-w-0 break-words font-medium sm:mr-auto">{u.email}</span>
             <label className="flex items-center gap-2 text-sm">Cuisine <Switch checked={u.roles.includes("kitchen")} onCheckedChange={(v) => toggle(u.id, "kitchen", v)} /></label>
+            <label className="flex items-center gap-2 text-sm">Caissier <Switch checked={u.roles.includes("cashier")} onCheckedChange={(v) => toggle(u.id, "cashier", v)} /></label>
             <Button size="sm" variant="ghost" onClick={() => copyLink(u.id)} title="Lien d'activation à partager (SMS, WhatsApp…)"><Link2 /> Lien</Button>
             <Button size="sm" variant="ghost" onClick={() => makeCode(u.id)} title="Code de connexion à usage unique"><KeyRound /> Code</Button>
             <label className="flex items-center gap-2 text-sm">Gérant <Switch checked={u.roles.includes("manager")} onCheckedChange={(v) => toggle(u.id, "manager", v)} /></label>

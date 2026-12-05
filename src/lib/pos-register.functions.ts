@@ -1,4 +1,5 @@
 import { currencyOf } from "./money";
+import { assertPosAccess, assertPosDiscount } from "./pos-access";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -13,16 +14,25 @@ export const posLinesSchema = z.array(z.object({ itemId: z.string().max(80), qty
 export const posDiscountSchema = z.object({ type: z.enum(["percent", "fixed"]), value: z.number().positive().max(10000), reason: z.string().trim().min(3).max(200) });
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function guard(supabase: any, userId: string, restaurantId: string) {
-  const { data: ok } = await supabase.rpc("is_restaurant_manager", { _user_id: userId, _restaurant_id: restaurantId });
-  if (!ok) throw new Error("Réservé au gérant ou à l'agence");
+async function guard(supabase: any, userId: string, restaurantId: string, managerOnly = false) {
+  const manager = await assertPosAccess(supabase, userId, restaurantId, managerOnly);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: row } = await supabaseAdmin.from("restaurants").select(RESTAURANT_COLUMNS).eq("id", restaurantId).maybeSingle();
   const r = row as unknown as Restaurant | null;
   if (!r) throw new Error("Restaurant introuvable");
   if (!posEnabled(r)) throw new Error("La caisse comptoir n'est pas activée pour ce restaurant.");
-  return { r, admin: supabaseAdmin };
+  return { r, admin: supabaseAdmin, manager };
 }
+
+export const getPosRestaurant = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ slug: z.string().min(1).max(60) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: row, error } = await context.supabase.from("restaurants").select(RESTAURANT_COLUMNS).eq("slug", data.slug).maybeSingle();
+    if (error || !row) throw new Error("Restaurant introuvable.");
+    await assertPosAccess(context.supabase, context.userId, row.id);
+    return row as unknown as Restaurant;
+  });
 
 const rid = z.object({ restaurantId: z.string().uuid() });
 
@@ -30,23 +40,23 @@ export const getPosState = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => rid.parse(d))
   .handler(async ({ data, context }) => {
-    const { admin } = await guard(context.supabase, context.userId, data.restaurantId);
-    const { data: s } = await admin.from("pos_sessions").select("*").eq("restaurant_id", data.restaurantId).is("closed_at", null).maybeSingle();
+    const { admin, manager } = await guard(context.supabase, context.userId, data.restaurantId);
+    const { data: s } = await admin.from("pos_sessions").select("id,opened_at").eq("restaurant_id", data.restaurantId).is("closed_at", null).maybeSingle();
     let live = null;
-    if (s) {
+    if (s && manager) {
       const { data: report, error } = await admin.rpc("pos_session_report", { _session_id: s.id });
       if (error) throw new Error("Lecture des ventes impossible.");
       live = report as unknown as ZReport;
     }
-    const { data: last } = await admin.from("pos_sessions").select("id, z_number, opened_at, closed_at, z_report").eq("restaurant_id", data.restaurantId).not("closed_at", "is", null).order("closed_at", { ascending: false }).limit(10);
-    return { session: s, live, history: last ?? [] };
+    const { data: last } = manager ? await admin.from("pos_sessions").select("id, z_number, opened_at, closed_at, z_report").eq("restaurant_id", data.restaurantId).not("closed_at", "is", null).order("closed_at", { ascending: false }).limit(10) : { data: [] };
+    return { session: s, live, history: last ?? [], canManage: manager };
   });
 
 export const openPosSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => rid.extend({ openingFloat: z.number().min(0).max(10000) }).parse(d))
   .handler(async ({ data, context }) => {
-    const { admin } = await guard(context.supabase, context.userId, data.restaurantId);
+    const { admin } = await guard(context.supabase, context.userId, data.restaurantId, true);
     const { error } = await admin.from("pos_sessions").insert({ restaurant_id: data.restaurantId, opened_by: context.userId, opening_float: data.openingFloat });
     if (error) throw new Error(error.code === "23505" ? "Une caisse est déjà ouverte." : "Ouverture impossible.");
     return { ok: true };
@@ -56,7 +66,7 @@ export const closePosSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => rid.extend({ countedCash: z.number().min(0).max(100000) }).parse(d))
   .handler(async ({ data, context }) => {
-    const { admin } = await guard(context.supabase, context.userId, data.restaurantId);
+    const { admin } = await guard(context.supabase, context.userId, data.restaurantId, true);
     const { data: result, error } = await admin.rpc("close_pos_register", { _restaurant_id: data.restaurantId, _user_id: context.userId, _counted_cash: data.countedCash });
     if (error) throw new Error(error.message.includes("paniers") ? "Reprenez les paniers en attente avant de clôturer." : "Clôture impossible : actualisez la caisse et réessayez.");
     return result as unknown as { z_number: number; report: ZReport; opened_at: string; closed_at: string };
@@ -74,9 +84,13 @@ export const createPosOrder = createServerFn({ method: "POST" })
     payments: z.array(z.object({ method: z.enum(["cash","card","meal_voucher"]), amount: z.number().positive().max(10000), given: z.number().min(0).max(10000).optional() })).min(1).max(10),
   }).parse(d))
   .handler(async ({ data, context }) => {
-    const { r, admin } = await guard(context.supabase, context.userId, data.restaurantId);
+    const { r, admin, manager } = await guard(context.supabase, context.userId, data.restaurantId);
+    assertPosDiscount(manager, data.discount);
     const { data: existing } = await admin.from("orders").select("*").eq("restaurant_id", r.id).eq("pos_request_id", data.requestId).maybeSingle();
-    if (existing) return existing as unknown as PosReceipt;
+    if (existing) {
+      if (!manager && existing.pos_created_by !== context.userId) throw new Error("Ticket non autorisé.");
+      return existing as unknown as PosReceipt;
+    }
     const { data: s } = await admin.from("pos_sessions").select("id").eq("restaurant_id", r.id).is("closed_at", null).maybeSingle();
     if (!s) throw new Error("Ouvrez la caisse avant d'encaisser.");
     const { getCatalog } = await import("./catalogs");
@@ -113,7 +127,7 @@ export const createPosOrder = createServerFn({ method: "POST" })
     if (error) {
       if (error.code === "23505") {
         const { data: retry } = await admin.from("orders").select("*").eq("restaurant_id", r.id).eq("pos_request_id", data.requestId).maybeSingle();
-        if (retry) return retry as unknown as PosReceipt;
+        if (retry && (manager || retry.pos_created_by === context.userId)) return retry as unknown as PosReceipt;
       }
       console.error(error); throw new Error("Impossible d'enregistrer la vente. Vérifiez que la caisse est toujours ouverte.");
     }
@@ -124,8 +138,14 @@ export const getPosReceipts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => rid.extend({ sessionId: z.string().uuid(), page: z.number().int().min(0).default(0) }).parse(d))
   .handler(async ({ data, context }) => {
-    const { admin } = await guard(context.supabase, context.userId, data.restaurantId);
-    const { data: rows, error, count } = await admin.from("orders").select("*", { count: "exact" }).eq("restaurant_id", data.restaurantId).eq("pos_session_id", data.sessionId).eq("source", "pos").order("pos_receipt_number", { ascending: false }).range(data.page * 30, data.page * 30 + 29);
+    const { admin, manager } = await guard(context.supabase, context.userId, data.restaurantId);
+    if (!manager) {
+      const { data: session } = await admin.from("pos_sessions").select("id").eq("restaurant_id", data.restaurantId).is("closed_at", null).maybeSingle();
+      if (session?.id !== data.sessionId) throw new Error("Accès limité à la session ouverte.");
+    }
+    let query = admin.from("orders").select("*", { count: "exact" }).eq("restaurant_id", data.restaurantId).eq("pos_session_id", data.sessionId).eq("source", "pos").order("pos_receipt_number", { ascending: false }).range(data.page * 30, data.page * 30 + 29);
+    if (!manager) query = query.eq("pos_created_by", context.userId);
+    const { data: rows, error, count } = await query;
     if (error) throw new Error("Historique des tickets indisponible.");
     return { receipts: (rows ?? []) as unknown as PosReceipt[], count: count ?? 0 };
   });
@@ -134,7 +154,7 @@ export const getPosClosures = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => rid.parse(d))
   .handler(async ({ data, context }) => {
-    const { admin } = await guard(context.supabase, context.userId, data.restaurantId);
+    const { admin } = await guard(context.supabase, context.userId, data.restaurantId, true);
     const all = [];
     for (let offset = 0; ; offset += 500) {
       const { data: rows, error } = await admin.from("pos_sessions").select("id, z_number, opened_at, closed_at, z_report").eq("restaurant_id", data.restaurantId).not("closed_at", "is", null).order("closed_at", { ascending: false }).order("id").range(offset, offset + 499);

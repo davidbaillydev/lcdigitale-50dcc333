@@ -3,7 +3,8 @@ import { currencyOf } from "@/lib/money";
 import { useEffect, type ReactNode } from "react";
 import { Link, Navigate, useParams, useRouterState } from "@tanstack/react-router";
 import { Loader2, ShieldAlert } from "lucide-react";
-import { useStaff, type StaffRestaurant } from "@/hooks/use-staff";
+import { useStaff } from "@/hooks/use-staff";
+import { allowsRestaurantLevel, managesRestaurant, usesPos, type RestaurantLevel } from "@/lib/staff-access";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { rememberLastRestaurant } from "@/lib/last-restaurant";
@@ -12,9 +13,7 @@ import { canSeeDisplayScreens, canSeeLoyalty } from "@/lib/restaurant-sections";
 import { CountryFlag } from "@/components/CountryFlag";
 import { countryOf } from "@/lib/country";
 
-type Level = "kitchen" | "manager" | "agency";
-const RANK: Record<StaffRestaurant["role"], number> = { kitchen: 0, manager: 1, agency: 2 };
-const NEED: Record<Level, number> = { kitchen: 0, manager: 1, agency: 2 };
+type Level = RestaurantLevel;
 
 function Denied({ message }: { message: string }) {
   return (
@@ -41,7 +40,9 @@ export function RestaurantGuard({ level, children }: { level: Level; children: R
   if (!user) return <Navigate to="/connexion" replace />;
   const r = restaurants.find((x) => x.slug === slug);
   if (!r || !slug) return <Denied message="Ce restaurant ne fait pas partie de vos établissements." />;
-  if (RANK[r.role] < NEED[level]) return <Navigate to="/espace/$slug" params={{ slug }} replace />;
+  if (!allowsRestaurantLevel(r.role, level)) return r.role === "cashier"
+    ? <Navigate to="/espace/$slug/caisse" params={{ slug }} replace />
+    : <Navigate to="/espace/$slug" params={{ slug }} replace />;
   return <MoneyProvider currency={currencyOf({ config: r.config as { currency?: string } | null })}>{children}</MoneyProvider>;
 }
 
@@ -50,9 +51,9 @@ export function ManagerOnlyGuard({ children }: { children: ReactNode }) {
   const { loading, user, restaurants } = useStaff();
   if (loading) return <Loading />;
   if (!user) return <Navigate to="/connexion" replace />;
-  if (!restaurants.some((r) => r.role !== "kitchen")) {
+  if (!restaurants.some((r) => managesRestaurant(r.role))) {
     const only = restaurants.length === 1 ? restaurants[0] : undefined;
-    return only ? <Navigate to="/espace/$slug" params={{ slug: only.slug }} replace /> : <Navigate to="/espace" replace />;
+    return only ? <Navigate to={only.role === "cashier" ? "/espace/$slug/caisse" : "/espace/$slug"} params={{ slug: only.slug }} replace /> : <Navigate to="/espace" replace />;
   }
   return <>{children}</>;
 }
@@ -63,13 +64,13 @@ export function RestaurantNav({ slug, className }: { slug: string; className?: s
   const path = useRouterState({ select: (s) => s.location.pathname });
   const r = restaurants.find((x) => x.slug === slug);
   if (!r) return null;
-  const mgr = r.role !== "kitchen";
+  const mgr = managesRestaurant(r.role);
   const f = r.features;
   const links: { to: string; label: string; show: boolean }[] = [
-    { to: "/espace/$slug", label: "Cuisine", show: true },
-    { to: "/espace/$slug/caisse", label: "Caisse", show: mgr && posEnabled({ config: r.config, enabled_features: f }) },
+    { to: "/espace/$slug", label: "Cuisine", show: allowsRestaurantLevel(r.role, "kitchen") },
+    { to: "/espace/$slug/caisse", label: "Caisse", show: usesPos(r.role) && posEnabled({ config: r.config, enabled_features: f }) },
     { to: "/espace/$slug/carte", label: "Carte", show: mgr },
-    { to: "/espace/$slug/reservations", label: "Réservations", show: f.reservation },
+    { to: "/espace/$slug/reservations", label: "Réservations", show: allowsRestaurantLevel(r.role, "kitchen") && f.reservation },
     { to: "/espace/$slug/reglages", label: "Réglages", show: mgr },
     { to: "/espace/$slug/livraison", label: "Livraison", show: mgr && f.livraison },
     { to: "/espace/$slug/qr", label: "QR codes", show: mgr && f.qrcode },

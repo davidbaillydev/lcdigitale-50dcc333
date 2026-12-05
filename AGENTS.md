@@ -45,3 +45,4 @@
 - Zoho commission drafts: agency-checked; dedupe via per-restaurant/month reference_number read from Zoho. Why: no duplicates.
 - POS hashes/JET are DB-atomic; exports agency-only, legacy explicit, attestation unsigned. Why: integrity is not compliance.
 - On-site loyalty enrollment (kiosk/POS, enrollLoyaltyOnSite) only creates new accounts; an already-registered phone never gets a card there. Why: typing someone's number must not hand over their balance.
+- Cashier membership uses can_use_pos, not can_access_restaurant; POS checks roles per request, restricts employee tickets/drafts to their author and keeps session management, reports, manual discounts and voids manager-only. Why: employee settlement must not grant manager or kitchen powers.
