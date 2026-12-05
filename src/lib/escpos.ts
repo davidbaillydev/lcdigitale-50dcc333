@@ -71,6 +71,7 @@ export function ticketEscpos(o: TicketOrder, kind: TicketKind, width: TicketWidt
   e.align(1);
   e.bold(true);
   (isPreorder(kind, o) ? e.line("BON DE PRE-COMMANDE").line("A REGLER EN CAISSE") : e.line(kind === "kitchen" ? "TICKET CUISINE" : "TICKET CLIENT")).bold(false).line(hr);
+  if (kind === "receipt" && o.duplicate) e.align(1).bold(true).line("*** DUPLICATA ***").bold(false).align(0);
   e.bold(true).size(2, 2).line(`N° ${kind === "receipt" ? o.pos_receipt_number ?? o.order_number : o.order_number}`).size(1, 1).align(0);
   if (kind === "receipt" && o.pos_receipt_number != null) e.line(`Commande n° ${o.order_number}`);
   const identity = kioskTicketLines(o, kind, kioskContext);

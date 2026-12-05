@@ -16,7 +16,8 @@ export function receiptOpensDrawer(order: TicketOrder, reprint: boolean): boolea
   return !reprint && order.source === "pos" && order.payment_status === "paid" && (order.pos_payments?.some((p) => p.method === "cash") ?? order.pos_tender?.method === "cash");
 }
 
-export function printPosReceipt(order: TicketOrder, shop: TicketShop, reprint = false): Promise<boolean> {
+export function printPosReceipt(source: TicketOrder, shop: TicketShop, reprint = false): Promise<boolean> {
+  const order: TicketOrder = reprint ? { ...source, duplicate: true } : source;
   return queued(async () => {
     const printer = getPrinter();
     const width = printer?.width ?? getTicketWidth();

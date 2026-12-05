@@ -23,6 +23,8 @@ export function kioskTicketLines(o: TicketOrder, kind: TicketKind, context?: Kio
   return label && label.toUpperCase() !== title ? [title, label] : [title];
 }
 export type TicketOrder = {
+  /** Client-side only: printed reprint of an already issued receipt. */
+  duplicate?: boolean;
   currency?: Currency;
   pos_receipt_number?: number | null;
   pos_fiscal_hash?: string | null;
@@ -278,6 +280,7 @@ export function ticketHtml(o: TicketOrder, kind: TicketKind, width: TicketWidth,
     .sig { margin-top: 14px; border-bottom: 1px dotted #000; height: 1.4em; }
   </style></head><body>
     <div class="c">${kind === "kitchen" ? "TICKET CUISINE" : isPreorder(kind, o) ? "BON DE PRÉ-COMMANDE - À RÉGLER EN CAISSE" : "TICKET CLIENT"}</div>
+    ${kind === "receipt" && o.duplicate ? `<div class="c l">*** DUPLICATA ***</div>` : ""}
     <hr><div class="c xl">N° ${kind === "receipt" ? o.pos_receipt_number ?? o.order_number : o.order_number}</div>
     ${kioskTicketLines(o, kind, kioskContext).map((l) => `<div class="c l">${esc(l)}</div>`).join("")}
     ${kind === "receipt" && o.pos_receipt_number != null ? `<div class="c">Commande n° ${o.order_number}</div>` : ""}

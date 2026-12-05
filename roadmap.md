@@ -1,3 +1,6 @@
+- [x] NF525 : comparaison point par point, dossier technique et modèle d’attestation (fichiers). Mention DUPLICATA imprimée sur les réimpressions (2 tests).
+- [ ] NF525 : chantiers avant audit — tickets d’annulation négatifs, grands totaux scellés + clôtures jour/mois/exercice, archives automatiques signées, version commerciale + mode formation, connexions au JET. Attend validation du plan.
+- [x] Hiboutik : certification obtenue via Infocert (preuve d’engagement 07/2025 puis audit).
 - [x] Gestion caisse : Ventes, Impressions (tracées au JET), Z, Grands totaux, JET, Logs, Archives, Intégrité, Documentation ; écran « Réessayer » si réseau perdu.
 - [x] Caisse hors ligne (carte locale, tickets provisoires, synchro auto).
 - [x] Écran de vente professionnel : barre compacte, catégories horizontales, grille régulière, panier fixe, fidélité en dialogue et actions secondaires regroupées ; 38 tests caisse réussis, build OK. Parcours connecté Express Saveur : articles/quantités, mode, recherche vide, actions et ouverture paiement vérifiés sur 1280×800, 1024×768, 800×1280, 768×1024, 595×792, 390×844 sans débordement ni erreur. Aucune vente créée ni configuration enregistrée ; options non exercées faute de carte avec options sur une caisse active. Non publié, tablette physique non testée.
