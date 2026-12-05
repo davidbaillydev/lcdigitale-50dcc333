@@ -82,3 +82,14 @@ export function printPosLines(lines: string[], openDrawer: boolean): Promise<boo
     });
   });
 }
+
+/** Negative correction receipt (ticket d'annulation): own AN-n sequence, references the original ticket, never edits it. */
+export function correctionTicketLines(shop: TicketShop, c: { label: string; originalNumber: number | null; at: string; reason: string; total: number; vat: { rate: number | string; ht: number; vat: number; ttc: number }[]; payments: { method: string; amount: number }[]; gtPerpetual: number; software: string; hash: string }): string[] {
+  const eur = (n: number) => formatMoney(n, shop.currency ?? "EUR");
+  const methods = POS_TENDER_LABELS as Record<string, string>;
+  return [shop.name, ...(shop.address ? [shop.address] : []), "TICKET D'ANNULATION", `N° ${c.label}`, `Annule le ticket N° ${c.originalNumber ?? "?"}`,
+    `Date : ${new Date(c.at).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}`, `Motif : ${c.reason}`, "--------------------------------",
+    `TOTAL TTC : ${eur(c.total)}`, ...c.vat.map((v) => `TVA ${v.rate}% : HT ${eur(v.ht)} / TVA ${eur(v.vat)} / TTC ${eur(v.ttc)}`),
+    ...c.payments.map((p) => `${methods[p.method] ?? p.method} : ${eur(p.amount)}`), "--------------------------------",
+    `Grand total perpétuel : ${eur(c.gtPerpetual)}`, `Contrôle SHA-256 : ${c.hash.slice(0, 16).toUpperCase()}`, `Logiciel ${c.software}`];
+}

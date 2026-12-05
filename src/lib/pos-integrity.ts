@@ -1,5 +1,7 @@
 /** A checksum detects changes; it is not a certificate or an electronic signature. */
 export const POS_INTEGRITY_VERSION = "lc-pos-integrity-v1";
+/** Commercial software identity: major root LC-CAISSE 1, minor subdivisions 1.x.y. Bump with every release touching fiscal code. */
+export const POS_SOFTWARE_VERSION = "LC-CAISSE 1.0.0";
 export const ZERO_HASH = "0".repeat(64);
 export type ChainEntry = { sequence: number; previous_hash: string; hash: string; payload_text: string };
 export async function sha256(text: string): Promise<string> {

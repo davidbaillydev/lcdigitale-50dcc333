@@ -90,8 +90,11 @@ export const getPosIntegrityStatus = createServerFn({ method: "POST" })
     const valid = await checkPosSnapshot(snap);
     if (!valid) await admin.rpc("pos_append_jet", { _restaurant: data.restaurantId, _type: "integrity_error", _actor: context.userId, _details: { operation: "verification_manager", capturedAt: snap.capturedAt } });
     const { data: agency } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
-    const { data: archives } = await admin.from("pos_fiscal_archives").select("id, created_at, hash").eq("restaurant_id", data.restaurantId).order("created_at", { ascending: false }).limit(50);
-    return { valid, checkedAt: snap.capturedAt, receipts: snap.receipts.length, events: snap.jet.length, head: snap.head, archives: archives ?? [], agency: agency === true };
+    const { data: archives } = await admin.from("pos_fiscal_archives").select("id, created_at, hash, kind, period_key, signature").eq("restaurant_id", data.restaurantId).order("created_at", { ascending: false }).limit(50);
+    const { data: closures } = await admin.from("pos_fiscal_closures").select("id, kind, period_key, sequence, totals, gt_perpetual, hash").eq("restaurant_id", data.restaurantId).order("sequence", { ascending: false }).limit(30);
+    let publicKey: string | null = null;
+    try { const { archiveKeys } = await import("./pos-archive-sign.server"); publicKey = archiveKeys().publicKeyPem; } catch { publicKey = null; }
+    return { valid, checkedAt: snap.capturedAt, receipts: snap.receipts.length, events: snap.jet.length, corrections: snap.corrections?.length ?? 0, closures: closures ?? [], publicKey, head: snap.head, archives: archives ?? [], agency: agency === true };
   });
 
 /** Record each ticket/report print in the JET; duplicates are flagged as such. Any POS user may log their own prints. */

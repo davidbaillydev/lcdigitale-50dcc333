@@ -498,6 +498,13 @@
       "when": 1796492121277,
       "tag": "0070_cashier_limited_pos_access",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1796499033642,
+      "tag": "0071_pos_nf525_corrections_closures",
+      "breakpoints": true
     }
   ]
 }

@@ -72,6 +72,7 @@ import { Route as AuthenticatedEspaceSlugStatistiquesRouteImport } from './route
 import { Route as ApiPublicEmbedStatusSlugRouteImport } from './routes/api/public/embed-status/$slug'
 import { Route as ApiPublicJobsExpireOrderRouteImport } from './routes/api/public/jobs/expire-order'
 import { Route as ApiPublicJobsExpireOrdersRouteImport } from './routes/api/public/jobs/expire-orders'
+import { Route as ApiPublicJobsPosArchivesRouteImport } from './routes/api/public/jobs/pos-archives'
 import { Route as ApiPublicPushMessageRouteImport } from './routes/api/public/push/message'
 import { Route as ApiPublicPushStaffMessagesRouteImport } from './routes/api/public/push/staff-messages'
 import { Route as ApiPublicRestaurantBannerIdRouteImport } from './routes/api/public/restaurant-banner/$id'
@@ -421,6 +422,12 @@ const ApiPublicJobsExpireOrdersRoute =
     path: '/api/public/jobs/expire-orders',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicJobsPosArchivesRoute =
+  ApiPublicJobsPosArchivesRouteImport.update({
+    id: '/api/public/jobs/pos-archives',
+    path: '/api/public/jobs/pos-archives',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicPushMessageRoute = ApiPublicPushMessageRouteImport.update({
   id: '/api/public/push/message',
   path: '/api/public/push/message',
@@ -519,6 +526,7 @@ export interface FileRoutesByFullPath {
   '/api/public/embed-status/$slug': typeof ApiPublicEmbedStatusSlugRoute
   '/api/public/jobs/expire-order': typeof ApiPublicJobsExpireOrderRoute
   '/api/public/jobs/expire-orders': typeof ApiPublicJobsExpireOrdersRoute
+  '/api/public/jobs/pos-archives': typeof ApiPublicJobsPosArchivesRoute
   '/api/public/push/message': typeof ApiPublicPushMessageRoute
   '/api/public/push/staff-messages': typeof ApiPublicPushStaffMessagesRoute
   '/api/public/restaurant-banner/$id': typeof ApiPublicRestaurantBannerIdRoute
@@ -587,6 +595,7 @@ export interface FileRoutesByTo {
   '/api/public/embed-status/$slug': typeof ApiPublicEmbedStatusSlugRoute
   '/api/public/jobs/expire-order': typeof ApiPublicJobsExpireOrderRoute
   '/api/public/jobs/expire-orders': typeof ApiPublicJobsExpireOrdersRoute
+  '/api/public/jobs/pos-archives': typeof ApiPublicJobsPosArchivesRoute
   '/api/public/push/message': typeof ApiPublicPushMessageRoute
   '/api/public/push/staff-messages': typeof ApiPublicPushStaffMessagesRoute
   '/api/public/restaurant-banner/$id': typeof ApiPublicRestaurantBannerIdRoute
@@ -659,6 +668,7 @@ export interface FileRoutesById {
   '/api/public/embed-status/$slug': typeof ApiPublicEmbedStatusSlugRoute
   '/api/public/jobs/expire-order': typeof ApiPublicJobsExpireOrderRoute
   '/api/public/jobs/expire-orders': typeof ApiPublicJobsExpireOrdersRoute
+  '/api/public/jobs/pos-archives': typeof ApiPublicJobsPosArchivesRoute
   '/api/public/push/message': typeof ApiPublicPushMessageRoute
   '/api/public/push/staff-messages': typeof ApiPublicPushStaffMessagesRoute
   '/api/public/restaurant-banner/$id': typeof ApiPublicRestaurantBannerIdRoute
@@ -731,6 +741,7 @@ export interface FileRouteTypes {
     | '/api/public/embed-status/$slug'
     | '/api/public/jobs/expire-order'
     | '/api/public/jobs/expire-orders'
+    | '/api/public/jobs/pos-archives'
     | '/api/public/push/message'
     | '/api/public/push/staff-messages'
     | '/api/public/restaurant-banner/$id'
@@ -799,6 +810,7 @@ export interface FileRouteTypes {
     | '/api/public/embed-status/$slug'
     | '/api/public/jobs/expire-order'
     | '/api/public/jobs/expire-orders'
+    | '/api/public/jobs/pos-archives'
     | '/api/public/push/message'
     | '/api/public/push/staff-messages'
     | '/api/public/restaurant-banner/$id'
@@ -870,6 +882,7 @@ export interface FileRouteTypes {
     | '/api/public/embed-status/$slug'
     | '/api/public/jobs/expire-order'
     | '/api/public/jobs/expire-orders'
+    | '/api/public/jobs/pos-archives'
     | '/api/public/push/message'
     | '/api/public/push/staff-messages'
     | '/api/public/restaurant-banner/$id'
@@ -902,6 +915,7 @@ export interface RootRouteChildren {
   ApiPublicEmbedStatusSlugRoute: typeof ApiPublicEmbedStatusSlugRoute
   ApiPublicJobsExpireOrderRoute: typeof ApiPublicJobsExpireOrderRoute
   ApiPublicJobsExpireOrdersRoute: typeof ApiPublicJobsExpireOrdersRoute
+  ApiPublicJobsPosArchivesRoute: typeof ApiPublicJobsPosArchivesRoute
   ApiPublicPushMessageRoute: typeof ApiPublicPushMessageRoute
   ApiPublicPushStaffMessagesRoute: typeof ApiPublicPushStaffMessagesRoute
   ApiPublicRestaurantBannerIdRoute: typeof ApiPublicRestaurantBannerIdRoute
@@ -1352,6 +1366,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsExpireOrdersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/pos-archives': {
+      id: '/api/public/jobs/pos-archives'
+      path: '/api/public/jobs/pos-archives'
+      fullPath: '/api/public/jobs/pos-archives'
+      preLoaderRoute: typeof ApiPublicJobsPosArchivesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/push/message': {
       id: '/api/public/push/message'
       path: '/api/public/push/message'
@@ -1534,6 +1555,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicEmbedStatusSlugRoute: ApiPublicEmbedStatusSlugRoute,
   ApiPublicJobsExpireOrderRoute: ApiPublicJobsExpireOrderRoute,
   ApiPublicJobsExpireOrdersRoute: ApiPublicJobsExpireOrdersRoute,
+  ApiPublicJobsPosArchivesRoute: ApiPublicJobsPosArchivesRoute,
   ApiPublicPushMessageRoute: ApiPublicPushMessageRoute,
   ApiPublicPushStaffMessagesRoute: ApiPublicPushStaffMessagesRoute,
   ApiPublicRestaurantBannerIdRoute: ApiPublicRestaurantBannerIdRoute,

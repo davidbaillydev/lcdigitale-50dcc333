@@ -33,19 +33,9 @@ export const createPosFiscalArchive = createServerFn({ method: "POST" })
     const { data: agency, error: roleError } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
     if (roleError || !agency) throw new Error("Réservé à l’agence.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: raw, error } = await supabaseAdmin.rpc("pos_integrity_snapshot", { _restaurant: data.restaurantId });
-    if (error || !raw) throw new Error("Archive indisponible.");
-    const snapshot = raw as unknown as Snapshot;
-    if (!snapshot.restaurant) throw new Error("Restaurant introuvable.");
-    if (!await check(snapshot)) {
-      const { error: auditError } = await supabaseAdmin.rpc("pos_append_jet", { _restaurant: data.restaurantId, _type: "integrity_error", _actor: context.userId, _details: { operation: "archive_blocked", capturedAt: snapshot.capturedAt } });
-      throw new Error(auditError ? "Anomalie d’intégrité ; journalisation indisponible." : "Archive bloquée : anomalie d’intégrité détectée.");
-    }
-    const content = JSON.stringify({ notice: "Archive technique SHA-256 — conformité fiscale non établie. Ne vaut ni certification ni attestation éditeur. Historique antérieur non rétroactivement chaîné.", documentation: "Données JSON UTF-8. SHA-256 de chaque chaîne : previous_hash + saut de ligne LF + payload_text exact. Ne pas reformater payload_text. Numérotation par restaurant ; début des tickets après legacy_last_number, empreinte initiale de 64 zéros ; JET commence à 1. L’empreinte globale SHA-256 porte sur tous les octets UTF-8 de ce fichier, sans BOM ni saut de ligne ajouté. Annulations conservées dans les événements et rapports Z. Snapshot atomique : opérations postérieures à capturedAt exclues. Aucun horodatage de confiance ni stockage WORM externe fourni. Conserver données et justificatifs au moins 6 ans selon LPF L102 B ; ne pas purger à partir de cet export.", ...snapshot });
-    const hash = await sha256(content);
-    const { data: saved, error: saveError } = await supabaseAdmin.from("pos_fiscal_archives").insert({ restaurant_id: data.restaurantId, created_by: context.userId, content_text: content, hash }).select("id, created_at").single();
-    if (saveError || !saved) throw new Error("Conservation de l’archive impossible : téléchargement annulé.");
-    return { id: saved.id, createdAt: saved.created_at, content, hash, filename: `archive-caisse-${snapshot.restaurant.slug}-${saved.id}.json` };
+    const { createSignedArchive } = await import("./pos-archive.server");
+    const a = await createSignedArchive(supabaseAdmin, data.restaurantId, context.userId);
+    return { id: a.id, createdAt: a.createdAt, content: a.content, hash: a.hash, filename: `archive-caisse-${a.slug}-${a.id}.json` };
   });
 export const downloadPosFiscalArchive = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth]).inputValidator((d: unknown) => input.extend({ archiveId: z.string().uuid() }).parse(d))

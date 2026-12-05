@@ -1,3 +1,4 @@
+import { POS_SOFTWARE_VERSION } from "@/lib/pos-integrity";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -189,12 +190,12 @@ function Archives({ restaurantId }: { restaurantId: string }) {
     catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   };
   return <>
-    <p className="text-sm text-muted-foreground">Archives JSON scellées par empreinte SHA-256, conservées en ligne et non modifiables.{data && !data.agency && " La création et le téléchargement sont réservés à l’agence."}</p>
+    <p className="text-sm text-muted-foreground">Archives JSON scellées SHA-256 et signées Ed25519, créées automatiquement chaque mois et chaque année, conservées en ligne et non modifiables.{data && !data.agency && " La création et le téléchargement sont réservés à l’agence."}</p>
     {data?.agency && <Button className="min-h-12" disabled={busy || !data.valid} onClick={() => run()}><Download />Créer une archive</Button>}
     <State error={error} loading={isLoading} empty={!!data && data.archives.length === 0} />
     {data && data.archives.length > 0 && <ul className="divide-y rounded-lg border">
       {data.archives.map((a) => <li key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3">
-        <div className="min-w-0"><p className="font-medium">{fmt(a.created_at)}</p><p className="truncate font-mono text-xs text-muted-foreground">{a.hash}</p></div>
+        <div className="min-w-0"><p className="font-medium">{a.kind === "month" ? `Mensuelle ${a.period_key}` : a.kind === "year" ? `Annuelle ${a.period_key}` : "Manuelle"} · {fmt(a.created_at)}{a.signature ? " · signée" : ""}</p><p className="truncate font-mono text-xs text-muted-foreground">{a.hash}</p></div>
         {data.agency && <Button variant="secondary" className="min-h-12 shrink-0" disabled={busy} onClick={() => run(a.id)} aria-label={`Télécharger l’archive du ${fmt(a.created_at)}`}><Download /></Button>}
       </li>)}
     </ul>}
@@ -203,15 +204,25 @@ function Archives({ restaurantId }: { restaurantId: string }) {
 
 function Integrity({ restaurantId }: { restaurantId: string }) {
   const { data, error, isLoading, isFetching, refetch } = useIntegrity(restaurantId);
+  const euro = useMoney();
   return <>
     <State error={error} loading={isLoading} empty={false} />
     {data && <div className={cn("space-y-2 rounded-lg border p-5", data.valid ? "border-primary/40" : "border-destructive/60")}>
       <p className="flex items-center gap-2 text-lg font-semibold">{data.valid ? <ShieldCheck className="text-primary" /> : <ShieldAlert className="text-destructive" />}{data.valid ? "Chaînes intactes" : "Anomalie détectée"}</p>
-      <p className="text-sm text-muted-foreground">Vérifié le {fmt(data.checkedAt)} · {data.receipts} ticket(s) chaîné(s) · {data.events} événement(s) JET</p>
+      <p className="text-sm text-muted-foreground">Vérifié le {fmt(data.checkedAt)} · {data.receipts} ticket(s) chaîné(s) · {data.corrections} ticket(s) d’annulation · {data.closures.length > 0 ? `${data.closures[0]?.sequence} clôture(s)` : "aucune clôture"} · {data.events} événement(s) JET</p>
+      {data.head?.gt_perpetual != null && <p className="text-sm">Grand total perpétuel scellé : <span className="font-semibold tabular-nums">{euro(Number(data.head.gt_perpetual))}</span></p>}
       {data.head && <p className="truncate font-mono text-xs text-muted-foreground">Dernier ticket : {data.head.receipt_hash}</p>}
       {!data.valid && <p className="text-sm text-destructive">L’anomalie a été inscrite au journal. Contactez l’agence avant toute nouvelle archive.</p>}
     </div>}
     <Button variant="secondary" className="min-h-12" disabled={isFetching} onClick={() => void refetch()}><RefreshCw className={cn(isFetching && "animate-spin")} />Revérifier</Button>
+    {data && data.closures.length > 0 && <section aria-labelledby="closures-title" className="space-y-2">
+      <h3 id="closures-title" className="font-semibold">Clôtures automatiques (jour, mois, exercice)</h3>
+      <ul className="divide-y rounded-lg border">{data.closures.map((c) => { const t = c.totals as { net?: number; salesCount?: number; correctionsCount?: number }; return <li key={c.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 p-3">
+        <div className="min-w-0"><p className="font-medium">N° {c.sequence} · {c.kind === "day" ? "Jour" : c.kind === "month" ? "Mois" : "Exercice"} {c.period_key}</p><p className="truncate text-xs text-muted-foreground">{t.salesCount ?? 0} vente(s) · {t.correctionsCount ?? 0} annulation(s) · GT {euro(Number(c.gt_perpetual))}</p></div>
+        <span className="shrink-0 font-semibold tabular-nums">{euro(Number(t.net ?? 0))}</span>
+      </li>; })}</ul>
+    </section>}
+    {data?.publicKey && <details className="rounded-lg border p-4 text-sm"><summary className="cursor-pointer font-medium">Clé publique de vérification des archives (Ed25519)</summary><pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all font-mono text-xs">{data.publicKey}</pre></details>}
   </>;
 }
 
@@ -219,11 +230,12 @@ function Documentation() {
   const rows: [string, string][] = [
     ["Tickets", "Chaque vente reçoit un numéro continu par restaurant et une empreinte SHA-256 calculée sur l’empreinte précédente et le contenu exact du ticket (articles, remises, TVA, paiements)."],
     ["Impressions", "Chaque impression est tracée ; une réimpression est enregistrée comme duplicata, sans créer de nouvelle vente."],
-    ["Annulations", "Une vente annulée n’est jamais supprimée : elle reste numérotée, apparaît dans le journal et le rapport Z, et sort des cumuls."],
+    ["Annulations", "Une annulation émet un ticket négatif numéroté (AN-n), chaîné SHA-256, qui référence le ticket d’origine ; celui-ci n’est jamais modifié ni supprimé."],
     ["Z de caisse", "La clôture fige le rapport (ventes, moyens de paiement, TVA, espèces comptées, écart) et ne peut plus être modifiée."],
-    ["Grand total", "Le cumul perpétuel additionne toutes les ventes non annulées depuis l’installation ; des cumuls jour, mois et année sont fournis."],
-    ["JET", "Le journal des événements techniques enregistre ventes, remises, ouvertures, clôtures, espèces, annulations, configuration, archives, impressions et anomalies, chaînés par SHA-256."],
-    ["Archives", "L’agence génère des archives JSON avec empreinte globale ; elles sont conservées en ligne, en lecture seule. Conservez données et justificatifs au moins 6 ans."],
+    ["Grand total", "Le grand total perpétuel est scellé dans chaque ticket de vente et d’annulation ; des clôtures automatiques jour, mois et exercice, numérotées et chaînées, figent les cumuls chaque nuit."],
+    ["JET", "Le journal des événements techniques enregistre connexions, ventes, remises, ouvertures, clôtures, espèces, annulations, configuration, archives, impressions et anomalies, chaînés par SHA-256."],
+    ["Archives", "Archives mensuelles et annuelles automatiques, signées Ed25519 et scellées SHA-256, en lecture seule ; l’agence peut en créer à la demande. Conservez données et justificatifs au moins 6 ans."],
+    ["Version", `Logiciel ${POS_SOFTWARE_VERSION} : racine majeure LC-CAISSE 1, versions mineures 1.x.y, inscrite sur chaque ticket et document chaîné.`],
     ["Intégrité", "La vérification recalcule l’intégralité des chaînes ; toute anomalie est elle-même inscrite au JET."],
   ];
   return <>

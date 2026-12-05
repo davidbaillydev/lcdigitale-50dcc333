@@ -1162,7 +1162,11 @@ export type Database = {
           created_by: string
           hash: string
           id: string
+          kind: string
+          period_key: string | null
           restaurant_id: string
+          signature: string | null
+          signing_key_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1171,7 +1175,11 @@ export type Database = {
           created_by: string
           hash: string
           id?: string
+          kind?: string
+          period_key?: string | null
           restaurant_id: string
+          signature?: string | null
+          signing_key_id?: string | null
         }
         Update: {
           content_text?: string
@@ -1179,7 +1187,11 @@ export type Database = {
           created_by?: string
           hash?: string
           id?: string
+          kind?: string
+          period_key?: string | null
           restaurant_id?: string
+          signature?: string | null
+          signing_key_id?: string | null
         }
         Relationships: [
           {
@@ -1187,6 +1199,131 @@ export type Database = {
             columns: ["restaurant_id"]
             isOneToOne: false
             referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pos_fiscal_closures: {
+        Row: {
+          created_at: string
+          gt_perpetual: number
+          hash: string
+          id: string
+          kind: string
+          payload_text: string
+          period_end: string
+          period_key: string
+          period_start: string
+          previous_hash: string
+          restaurant_id: string
+          sequence: number
+          totals: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          gt_perpetual: number
+          hash: string
+          id?: string
+          kind: string
+          payload_text: string
+          period_end: string
+          period_key: string
+          period_start: string
+          previous_hash: string
+          restaurant_id: string
+          sequence: number
+          totals: NonNullable<Json>
+        }
+        Update: {
+          created_at?: string
+          gt_perpetual?: number
+          hash?: string
+          id?: string
+          kind?: string
+          payload_text?: string
+          period_end?: string
+          period_key?: string
+          period_start?: string
+          previous_hash?: string
+          restaurant_id?: string
+          sequence?: number
+          totals?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pos_fiscal_closures_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pos_fiscal_corrections: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          hash: string
+          id: string
+          order_id: string
+          payload_text: string
+          previous_hash: string
+          reason: string
+          restaurant_id: string
+          sequence: number
+          session_id: string | null
+          total: number
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          hash: string
+          id?: string
+          order_id: string
+          payload_text: string
+          previous_hash: string
+          reason: string
+          restaurant_id: string
+          sequence: number
+          session_id?: string | null
+          total: number
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          hash?: string
+          id?: string
+          order_id?: string
+          payload_text?: string
+          previous_hash?: string
+          reason?: string
+          restaurant_id?: string
+          sequence?: number
+          session_id?: string | null
+          total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pos_fiscal_corrections_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pos_fiscal_corrections_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pos_fiscal_corrections_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "pos_sessions"
             referencedColumns: ["id"]
           },
         ]
@@ -1242,8 +1379,14 @@ export type Database = {
       }
       pos_integrity_heads: {
         Row: {
+          closure_hash: string
+          closure_number: number
+          correction_hash: string
+          correction_number: number
           event_hash: string
           event_number: number
+          gt_perpetual: number
+          gt_perpetual_abs: number
           legacy_last_number: number
           receipt_hash: string
           receipt_number: number
@@ -1252,8 +1395,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          closure_hash?: string
+          closure_number?: number
+          correction_hash?: string
+          correction_number?: number
           event_hash?: string
           event_number?: number
+          gt_perpetual?: number
+          gt_perpetual_abs?: number
           legacy_last_number?: number
           receipt_hash?: string
           receipt_number?: number
@@ -1261,8 +1410,14 @@ export type Database = {
           starts_at?: string
         }
         Update: {
+          closure_hash?: string
+          closure_number?: number
+          correction_hash?: string
+          correction_number?: number
           event_hash?: string
           event_number?: number
+          gt_perpetual?: number
+          gt_perpetual_abs?: number
           legacy_last_number?: number
           receipt_hash?: string
           receipt_number?: number
@@ -2980,7 +3135,19 @@ export type Database = {
         }
         Returns: undefined
       }
+      pos_close_period: {
+        Args: { _key: string; _kind: string; _restaurant: string }
+        Returns: string
+      }
       pos_integrity_snapshot: { Args: { _restaurant: string }; Returns: Json }
+      pos_issue_correction: {
+        Args: { _actor: string; _order_id: string; _reason: string }
+        Returns: Json
+      }
+      pos_run_due_closures: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       pos_session_report: {
         Args: { _counted?: number; _session_id: string }
         Returns: Json

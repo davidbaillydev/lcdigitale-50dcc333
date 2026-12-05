@@ -5,7 +5,7 @@ import { allergenLabel } from "./allergens";
 import type { Catalog } from "./catalogs";
 import type { OptionData } from "./menu-options";
 import { ticketLegalLines, vatBreakdown, vatRateLabel, type TicketLegal, type VatRow } from "./ticket-vat";
-import { shortReceiptHash } from "./pos-integrity";
+import { shortReceiptHash, POS_SOFTWARE_VERSION } from "./pos-integrity";
 import { formatDeliveryKm, kitchenDeliveryInfo } from "./kitchen-delivery";
 import type { LatLng } from "./geo";
 
@@ -317,7 +317,7 @@ export function ticketHtml(o: TicketOrder, kind: TicketKind, width: TicketWidth,
 export function receiptIntegrityLines(o: Pick<TicketOrder, "source" | "pos_fiscal_hash" | "created_at">): string[] {
   if (o.source !== "pos") return [];
   const short = shortReceiptHash(o.pos_fiscal_hash);
-  return [...(o.created_at ? [`Vente : ${new Date(o.created_at).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}`] : []), short ? `Contrôle SHA-256 : ${short}` : "Ticket antérieur au chaînage", "Caisse non certifiée — conformité non attestée"];
+  return [...(o.created_at ? [`Vente : ${new Date(o.created_at).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}`] : []), short ? `Contrôle SHA-256 : ${short}` : "Ticket antérieur au chaînage", `Logiciel ${POS_SOFTWARE_VERSION}`, "Caisse non certifiée — conformité non attestée"];
 }
 
 export function receiptTenderLines(o: Pick<TicketOrder, "pos_tender" | "pos_payments" | "pos_discount" | "currency">): string[] {

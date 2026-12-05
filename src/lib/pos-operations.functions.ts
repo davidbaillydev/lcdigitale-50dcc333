@@ -14,6 +14,13 @@ async function guard(db: any, userId: string, restaurantId: string, managerOnly 
   return { admin, manager };
 }
 const rid = z.object({ restaurantId: z.string().uuid() });
+export type CorrectionPayload = { label: string; number: number; originalNumber: number | null; at: string; reason: string; total: number; vat: { rate: number | string; ht: number; vat: number; ttc: number }[]; payments: { method: string; amount: number }[]; gtPerpetual: number; software: string };
+/** JET trace of each user opening the register (once per tab session); any POS user. */
+export const logPosAccess = createServerFn({ method:"POST" }).middleware([requireSupabaseAuth]).inputValidator((d: unknown) => rid.extend({ device: z.string().max(200).optional() }).parse(d)).handler(async ({data,context}) => {
+ const { admin, manager } = await guard(context.supabase,context.userId,data.restaurantId);
+ const { error } = await admin.rpc("pos_append_jet",{_restaurant:data.restaurantId,_type:"user_login",_actor:context.userId,_details:{role:manager?"manager":"cashier",device:data.device??null}});
+ if (error) throw new Error("Journalisation de la connexion impossible."); return { ok: true };
+});
 export const getParkedCarts = createServerFn({ method:"POST" }).middleware([requireSupabaseAuth]).inputValidator((d: unknown) => rid.parse(d)).handler(async ({data,context}) => {
   const { admin, manager } = await guard(context.supabase,context.userId,data.restaurantId);
   let query = admin.from("pos_parked_carts").select("*").eq("restaurant_id",data.restaurantId).is("recalled_at",null).order("created_at").limit(100);
@@ -46,5 +53,7 @@ export const addPosCashMovement = createServerFn({method:"POST"}).middleware([re
 export const voidPosSale = createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator((d:unknown)=>rid.extend({orderId:z.string().uuid(),requestId:z.string().uuid(),reason:z.string().trim().min(3).max(200)}).parse(d)).handler(async({data,context})=>{
  const { admin }=await guard(context.supabase,context.userId,data.restaurantId,true);
  const {error}=await admin.rpc("void_pos_sale",{_restaurant_id:data.restaurantId,_order_id:data.orderId,_user_id:context.userId,_reason:data.reason,_request_id:data.requestId});
- if(error) throw new Error("Annulation impossible : vente introuvable ou caisse déjà clôturée."); return {ok:true};
+ if(error) throw new Error("Annulation impossible : vente introuvable ou caisse déjà clôturée.");
+ const {data:c}=await admin.from("pos_fiscal_corrections").select("payload_text,hash").eq("order_id",data.orderId).maybeSingle();
+ return {ok:true,correction:c?{...(JSON.parse(c.payload_text) as CorrectionPayload),hash:c.hash as string}:null};
 });

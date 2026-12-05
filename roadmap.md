@@ -1,5 +1,6 @@
 - [x] NF525 : comparaison point par point, dossier technique et modèle d’attestation (fichiers). Mention DUPLICATA imprimée sur les réimpressions (2 tests).
-- [ ] NF525 : chantiers avant audit — tickets d’annulation négatifs, grands totaux scellés + clôtures jour/mois/exercice, archives automatiques signées, version commerciale + mode formation, connexions au JET. Attend validation du plan.
+- [x] NF525 : tickets d’annulation AN-n chaînés, GT perpétuel scellé, clôtures auto jour/mois/exercice (cron 1×/jour), archives mensuelles/annuelles signées Ed25519, version LC-CAISSE 1.0.0, connexions au JET. 115 tests caisse OK.
+- [ ] NF525 restant : mode formation, stockage externe des archives, dépôt Infocert/LNE ; annulation réelle et clôture nocturne à vérifier sur une vraie vente.
 - [x] Hiboutik : certification obtenue via Infocert (preuve d’engagement 07/2025 puis audit).
 - [x] Gestion caisse : Ventes, Impressions (tracées au JET), Z, Grands totaux, JET, Logs, Archives, Intégrité, Documentation ; écran « Réessayer » si réseau perdu.
 - [x] Caisse hors ligne (carte locale, tickets provisoires, synchro auto).
