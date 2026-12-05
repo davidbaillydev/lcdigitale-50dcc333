@@ -32,7 +32,9 @@ import { directDiscount, paymentRemaining, posMonthlyCsv, type PosPayment, type 
 import { logPosPrint } from "@/lib/pos-backoffice.functions";
 import { saveCache, loadCache, saveSlugIndex, restaurantIdForSlug, loadOutbox, saveOutbox, enqueueSale, flushOutbox, isNetworkError, nextProvisional, offlineBlocker, retrySale, type OfflineSale } from "@/lib/pos-offline";
 import { printPosLines } from "@/lib/pos-print";
-import { WifiOff, RefreshCw, Search, X, SlidersHorizontal, ShoppingBag } from "lucide-react";
+import { WifiOff, RefreshCw, Search, X, ShoppingBag, Settings2, ArrowLeft, Maximize, Minimize, Utensils, Package, Clock3, ArrowRight, Gift } from "lucide-react";
+import { PosProductTile } from "@/components/PosProductTile";
+import { ThemeToggle } from "@/lib/theme";
 import { getParkedCarts, parkPosCart, recallPosCart, addPosCashMovement, voidPosSale } from "@/lib/pos-operations.functions";
 
 export const Route = createFileRoute("/_authenticated/espace/$slug/caisse")({
@@ -67,7 +69,7 @@ function Page() {
       <Button className="min-h-12" onClick={() => void refetch()}>Réessayer</Button>
     </main>
   );
-  if (!r) return <p className="p-6 text-muted-foreground">Chargement…</p>;
+  if (!r) return <RegisterLoading />;
   if (!posEnabled(r)) return (
     <main className="mx-auto max-w-xl space-y-4 p-6">
       <h1 className="text-2xl font-semibold">Caisse comptoir</h1>
@@ -121,6 +123,12 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
   const catalog = useMemo(() => withOptions(getCatalog(restaurant), options ?? EMPTY_OPTIONS), [restaurant, options]);
   const unit = currencyUnit(currencyOf(restaurant));
   const shop: TicketShop = { currency: currencyOf(restaurant), name, address: restaurant.address, phone: restaurant.phone, slug, customDomains: restaurant.config.customDomains, catalog, optionData: options, legal: restaurant.legal };
+  const [tools, setTools] = useState(false);
+  const [loyaltyOpen, setLoyaltyOpen] = useState(false);
+  const [mobileCart, setMobileCart] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  useEffect(() => { const sync = () => setFullscreen(!!document.fullscreenElement); document.addEventListener("fullscreenchange", sync); return () => document.removeEventListener("fullscreenchange", sync); }, []);
+  const toggleFullscreen = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch { toast.error("Le plein écran n’est pas disponible sur cet appareil."); } };
   const [cat, setCat] = useState<string>("");
   const [lines, setLines] = useState<Line[]>([]);
   const [item, setItem] = useState<string | null>(null);
@@ -165,7 +173,7 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
     } catch (e) { toast.error((e as Error).message); }
   };
   const canManage = st?.canManage === true;
-  const journalControls = canManage && <><Button variant="secondary" className="min-h-12" onClick={() => setJournal(true)}><History />Journal Z</Button><Button asChild variant="secondary" className="min-h-12"><Link to="/espace/$slug/caisse/gestion" params={{ slug }}>Gestion caisse</Link></Button></>;
+  const journalControls = canManage && <><Button variant="secondary" className="min-h-12" onClick={() => {setTools(false);setJournal(true);}}><History />Journal Z</Button><Button asChild variant="secondary" className="min-h-12"><Link to="/espace/$slug/caisse/gestion" params={{ slug }}>Gestion caisse</Link></Button></>;
   const reports = <>
     <Dialog open={journal} onOpenChange={setJournal}><DialogContent className="max-h-[85dvh] overflow-y-auto"><DialogHeader><DialogTitle>Journal des clôtures Z</DialogTitle></DialogHeader>
       <Button variant="secondary" className="min-h-12" onClick={()=>exportJournal()}><Download />Exporter CSV</Button>
@@ -234,7 +242,7 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); saleLock.current = false; }
   };
 
-  if (!st) return <p className="p-6 text-muted-foreground">Chargement…</p>;
+  if (!st) return <RegisterLoading />;
 
   if (!st.session && !canManage) return <main className="mx-auto max-w-xl space-y-4 p-6"><Crumbs slug={slug} page="Caisse" /><h1 className="text-2xl">Caisse fermée</h1><p className="text-muted-foreground">Le responsable doit ouvrir la caisse avant votre premier encaissement.</p><Button asChild variant="secondary"><Link to="/espace">Mes restaurants</Link></Button></main>;
 
@@ -256,7 +264,7 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
   );
 
   return (
-    <main className="pos-register flex h-full min-h-0 flex-col">
+    <main className="pos-register flex h-full min-h-0 flex-col" data-mobile-cart={mobileCart}>
       {offline && <p role="status" className="flex items-center gap-2 bg-destructive/10 px-3 py-2 text-sm text-destructive"><WifiOff className="size-4 shrink-0" />Connexion perdue : espèces, titres restaurant et terminal CB autonome restent possibles. Tickets provisoires, envoi automatique au retour du réseau.</p>}
       <Dialog open={outboxOpen} onOpenChange={setOutboxOpen}><DialogContent className="max-h-[85dvh] overflow-y-auto"><DialogHeader><DialogTitle>Ventes hors ligne en attente</DialogTitle></DialogHeader>
         {outbox.length === 0 ? <p className="text-muted-foreground">Toutes les ventes sont synchronisées.</p> : <ul className="divide-y rounded-lg border">{outbox.map((x) => <li key={x.requestId} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3">
@@ -266,91 +274,95 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
         <Button className="min-h-12" disabled={offline || !outbox.some((x) => x.status === "pending")} onClick={() => void flush()}><RefreshCw />Synchroniser maintenant</Button>
         {outbox.some((x) => x.status === "rejected") && <p className="text-sm text-muted-foreground">Une vente refusée reste gardée sur cette tablette. Corrigez la cause (caisse clôturée, plat retiré) puis renvoyez-la, ou saisissez-la à nouveau en caisse.</p>}
       </DialogContent></Dialog>
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-3">
-        <div><p className="font-semibold">{name} — Caisse</p><p className="text-xs text-muted-foreground">Ouverte le {new Date(st.session.opened_at).toLocaleString("fr-FR")} {canManage ? ` · ${st.live?.orders ?? 0} ventes · ${euro(st.live?.total ?? 0)}` : " · Caissier"}</p></div>
-        <div className="flex flex-wrap gap-2">
-          {(offline || outbox.length > 0) && <Button variant={outbox.some((x) => x.status === "rejected") ? "destructive" : "secondary"} className="min-h-12" onClick={() => setOutboxOpen(true)}>{offline && <WifiOff />}{offline ? "Hors ligne" : "Synchronisation"} · {outbox.length} en attente</Button>}
-          <Button variant="secondary" className="min-h-12" onClick={()=>setParkOpen(true)}>En attente ({parked?.length ?? 0})</Button>
-          {canManage && <Button variant="secondary" className="min-h-12" onClick={()=>setMovement(true)}><Banknote />Mouvements</Button>}
-          <Button variant="secondary" className="min-h-12" onClick={() => { setPage(0); setTickets(true); }}><History />Tickets</Button>
-          {canManage && <Button variant="secondary" className="min-h-12" onClick={async () => { try { const fresh = await state({ data: { restaurantId } }); if (fresh.session && fresh.live) setReportTicket({ kind: "X", openedAt: fresh.session.opened_at, at: new Date().toISOString(), report: fresh.live }); else { refresh(); toast.error("La caisse est fermée."); } } catch (e) { toast.error((e as Error).message); } }}><Ticket />Ticket X</Button>}
-          {journalControls}
-          <Button asChild variant="ghost"><Link to="/espace">Retour</Link></Button>
-          {canManage && <Button variant="secondary" className="min-h-12" disabled={offline || outbox.length > 0} title={outbox.length ? "Synchronisez les ventes hors ligne avant la clôture" : undefined} onClick={() => setClosing(true)}><Lock />Clôturer</Button>}
+      <header className="pos-header">
+        <div className="flex min-w-0 items-center gap-3">
+          <Button asChild size="icon" variant="ghost" className="size-12 shrink-0" title="Mes restaurants"><Link to="/espace" aria-label="Mes restaurants"><ArrowLeft /></Link></Button>
+          {restaurant.logo_url && <img src={restaurant.logo_url} alt="" className="hidden size-11 shrink-0 rounded-lg object-contain sm:block" />}
+          <div className="min-w-0"><p className="truncate text-xs font-medium text-muted-foreground">Caisse comptoir</p><h1 className="pos-title">{name}</h1></div>
+        </div>
+        <div className="pos-header-actions">
+          <span className="pos-session"><span className={cn("size-2 rounded-full", offline ? "bg-destructive" : "bg-success")} />{offline ? "Hors ligne" : "Caisse ouverte"}</span>
+          {(offline || outbox.length > 0) && <Button variant={outbox.some((x) => x.status === "rejected") ? "destructive" : "outline"} className="min-h-12" onClick={() => setOutboxOpen(true)}><RefreshCw />{outbox.length} en attente</Button>}
+          <Button variant="outline" className="min-h-12" onClick={()=>setParkOpen(true)}><Clock3 /><span className="hidden sm:inline">En attente</span><span className="font-semibold tabular-nums">{parked?.length ?? 0}</span></Button>
+          <ThemeToggle className="size-12" />
+          <Button size="icon" variant="ghost" className="hidden size-12 sm:inline-flex" title={fullscreen ? "Quitter le plein écran" : "Plein écran"} aria-label={fullscreen ? "Quitter le plein écran" : "Plein écran"} onClick={() => void toggleFullscreen()}>{fullscreen ? <Minimize /> : <Maximize />}</Button>
+          <Button size="icon" variant="outline" className="size-12" title="Actions de caisse" aria-label="Actions de caisse" onClick={() => setTools(true)}><Settings2 /></Button>
         </div>
       </header>
+      <Dialog open={tools} onOpenChange={setTools}><DialogContent className="max-h-[85dvh] overflow-y-auto"><DialogHeader><DialogTitle>Actions de caisse</DialogTitle></DialogHeader>
+        <p className="text-sm text-muted-foreground">Ouverte le {new Date(st.session.opened_at).toLocaleString("fr-FR")}{canManage ? ` · ${st.live?.orders ?? 0} ventes · ${euro(st.live?.total ?? 0)}` : " · Caissier"}</p>
+        <div className="grid grid-cols-2 gap-3">
+          {canManage && <Button variant="secondary" className="min-h-12" onClick={()=>{setTools(false);setMovement(true);}}><Banknote />Mouvements</Button>}
+          <Button variant="secondary" className="min-h-12" onClick={() => { setTools(false); setPage(0); setTickets(true); }}><History />Tickets</Button>
+          {canManage && <Button variant="secondary" className="min-h-12" onClick={async () => { try { const fresh = await state({ data: { restaurantId } }); if (fresh.session && fresh.live) {setTools(false);setReportTicket({ kind: "X", openedAt: fresh.session.opened_at, at: new Date().toISOString(), report: fresh.live });} else { refresh(); toast.error("La caisse est fermée."); } } catch (e) { toast.error((e as Error).message); } }}><Ticket />Ticket X</Button>}
+          {journalControls}
+          <Button asChild variant="ghost"><Link to="/espace">Retour</Link></Button>
+          {canManage && <Button variant="secondary" className="min-h-12" disabled={offline || outbox.length > 0} title={outbox.length ? "Synchronisez les ventes hors ligne avant la clôture" : undefined} onClick={() => {setTools(false);setClosing(true);}}><Lock />Clôturer</Button>}
+        </div>
+      </DialogContent></Dialog>
       {failedReceipt && <div className="flex items-center justify-between gap-2 border-b border-border p-2 text-sm text-destructive"><span>Ticket n°{failedReceipt.pos_receipt_number} : impression à relancer</span><Button variant="secondary" onClick={() => reprint(failedReceipt)}><Printer />Réimprimer</Button></div>}
-      <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_420px]">
-        <section className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[176px_minmax(0,1fr)] md:grid-rows-1">
-          <nav aria-label="Catégories" className="flex gap-2 overflow-x-auto border-b border-border bg-muted/40 p-2 md:flex-col md:overflow-y-auto md:overflow-x-hidden md:border-b-0 md:border-r">
-            {catalog.categories.map((c) => { const on = !q && activeCat?.id === c.id; const n = c.items.reduce((a, it) => a + (qtyByItem[it.id] ?? 0), 0); return (
-              <button key={c.id} type="button" aria-pressed={on} onClick={() => { setSearch(""); setCat(c.id); }}
-                className={cn("relative flex min-h-14 shrink-0 items-center justify-between gap-2 rounded-xl px-4 text-left text-sm font-semibold leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-ring md:w-full md:px-3",
-                  on ? "bg-primary text-primary-foreground shadow-sm" : "bg-background text-foreground hover:bg-accent active:bg-accent")}>
-                <span className="line-clamp-2">{c.label}</span>
-                {n > 0 && <span className={cn("grid min-w-6 place-items-center rounded-full px-1.5 text-xs tabular-nums", on ? "bg-primary-foreground text-primary" : "bg-primary text-primary-foreground")}>{n}</span>}
-              </button>); })}
-          </nav>
-          <div className="flex min-h-0 flex-col">
-            <div className="flex items-center gap-3 border-b border-border p-3">
-              <div className="relative min-w-0 flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
-                <Input aria-label="Rechercher un article" placeholder="Rechercher un article…" value={search} onChange={(e) => setSearch(e.target.value)} className="h-12 rounded-xl pl-10 text-base" />
-                {search && <button type="button" aria-label="Effacer la recherche" onClick={() => setSearch("")} className="absolute right-2 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:bg-accent"><X className="size-4" /></button>}
+      <div className="pos-body grid min-h-0 flex-1">
+        <section className="pos-catalog flex min-h-0 flex-col" aria-label="Carte des articles">
+          <div className="pos-catalog-top">
+            <div className="flex min-w-0 items-center justify-between gap-3">
+              <h2 className="text-xl font-semibold">{q ? "Résultats de recherche" : activeCat?.label ?? "Carte"}<span className="ml-2 text-sm font-normal text-muted-foreground">{shown.length}</span></h2>
+              <div className="relative min-w-0 flex-1 sm:max-w-72">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                <Input aria-label="Rechercher un article" placeholder="Rechercher un article…" value={search} onChange={(e) => setSearch(e.target.value)} className="h-12 bg-card pl-10 pr-11 text-base" />
+                {search && <Button size="icon" variant="ghost" aria-label="Effacer la recherche" onClick={() => setSearch("")} className="absolute right-1 top-1/2 size-10 -translate-y-1/2"><X /></Button>}
               </div>
-              <h2 className="hidden truncate text-lg font-semibold lg:block">{q ? `${shown.length} résultat${shown.length > 1 ? "s" : ""}` : activeCat?.label}</h2>
             </div>
-            <div className="grid flex-1 auto-rows-min grid-cols-2 gap-3 overflow-y-auto p-3 sm:grid-cols-3 xl:grid-cols-4">
-              {shown.length === 0 && <p className="col-span-full p-8 text-center text-muted-foreground">{q ? "Aucun article ne correspond à cette recherche." : "Aucun article dans cette catégorie."}</p>}
-              {shown.map((it) => { const n = qtyByItem[it.id] ?? 0; const custom = (it.options?.length ?? 0) > 0 || !!it.builder; return (
-                <button type="button" key={it.id} onClick={() => tap(it.id)} aria-label={`${it.name}, ${euro(it.price)}${n ? `, ${n} dans le panier` : ""}`}
-                  className={cn("group relative flex min-h-28 flex-col overflow-hidden rounded-2xl border bg-card text-left shadow-xs transition active:scale-[.97] focus-visible:outline-2 focus-visible:outline-ring hover:border-primary/60",
-                    n ? "border-primary ring-2 ring-primary/30" : "border-border")}>
-                  {it.image && <img src={it.image} alt="" loading="lazy" className="aspect-[4/3] w-full bg-muted object-cover" />}
-                  <span className="flex flex-1 flex-col justify-between gap-2 p-3">
-                    <span className="line-clamp-2 font-semibold leading-tight">{it.name}</span>
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="text-base font-bold tabular-nums text-primary">{euro(it.price)}</span>
-                      {custom && <span className="flex items-center gap-1 text-xs text-muted-foreground"><SlidersHorizontal className="size-3.5" aria-hidden />Options</span>}
-                    </span>
-                  </span>
-                  {n > 0 && <span className="absolute right-2 top-2 grid size-8 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground shadow-md tabular-nums">{n}</span>}
-                </button>); })}
-            </div>
+            <nav aria-label="Catégories" className="pos-categories">
+              {catalog.categories.map((c) => { const on = !q && activeCat?.id === c.id; const n = c.items.reduce((a, it) => a + (qtyByItem[it.id] ?? 0), 0); return (
+                <Button key={c.id} variant="ghost" aria-pressed={on} onClick={() => { setSearch(""); setCat(c.id); }} className={cn("pos-category", on && "pos-category-active")}>
+                  <span>{c.label}</span>{n > 0 && <span className="pos-category-count">{n}</span>}
+                </Button>); })}
+            </nav>
+          </div>
+          <div className="pos-products">
+            {shown.length === 0 && <div className="col-span-full py-12 text-center"><Search className="mx-auto mb-4 size-6 text-muted-foreground" aria-hidden /><p className="font-medium">{q ? "Aucun article trouvé" : "Cette catégorie est vide"}</p>{q && <Button variant="link" className="mt-2 min-h-12" onClick={() => setSearch("")}>Effacer la recherche</Button>}</div>}
+            {shown.map((it) => <PosProductTile key={it.id} item={it} quantity={qtyByItem[it.id] ?? 0} price={euro(it.price)} onSelect={() => tap(it.id)} />)}
           </div>
         </section>
-        <aside className="flex min-h-0 flex-col border-t border-border bg-card md:border-l md:border-t-0">
-          <div className="grid grid-cols-2 gap-1 border-b border-border p-2">
-            {(["dine_in", "pickup"] as const).map((m) => <button type="button" key={m} aria-pressed={mode === m} onClick={() => setMode(m)} className={cn("min-h-12 rounded-xl text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring", mode === m ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground")}>{m === "dine_in" ? "Sur place" : "À emporter"}</button>)}
+        <aside className="pos-cart flex min-h-0 flex-col bg-card" aria-label="Commande en cours">
+          <div className="pos-mode grid grid-cols-2 gap-1">
+            {(["dine_in", "pickup"] as const).map((m) => <Button variant="ghost" key={m} aria-pressed={mode === m} onClick={() => setMode(m)} className={cn("min-h-12", mode === m ? "bg-card text-primary shadow-sm" : "text-muted-foreground")}>
+              {m === "dine_in" ? <Utensils /> : <Package />}{m === "dine_in" ? "Sur place" : "À emporter"}
+            </Button>)}
           </div>
-          <div className="flex items-baseline justify-between px-4 pt-3"><h2 className="font-semibold">Commande</h2><span className="text-sm text-muted-foreground tabular-nums">{itemCount} article{itemCount > 1 ? "s" : ""}</span></div>
-          <ul className="flex-1 space-y-2 overflow-y-auto p-3">
-            {priced.length === 0 && <li className="flex h-full min-h-40 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground"><ShoppingBag className="size-8 opacity-40" aria-hidden />Touchez un article pour démarrer la commande.</li>}
+          <div className="flex items-baseline justify-between px-5 pt-4"><h2 className="text-lg font-semibold">Commande en cours</h2><span className="text-sm text-muted-foreground tabular-nums">{itemCount} article{itemCount > 1 ? "s" : ""}</span></div>
+          <ul className="pos-cart-lines flex-1 overflow-y-auto px-5">
+            {priced.length === 0 && <li className="flex h-full min-h-32 flex-col items-center justify-center gap-3 py-6 text-center text-sm text-muted-foreground"><ShoppingBag className="size-10 text-border" aria-hidden /><span className="font-medium text-foreground">Nouvelle commande</span></li>}
             {priced.map((l) => { const detail = lineDetail(l.it, l.sel); return (
-              <li key={l.key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 rounded-xl border border-border bg-background p-3">
-                <div className="flex min-w-0 gap-3">{l.it?.image && <img src={l.it.image} alt="" className="size-12 shrink-0 rounded-lg bg-muted object-cover" />}<div className="min-w-0"><p className="font-semibold leading-tight">{l.it?.name}</p>{detail && <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{detail}</p>}</div></div>
+              <li key={l.key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-3 border-b border-border py-4">
+                <div className="flex min-w-0 gap-3">{l.it?.image && <img src={l.it.image} alt="" className="size-12 shrink-0 rounded-lg bg-muted object-cover" />}<div className="min-w-0"><p className="font-semibold leading-tight">{l.it?.name}</p>{detail && <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{detail}</p>}</div></div>
                 <span className="text-right font-bold tabular-nums">{euro(l.total)}</span>
                 <div className="col-span-2 flex items-center gap-2">
-                  <Button size="icon" variant="secondary" className="size-11 rounded-full" aria-label={`Retirer un ${l.it?.name ?? "article"}`} onClick={() => setLines((p) => p.flatMap((x) => x.key !== l.key ? [x] : x.qty > 1 ? [{ ...x, qty: x.qty - 1 }] : []))}>{l.qty > 1 ? <Minus /> : <Trash2 />}</Button>
+                  <Button size="icon" variant="secondary" className="size-11" aria-label={`Retirer un ${l.it?.name ?? "article"}`} onClick={() => setLines((p) => p.flatMap((x) => x.key !== l.key ? [x] : x.qty > 1 ? [{ ...x, qty: x.qty - 1 }] : []))}>{l.qty > 1 ? <Minus /> : <Trash2 />}</Button>
                   <span className="w-8 text-center text-lg font-bold tabular-nums">{l.qty}</span>
-                  <Button size="icon" variant="secondary" className="size-11 rounded-full" aria-label={`Ajouter un ${l.it?.name ?? "article"}`} onClick={() => setLines((p) => p.map((x) => x.key === l.key ? { ...x, qty: x.qty + 1 } : x))}><Plus /></Button>
+                  <Button size="icon" variant="secondary" className="size-11" aria-label={`Ajouter un ${l.it?.name ?? "article"}`} onClick={() => setLines((p) => p.map((x) => x.key === l.key ? { ...x, qty: x.qty + 1 } : x))}><Plus /></Button>
                 </div>
               </li>); })}
           </ul>
-          <div className="space-y-3 border-t border-border bg-muted/30 p-3">
-            {loyaltyOn && lines.length > 0 && <KioskLoyaltyField slug={slug} token={loyaltyToken} onToken={setLoyaltyToken} summary={!loyaltyCard ? "Carte introuvable" : loyaltyRed ? `Fidélité : -${euro(loyaltyRed.discount)}` : `Cagnotte : ${euro(loyaltyCard.value)}`} />}
-            <div className="flex gap-2">{canManage && <Button variant="secondary" className="min-h-12 flex-1" disabled={!lines.length} onClick={()=>setDiscountOpen(true)}>Remise{discount ? ` · ${euro(discountAmount)}` : ""}</Button>}<Button variant="secondary" className="min-h-12 flex-1" disabled={!lines.length} onClick={()=>setParkOpen(true)}>Mettre en attente</Button></div>
+          <div className="pos-cart-footer space-y-3 border-t border-border p-4">
+            {loyaltyOn && lines.length > 0 && <Button variant="outline" className="min-h-11 w-full justify-start" onClick={() => setLoyaltyOpen(true)}><Gift />{loyaltyToken ? loyaltyRed ? `Fidélité : −${euro(loyaltyRed.discount)}` : "Carte fidélité associée" : "Carte fidélité"}</Button>}
+            <div className="flex gap-2">{canManage && <Button variant="secondary" className="min-h-11 flex-1" disabled={!lines.length} onClick={()=>setDiscountOpen(true)}>Remise{discount ? ` · ${euro(discountAmount)}` : ""}</Button>}<Button variant="secondary" className="min-h-11 flex-1" disabled={!lines.length} onClick={()=>setParkOpen(true)}>Mettre en attente</Button></div>
             {(discount || loyaltyRed) && <div className="space-y-1 text-sm text-muted-foreground"><div className="flex justify-between"><span>Sous-total</span><span className="tabular-nums">{euro(subtotal)}</span></div>{discount && <div className="flex justify-between"><span>{discount.reason}</span><span className="tabular-nums">−{euro(discountAmount)}</span></div>}{loyaltyRed && <div className="flex justify-between"><span>Fidélité</span><span className="tabular-nums">−{euro(loyaltyRed.discount)}</span></div>}</div>}
             {discountError && <p className="text-sm text-destructive">{discountError}</p>}
+            <div className="flex items-baseline justify-between"><span className="text-sm text-muted-foreground">Total TTC</span><strong className="text-3xl tabular-nums">{euro(total)}</strong></div>
             <div className="flex gap-2">
               <Button variant="ghost" className="min-h-16 shrink-0" disabled={!lines.length} onClick={clearCart} aria-label="Vider"><Trash2 /></Button>
-              <Button className="min-h-16 flex-1 justify-between rounded-xl px-5 text-lg" disabled={!lines.length || !!discountError || total<=0} onClick={() => {setPayments([]);setPart("");setPay(true);}}><span>Encaisser</span><span className="text-2xl font-bold tabular-nums">{euro(total)}</span></Button>
+              <Button className="min-h-14 flex-1 justify-between px-5 text-lg" disabled={!lines.length || !!discountError || total<=0} onClick={() => {setPayments([]);setPart("");setPay(true);}}><span>Encaisser</span><ArrowRight /></Button>
             </div>
           </div>
         </aside>
       </div>
 
+      <div className="pos-mobile-switch"><Button variant={mobileCart ? "outline" : "default"} className="min-h-12 flex-1" onClick={() => setMobileCart(false)}>Carte</Button><Button variant={mobileCart ? "default" : "outline"} className="min-h-12 flex-1 justify-between" onClick={() => setMobileCart(true)}><span>Commande · {itemCount}</span><span className="tabular-nums">{euro(total)}</span></Button></div>
+
       <ItemConfigurator item={item ? catalog.itemsById[item] ?? null : null} catalog={catalog} onClose={() => setItem(null)} onAdd={(id, sel, q) => { addLine(id, sel, q); setItem(null); }} />
+
+      <Dialog open={loyaltyOpen} onOpenChange={setLoyaltyOpen}><DialogContent className="pos-loyalty-dialog max-h-[85dvh] overflow-y-auto"><DialogHeader><DialogTitle>Carte fidélité</DialogTitle></DialogHeader><KioskLoyaltyField slug={slug} token={loyaltyToken} onToken={setLoyaltyToken} summary={!loyaltyCard ? "Carte introuvable" : loyaltyRed ? `Fidélité : −${euro(loyaltyRed.discount)}` : `Cagnotte : ${euro(loyaltyCard.value)}`} /></DialogContent></Dialog>
 
       {reports}
       <Dialog open={tickets} onOpenChange={setTickets}><DialogContent className="max-h-[85dvh] overflow-y-auto"><DialogHeader><DialogTitle>Tickets de la session · {receipts?.count ?? 0}</DialogTitle></DialogHeader>
@@ -399,6 +411,10 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
       </Dialog>
     </main>
   );
+}
+
+function RegisterLoading() {
+  return <main className="space-y-6 p-6" role="status" aria-label="Chargement de la caisse"><span className="sr-only">Chargement de la caisse…</span><div className="h-14 rounded-lg bg-muted motion-safe:animate-pulse" /><div className="grid grid-cols-2 gap-4 sm:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <div key={i} className="aspect-[3/4] rounded-lg bg-muted motion-safe:animate-pulse" />)}</div></main>;
 }
 
 function ReportView({ report: r }: { report: ZReport }) {
