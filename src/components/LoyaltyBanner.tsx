@@ -1,17 +1,55 @@
 import { Wallet } from "lucide-react";
 import { featuresOf } from "@/lib/features";
 
-/** Shared public banner: the paid module must be explicitly enabled. */
+/**
+ * Shared public banner: the paid module must be explicitly enabled.
+ * Presentation only — no order, payment or loyalty data is read here.
+ */
 export function LoyaltyBanner({ enabledFeatures }: { enabledFeatures: unknown }) {
   if (!featuresOf(enabledFeatures).loyalty) return null;
 
   return (
-    <section aria-label="Fidélité LC Loyalty" className="border-y border-primary/25 bg-primary/10">
-      <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-4 sm:gap-4">
-        <Wallet aria-hidden="true" className="h-6 w-6 shrink-0 text-primary" />
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold text-primary">LC Loyalty</p>
-          <p className="mt-0.5 break-words text-base font-semibold leading-snug text-foreground sm:text-lg">Gagnez des euros à chaque commande</p>
+    <section aria-label="Fidélité LC Loyalty" className="mx-auto max-w-6xl px-4 py-4 sm:py-6">
+      <div className="relative overflow-hidden rounded-2xl border border-primary/30 bg-primary/10">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-primary/25 via-primary/5 to-transparent"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-24 right-8 h-48 w-48 rounded-full bg-primary/25 blur-3xl"
+        />
+        <div className="relative flex items-center gap-4 px-4 py-4 sm:gap-5 sm:px-6 sm:py-5">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm sm:h-12 sm:w-12">
+            <Wallet aria-hidden="true" className="h-5 w-5 sm:h-6 sm:w-6" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">LC Loyalty</p>
+            <p className="mt-1 break-words font-display text-2xl leading-none tracking-wide sm:text-3xl">
+              Gagnez des euros à chaque commande
+            </p>
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              <span className="sm:hidden">Vos points deviennent des euros.</span>
+              <span className="hidden sm:inline">Vos points deviennent des euros, utilisables à la commande suivante.</span>
+            </p>
+          </div>
+          <div aria-hidden className="hidden shrink-0 md:block">
+            <div className="w-40 -rotate-3 rounded-xl border border-primary/40 bg-background/60 p-3 shadow-sm">
+              <div className="flex items-center justify-between">
+                <span className="h-3.5 w-5 rounded-[3px] bg-primary/60" />
+                <span className="grid grid-cols-3 gap-0.5">
+                  {[0, 1, 2, 3, 4, 5].map((i) => (
+                    <span
+                      key={i}
+                      className={`h-1 w-1 rounded-[1px] ${i % 2 ? "bg-primary/40" : "bg-primary/80"}`}
+                    />
+                  ))}
+                </span>
+              </div>
+              <p className="mt-2.5 font-display text-sm tracking-[0.14em] text-primary">LC LOYALTY</p>
+              <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">carte fidélité</p>
+            </div>
+          </div>
         </div>
       </div>
     </section>
