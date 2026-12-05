@@ -428,7 +428,7 @@ function Kiosk() {
           <div className="w-full max-w-2xl">
             <PromoCodeField lines={promoLines(catalog, lines, unitPrice)} large slug={restaurant.slug} subtotal={subtotal} channel="kiosk" mode={mode} onChange={(d, code) => setPromo({ d, code })} />
           </div>
-          {loyaltyOn && <div className="w-full max-w-2xl"><KioskLoyaltyField token={loyaltyToken} onToken={setLoyaltyToken} summary={!loyaltyCard ? "Carte introuvable" : loyaltyRed ? `Cagnotte utilisée : -${euro(loyaltyRed.discount)}` : `Cagnotte : ${euro(loyaltyCard.value)} (${loyaltyCard.points} pts)`} /></div>}
+          {loyaltyOn && <div className="w-full max-w-2xl"><KioskLoyaltyField slug={restaurant.slug} token={loyaltyToken} onToken={setLoyaltyToken} summary={!loyaltyCard ? "Carte introuvable" : loyaltyRed ? `Cagnotte utilisée : -${euro(loyaltyRed.discount)}` : `Cagnotte : ${euro(loyaltyCard.value)} (${loyaltyCard.points} pts)`} /></div>}
           {promo.d && <p className="text-2xl text-primary">{promo.d.label} : -{euro(promo.d.discount)}</p>}
           {serviceFee > 0 && <p className="text-2xl">{serviceFeeLabel(restaurant.config.serviceFee)} : {euro(serviceFee)}</p>}
           <p className="text-3xl">Total : <span className="font-display text-primary">{euro(toPay)}</span></p>

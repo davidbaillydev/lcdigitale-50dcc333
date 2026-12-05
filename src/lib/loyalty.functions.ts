@@ -125,3 +125,31 @@ export const saveLoyaltySettings = createServerFn({ method: "POST" })
     if (error) throw new Error("Enregistrement impossible");
     return { ok: true };
   });
+
+/**
+ * Borne / caisse : inscription sur place d'un client sans carte (consentement explicite).
+ * Crée uniquement un NOUVEAU compte : un numéro déjà inscrit ne reçoit jamais de carte ici
+ * (sinon n'importe qui pourrait s'approprier la cagnotte d'un autre en tapant son numéro).
+ */
+export const enrollLoyaltyOnSite = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({
+    slug: z.string().min(1).max(60),
+    phone: z.string().trim().regex(/^[0-9 +().-]{8,20}$/),
+    name: z.string().trim().max(60).optional(),
+    email: z.string().trim().email().max(120).optional(),
+    consent: z.literal(true),
+  }).parse(d))
+  .handler(async ({ data }) => {
+    const key = phoneKey(data.phone);
+    if (key.length !== 9) return { status: "invalid" as const };
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { data: r } = await db.from("restaurants").select("id,enabled_features").eq("slug", data.slug).eq("active", true).maybeSingle();
+    if (!r || !featuresOf(r.enabled_features).loyalty) throw new Error("Programme de fidélité indisponible");
+    const { data: acc, error } = await db.from("loyalty_accounts")
+      .insert({ restaurant_id: r.id, phone_key: key, name: data.name || null, ...(data.email ? { email: data.email.toLowerCase() } : {}), consent_at: new Date().toISOString() })
+      .select("id").single();
+    if (error?.code === "23505") return { status: "exists" as const };
+    if (error || !acc) throw new Error("Impossible de créer la carte");
+    const { issueCard } = await import("./loyalty.server");
+    return { status: "created" as const, token: await issueCard(db, acc.id) };
+  });

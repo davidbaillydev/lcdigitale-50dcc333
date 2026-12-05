@@ -235,7 +235,7 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
             ))}
           </ul>
           <div className="space-y-2 border-t border-border p-3">
-            {loyaltyOn && lines.length > 0 && <KioskLoyaltyField token={loyaltyToken} onToken={setLoyaltyToken} summary={!loyaltyCard ? "Carte introuvable" : loyaltyRed ? `Fidélité : -${euro(loyaltyRed.discount)}` : `Cagnotte : ${euro(loyaltyCard.value)}`} />}
+            {loyaltyOn && lines.length > 0 && <KioskLoyaltyField slug={slug} token={loyaltyToken} onToken={setLoyaltyToken} summary={!loyaltyCard ? "Carte introuvable" : loyaltyRed ? `Fidélité : -${euro(loyaltyRed.discount)}` : `Cagnotte : ${euro(loyaltyCard.value)}`} />}
             <div className="flex gap-2"><Button variant="secondary" className="min-h-12 flex-1" disabled={!lines.length} onClick={()=>setDiscountOpen(true)}>Remise{discount ? ` · ${euro(discountAmount)}` : ""}</Button><Button variant="secondary" className="min-h-12 flex-1" disabled={!lines.length} onClick={()=>setParkOpen(true)}>Mettre en attente</Button></div>
             {discount && <p className="text-sm text-muted-foreground">{discount.reason} · −{euro(discountAmount)}</p>}
             {discountError && <p className="text-sm text-destructive">{discountError}</p>}

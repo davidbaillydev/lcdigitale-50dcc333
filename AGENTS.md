@@ -44,3 +44,4 @@
 - Kiosk card payments resolve the provider account per restaurant, then an optional per-kiosk reader from config.kioskReaders selected by ?borne=<id> (remembered on the device); unknown/no id falls back to the restaurant reader. Why: one physical terminal per kiosk without changing counter/QR flows.
 - Zoho commission drafts: agency-checked; dedupe via per-restaurant/month reference_number read from Zoho. Why: no duplicates.
 - POS hashes/JET are DB-atomic; exports agency-only, legacy explicit, attestation unsigned. Why: integrity is not compliance.
+- On-site loyalty enrollment (kiosk/POS, enrollLoyaltyOnSite) only creates new accounts; an already-registered phone never gets a card there. Why: typing someone's number must not hand over their balance.
