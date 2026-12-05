@@ -23,6 +23,8 @@ export async function createSignedArchive(admin: SupabaseClient<any>, restaurant
   const signed = signArchive(content);
   const { data: saved, error: saveError } = await admin.from("pos_fiscal_archives").insert({ restaurant_id: restaurantId, created_by: actor, content_text: content, hash, kind, period_key: periodKey, signature: signed.signature, signing_key_id: signed.keyId }).select("id, created_at").single();
   if (saveError || !saved) throw new Error("Conservation de l’archive impossible.");
+  const copy = await storeArchiveCopy(admin, restaurantId, saved.id as string, content, { hash, signature: signed.signature, keyId: signed.keyId, publicKeyPem: signed.publicKeyPem, kind, periodKey });
+  await admin.rpc("pos_append_jet", { _restaurant: restaurantId, _type: copy ? "archive_copied" : "archive_copy_failed", _actor: actor === SYSTEM_ACTOR ? null : actor, _details: { archiveId: saved.id, path: copy, hash } });
   return { id: saved.id as string, createdAt: saved.created_at as string, content, hash, signature: signed.signature, publicKeyPem: signed.publicKeyPem, slug: snapshot.restaurant.slug };
 }
 
@@ -48,4 +50,15 @@ export async function runPeriodicArchives(admin: SupabaseClient<any>, now = new 
     }
   }
   return { created, failures };
+}
+
+export const ARCHIVE_BUCKET = "pos-fiscal-archives";
+/** Second copy outside the database, in private storage reachable only by the server; never overwritten. Returns the path or null. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function storeArchiveCopy(admin: SupabaseClient<any>, restaurantId: string, archiveId: string, content: string, seal: { hash: string; signature: string; keyId: string; publicKeyPem: string; kind: string; periodKey: string | null }): Promise<string | null> {
+  const base = `${restaurantId}/${archiveId}`;
+  const opts = { contentType: "application/json", upsert: false } as const;
+  const a = await admin.storage.from(ARCHIVE_BUCKET).upload(`${base}.json`, new Blob([content], { type: "application/json" }), opts);
+  const b = await admin.storage.from(ARCHIVE_BUCKET).upload(`${base}.seal.json`, new Blob([JSON.stringify({ archiveId, algorithm: "Ed25519", ...seal })], { type: "application/json" }), opts);
+  return a.error || b.error ? null : `${ARCHIVE_BUCKET}/${base}.json`;
 }

@@ -58,3 +58,11 @@ export async function flushOutbox(sales: OfflineSale[], sync: Sync): Promise<{ r
   return { remaining, synced };
 }
 export const retrySale = (sales: OfflineSale[], requestId: string): OfflineSale[] => sales.map((s) => { if (s.requestId !== requestId) return s; const { error: _e, ...rest } = s; return { ...rest, status: "pending" as const }; });
+
+/** Local F-n numbering for training tickets: distinct from fiscal numbers and HL-n provisional tickets. */
+export function nextTrainingNumber(restaurantId: string, store: Pick<Storage, "getItem" | "setItem"> = localStorage): string {
+  const key = `pos-training-seq:${restaurantId}`; const n = (Number(store.getItem(key)) || 0) + 1; store.setItem(key, String(n)); return `F-${n}`;
+}
+export function trainingTicketLines(name: string, ref: string, at: string, lines: string[], totalLine: string, payLines: string[]): string[] {
+  return [name, "*** MODE FORMATION ***", `TICKET ${ref}`, new Date(at).toLocaleString("fr-FR", { timeZone: "Europe/Paris" }), "--------------------------------", ...lines, "--------------------------------", totalLine, ...payLines, "", "NE VAUT PAS TICKET DE CAISSE", "Aucune vente enregistrée"];
+}

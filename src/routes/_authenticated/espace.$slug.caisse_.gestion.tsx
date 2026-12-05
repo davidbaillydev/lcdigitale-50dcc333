@@ -236,6 +236,8 @@ function Documentation() {
     ["JET", "Le journal des événements techniques enregistre connexions, ventes, remises, ouvertures, clôtures, espèces, annulations, configuration, archives, impressions et anomalies, chaînés par SHA-256."],
     ["Archives", "Archives mensuelles et annuelles automatiques, signées Ed25519 et scellées SHA-256, en lecture seule ; l’agence peut en créer à la demande. Conservez données et justificatifs au moins 6 ans."],
     ["Version", `Logiciel ${POS_SOFTWARE_VERSION} : racine majeure LC-CAISSE 1, versions mineures 1.x.y, inscrite sur chaque ticket et document chaîné.`],
+    ["Formation", "Le mode formation (Actions de caisse) imprime des tickets F-n marqués « Mode formation — ne vaut pas ticket de caisse » : aucune vente, aucun numéro fiscal, aucun effet sur les cumuls ; début, fin et tickets sont tracés au JET."],
+    ["Copie externe", "Chaque archive est aussi copiée, avec son sceau (empreinte, signature, clé publique), dans un stockage privé distinct de la base, sans écrasement possible ; le résultat de la copie est inscrit au JET."],
     ["Intégrité", "La vérification recalcule l’intégralité des chaînes ; toute anomalie est elle-même inscrite au JET."],
   ];
   return <>

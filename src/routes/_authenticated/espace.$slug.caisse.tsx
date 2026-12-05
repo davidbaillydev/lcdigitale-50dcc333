@@ -32,10 +32,11 @@ import { directDiscount, paymentRemaining, posMonthlyCsv, type PosPayment, type 
 import { logPosPrint } from "@/lib/pos-backoffice.functions";
 import { saveCache, loadCache, saveSlugIndex, restaurantIdForSlug, loadOutbox, saveOutbox, enqueueSale, flushOutbox, isNetworkError, nextProvisional, offlineBlocker, retrySale, type OfflineSale } from "@/lib/pos-offline";
 import { printPosLines, correctionTicketLines } from "@/lib/pos-print";
-import { WifiOff, RefreshCw, Search, X, ShoppingBag, Settings2, ArrowLeft, Maximize, Minimize, Utensils, Package, Clock3, ArrowRight, Gift } from "lucide-react";
+import { GraduationCap, WifiOff, RefreshCw, Search, X, ShoppingBag, Settings2, ArrowLeft, Maximize, Minimize, Utensils, Package, Clock3, ArrowRight, Gift } from "lucide-react";
 import { PosProductTile } from "@/components/PosProductTile";
 import { ThemeToggle } from "@/lib/theme";
-import { getParkedCarts, parkPosCart, recallPosCart, addPosCashMovement, voidPosSale, logPosAccess } from "@/lib/pos-operations.functions";
+import { getParkedCarts, parkPosCart, recallPosCart, addPosCashMovement, voidPosSale, logPosAccess, logPosTraining } from "@/lib/pos-operations.functions";
+import { nextTrainingNumber, trainingTicketLines } from "@/lib/pos-offline";
 
 export const Route = createFileRoute("/_authenticated/espace/$slug/caisse")({
   head: () => ({
@@ -92,7 +93,9 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
   const { card: loyaltyCard } = useLoyaltyCard(slug, loyaltyOn, loyaltyToken);
   const park = useServerFn(parkPosCart); const recall = useServerFn(recallPosCart); const getParked = useServerFn(getParkedCarts);
   const moveCash = useServerFn(addPosCashMovement); const voidSale = useServerFn(voidPosSale);
-  const logAccess = useServerFn(logPosAccess);
+  const logAccess = useServerFn(logPosAccess); const logTraining = useServerFn(logPosTraining);
+  const [training, setTrainingState] = useState(() => typeof sessionStorage !== "undefined" && sessionStorage.getItem(`pos-training:${restaurantId}`) === "1");
+  const setTraining = async (on: boolean) => { try { await logTraining({ data: { restaurantId, kind: on ? "training_start" : "training_end" } }); } catch (e) { toast.error((e as Error).message); return; } sessionStorage.setItem(`pos-training:${restaurantId}`, on ? "1" : "0"); setTrainingState(on); toast.success(on ? "Mode formation activé : aucune vente ne sera enregistrée." : "Mode formation terminé : retour aux vraies ventes."); };
   useEffect(() => { const key = `pos-access:${restaurantId}`; if (typeof sessionStorage === "undefined" || sessionStorage.getItem(key)) return; void logAccess({ data: { restaurantId, device: navigator.userAgent.slice(0, 200) } }).then(() => sessionStorage.setItem(key, "1")).catch(() => undefined); }, [restaurantId, logAccess]);
   const loadReceipts = useServerFn(getPosReceipts);
   const loadClosures = useServerFn(getPosClosures);
@@ -218,6 +221,14 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
     try {
       requestId.current ??= crypto.randomUUID();
       const settled = payments.length ? payments : [{method,amount:total,...(method === "cash" && given ? {given:givenN} : {})}];
+      if (training) {
+        const ref = nextTrainingNumber(restaurantId); const at = new Date().toISOString();
+        void logTraining({ data: { restaurantId, kind: "training_sale", ref, total, lines: priced.length } }).catch(() => undefined);
+        clearCart(); setPay(false); setMethod("cash"); requestId.current = null;
+        toast.success(`Ticket de formation ${ref} — aucune vente enregistrée`);
+        await printPosLines(trainingTicketLines(name, ref, at, priced.map((l) => `${l.qty} x ${l.it?.name ?? l.itemId}  ${euro(l.total)}`), `TOTAL (FORMATION)  ${euro(total)}`, settled.map((p) => `${POS_TENDER_LABELS[p.method]}  ${euro(p.amount)}`)), false);
+        return;
+      }
       const saleOffline = async () => {
         const blocker = offlineBlocker({ hasDiscount: !!discount, hasLoyalty: !!loyaltyToken, sessionId: st?.session?.id });
         if (blocker) throw new Error(blocker);
@@ -276,6 +287,7 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
         <Button className="min-h-12" disabled={offline || !outbox.some((x) => x.status === "pending")} onClick={() => void flush()}><RefreshCw />Synchroniser maintenant</Button>
         {outbox.some((x) => x.status === "rejected") && <p className="text-sm text-muted-foreground">Une vente refusée reste gardée sur cette tablette. Corrigez la cause (caisse clôturée, plat retiré) puis renvoyez-la, ou saisissez-la à nouveau en caisse.</p>}
       </DialogContent></Dialog>
+      {training && <p role="status" className="bg-primary/10 px-3 py-2 text-center text-sm font-semibold text-primary">Mode formation : les encaissements sont fictifs, sans numéro fiscal ni effet sur les ventes.</p>}
       <header className="pos-header">
         <div className="flex min-w-0 items-center gap-3">
           <Button asChild size="icon" variant="ghost" className="size-12 shrink-0" title="Mes restaurants"><Link to="/espace" aria-label="Mes restaurants"><ArrowLeft /></Link></Button>
@@ -294,6 +306,7 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
       <Dialog open={tools} onOpenChange={setTools}><DialogContent className="max-h-[85dvh] overflow-y-auto"><DialogHeader><DialogTitle>Actions de caisse</DialogTitle></DialogHeader>
         <p className="text-sm text-muted-foreground">Ouverte le {new Date(st.session.opened_at).toLocaleString("fr-FR")}{canManage ? ` · ${st.live?.orders ?? 0} ventes · ${euro(st.live?.total ?? 0)}` : " · Caissier"}</p>
         <div className="grid grid-cols-2 gap-3">
+          <Button variant={training ? "default" : "secondary"} className="col-span-2 min-h-12" disabled={offline} onClick={() => { setTools(false); void setTraining(!training); }}><GraduationCap />{training ? "Quitter le mode formation" : "Mode formation"}</Button>
           {canManage && <Button variant="secondary" className="min-h-12" onClick={()=>{setTools(false);setMovement(true);}}><Banknote />Mouvements</Button>}
           <Button variant="secondary" className="min-h-12" onClick={() => { setTools(false); setPage(0); setTickets(true); }}><History />Tickets</Button>
           {canManage && <Button variant="secondary" className="min-h-12" onClick={async () => { try { const fresh = await state({ data: { restaurantId } }); if (fresh.session && fresh.live) {setTools(false);setReportTicket({ kind: "X", openedAt: fresh.session.opened_at, at: new Date().toISOString(), report: fresh.live });} else { refresh(); toast.error("La caisse est fermée."); } } catch (e) { toast.error((e as Error).message); } }}><Ticket />Ticket X</Button>}

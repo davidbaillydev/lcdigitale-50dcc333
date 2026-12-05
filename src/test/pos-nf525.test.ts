@@ -37,3 +37,27 @@ describe("NF525 chain verification", () => {
     expect(await checkPosSnapshot({ ...ok, corrections: [{ sequence: 1, previous_hash: ZERO_HASH, hash, payload_text: '{"total":-1}' }] })).toBe(false);
   });
 });
+
+import { nextTrainingNumber, trainingTicketLines } from "@/lib/pos-offline";
+describe("NF525 training mode", () => {
+  it("numbers training tickets F-n apart from fiscal tickets and marks them non-fiscal", () => {
+    const m = new Map<string, string>(); const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+    expect(nextTrainingNumber("r", store)).toBe("F-1");
+    expect(nextTrainingNumber("r", store)).toBe("F-2");
+    const lines = trainingTicketLines("Shop", "F-2", "2026-12-05T12:00:00Z", ["1 x Kebab"], "TOTAL", []);
+    expect(lines).toContain("*** MODE FORMATION ***");
+    expect(lines).toContain("NE VAUT PAS TICKET DE CAISSE");
+  });
+});
+import { storeArchiveCopy } from "@/lib/pos-archive.server";
+describe("NF525 external archive copy", () => {
+  it("writes archive and seal without overwrite and reports failure", async () => {
+    const calls: { path: string; upsert: boolean }[] = []; let fail = false;
+    const admin = { storage: { from: () => ({ upload: async (path: string, _b: Blob, o: { upsert: boolean }) => { calls.push({ path, upsert: o.upsert }); return { error: fail ? new Error("x") : null }; } }) } } as never;
+    const seal = { hash: "h", signature: "s", keyId: "k", publicKeyPem: "p", kind: "month", periodKey: "2026-11" };
+    expect(await storeArchiveCopy(admin, "r", "a", "{}", seal)).toBe("pos-fiscal-archives/r/a.json");
+    expect(calls.map((c) => c.path)).toEqual(["r/a.json", "r/a.seal.json"]);
+    expect(calls.every((c) => c.upsert === false)).toBe(true);
+    fail = true; expect(await storeArchiveCopy(admin, "r", "b", "{}", seal)).toBeNull();
+  });
+});

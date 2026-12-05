@@ -15,6 +15,12 @@ async function guard(db: any, userId: string, restaurantId: string, managerOnly 
 }
 const rid = z.object({ restaurantId: z.string().uuid() });
 export type CorrectionPayload = { label: string; number: number; originalNumber: number | null; at: string; reason: string; total: number; vat: { rate: number | string; ht: number; vat: number; ttc: number }[]; payments: { method: string; amount: number }[]; gtPerpetual: number; software: string };
+/** Training mode: never creates an order, receipt number, GT or payment; only a JET trace marked training. */
+export const logPosTraining = createServerFn({ method:"POST" }).middleware([requireSupabaseAuth]).inputValidator((d: unknown) => rid.extend({ kind: z.enum(["training_start","training_end","training_sale"]), ref: z.string().max(20).optional(), total: z.number().min(0).max(100000).optional(), lines: z.number().int().min(0).max(500).optional() }).parse(d)).handler(async ({data,context}) => {
+ const { admin } = await guard(context.supabase,context.userId,data.restaurantId);
+ const { error } = await admin.rpc("pos_append_jet",{_restaurant:data.restaurantId,_type:data.kind,_actor:context.userId,_details:{training:true,ref:data.ref??null,total:data.total??null,lines:data.lines??null}});
+ if (error) throw new Error("Journalisation du mode formation impossible."); return { ok: true };
+});
 /** JET trace of each user opening the register (once per tab session); any POS user. */
 export const logPosAccess = createServerFn({ method:"POST" }).middleware([requireSupabaseAuth]).inputValidator((d: unknown) => rid.extend({ device: z.string().max(200).optional() }).parse(d)).handler(async ({data,context}) => {
  const { admin, manager } = await guard(context.supabase,context.userId,data.restaurantId);
