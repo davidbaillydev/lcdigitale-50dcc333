@@ -21,7 +21,8 @@ import { printPosReceipt, printPosReport, type PosReportTicket } from "@/lib/pos
 import type { TicketShop } from "@/lib/ticket";
 import { getCatalog } from "@/lib/catalogs";
 import { withOptions, loadOptionData, EMPTY_OPTIONS } from "@/lib/menu-options";
-import { unitPrice, type Selections } from "@/lib/menu";
+import { unitPrice, describeSelections, type MenuItem, type Selections } from "@/lib/menu";
+const lineDetail = (it: MenuItem | undefined, sel: Selections) => it ? describeSelections(it, sel).join(" · ") : "";
 import { cn } from "@/lib/utils";
 import { KioskLoyaltyField } from "@/components/KioskLoyaltyField";
 import { useLoyaltyCard } from "@/hooks/use-loyalty-card";
@@ -31,7 +32,7 @@ import { directDiscount, paymentRemaining, posMonthlyCsv, type PosPayment, type 
 import { logPosPrint } from "@/lib/pos-backoffice.functions";
 import { saveCache, loadCache, saveSlugIndex, restaurantIdForSlug, loadOutbox, saveOutbox, enqueueSale, flushOutbox, isNetworkError, nextProvisional, offlineBlocker, retrySale, type OfflineSale } from "@/lib/pos-offline";
 import { printPosLines } from "@/lib/pos-print";
-import { WifiOff, RefreshCw } from "lucide-react";
+import { WifiOff, RefreshCw, Search, X, SlidersHorizontal, ShoppingBag } from "lucide-react";
 import { getParkedCarts, parkPosCart, recallPosCart, addPosCashMovement, voidPosSale } from "@/lib/pos-operations.functions";
 
 export const Route = createFileRoute("/_authenticated/espace/$slug/caisse")({
@@ -177,7 +178,12 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
   </>;
 
   const activeCat = catalog.categories.find((c) => c.id === cat) ?? catalog.categories[0];
+  const [search, setSearch] = useState("");
+  const q = search.trim().toLocaleLowerCase("fr");
+  const shown = q ? catalog.categories.flatMap((c) => c.items).filter((it, i, all) => all.findIndex((x) => x.id === it.id) === i && it.name.toLocaleLowerCase("fr").includes(q)) : (activeCat?.items ?? []);
   const priced = lines.map((l) => { const it = catalog.itemsById[l.itemId]; return { ...l, it, total: it ? unitPrice(it, l.sel) * l.qty : 0 }; });
+  const qtyByItem = lines.reduce<Record<string, number>>((m, l) => { m[l.itemId] = (m[l.itemId] ?? 0) + l.qty; return m; }, {});
+  const itemCount = lines.reduce((a, l) => a + l.qty, 0);
   const subtotal = Math.round(priced.reduce((a, l) => a + l.total, 0) * 100) / 100;
   let discountAmount = 0; let discountError = "";
   try { discountAmount = directDiscount(subtotal,discount); } catch(e) { discountError=(e as Error).message; }
@@ -274,44 +280,71 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
         </div>
       </header>
       {failedReceipt && <div className="flex items-center justify-between gap-2 border-b border-border p-2 text-sm text-destructive"><span>Ticket n°{failedReceipt.pos_receipt_number} : impression à relancer</span><Button variant="secondary" onClick={() => reprint(failedReceipt)}><Printer />Réimprimer</Button></div>}
-      <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[1fr_360px]">
-        <section className="flex min-h-0 flex-col">
-          <div className="flex gap-2 overflow-x-auto border-b border-border p-2">
-            {catalog.categories.map((c) => <Button key={c.id} variant={activeCat?.id === c.id ? "default" : "secondary"} className="min-h-12 shrink-0" onClick={() => setCat(c.id)}>{c.label}</Button>)}
-          </div>
-          <div className="grid flex-1 auto-rows-min grid-cols-2 gap-2 overflow-y-auto p-2 sm:grid-cols-3 lg:grid-cols-4">
-            {activeCat?.items.map((it) => (
-              <Button variant="outline" key={it.id} onClick={() => tap(it.id)} className="flex h-auto min-h-24 flex-col items-start justify-between whitespace-normal rounded-lg p-3 text-left active:scale-[.98]">
-                <span className="font-medium leading-tight">{it.name}</span><span className="text-sm text-muted-foreground">{euro(it.price)}</span>
-              </Button>
-            ))}
+      <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_420px]">
+        <section className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[176px_minmax(0,1fr)] md:grid-rows-1">
+          <nav aria-label="Catégories" className="flex gap-2 overflow-x-auto border-b border-border bg-muted/40 p-2 md:flex-col md:overflow-y-auto md:overflow-x-hidden md:border-b-0 md:border-r">
+            {catalog.categories.map((c) => { const on = !q && activeCat?.id === c.id; const n = c.items.reduce((a, it) => a + (qtyByItem[it.id] ?? 0), 0); return (
+              <button key={c.id} type="button" aria-pressed={on} onClick={() => { setSearch(""); setCat(c.id); }}
+                className={cn("relative flex min-h-14 shrink-0 items-center justify-between gap-2 rounded-xl px-4 text-left text-sm font-semibold leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-ring md:w-full md:px-3",
+                  on ? "bg-primary text-primary-foreground shadow-sm" : "bg-background text-foreground hover:bg-accent active:bg-accent")}>
+                <span className="line-clamp-2">{c.label}</span>
+                {n > 0 && <span className={cn("grid min-w-6 place-items-center rounded-full px-1.5 text-xs tabular-nums", on ? "bg-primary-foreground text-primary" : "bg-primary text-primary-foreground")}>{n}</span>}
+              </button>); })}
+          </nav>
+          <div className="flex min-h-0 flex-col">
+            <div className="flex items-center gap-3 border-b border-border p-3">
+              <div className="relative min-w-0 flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                <Input aria-label="Rechercher un article" placeholder="Rechercher un article…" value={search} onChange={(e) => setSearch(e.target.value)} className="h-12 rounded-xl pl-10 text-base" />
+                {search && <button type="button" aria-label="Effacer la recherche" onClick={() => setSearch("")} className="absolute right-2 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:bg-accent"><X className="size-4" /></button>}
+              </div>
+              <h2 className="hidden truncate text-lg font-semibold lg:block">{q ? `${shown.length} résultat${shown.length > 1 ? "s" : ""}` : activeCat?.label}</h2>
+            </div>
+            <div className="grid flex-1 auto-rows-min grid-cols-2 gap-3 overflow-y-auto p-3 sm:grid-cols-3 xl:grid-cols-4">
+              {shown.length === 0 && <p className="col-span-full p-8 text-center text-muted-foreground">{q ? "Aucun article ne correspond à cette recherche." : "Aucun article dans cette catégorie."}</p>}
+              {shown.map((it) => { const n = qtyByItem[it.id] ?? 0; const custom = (it.options?.length ?? 0) > 0 || !!it.builder; return (
+                <button type="button" key={it.id} onClick={() => tap(it.id)} aria-label={`${it.name}, ${euro(it.price)}${n ? `, ${n} dans le panier` : ""}`}
+                  className={cn("group relative flex min-h-28 flex-col overflow-hidden rounded-2xl border bg-card text-left shadow-xs transition active:scale-[.97] focus-visible:outline-2 focus-visible:outline-ring hover:border-primary/60",
+                    n ? "border-primary ring-2 ring-primary/30" : "border-border")}>
+                  {it.image && <img src={it.image} alt="" loading="lazy" className="aspect-[4/3] w-full bg-muted object-cover" />}
+                  <span className="flex flex-1 flex-col justify-between gap-2 p-3">
+                    <span className="line-clamp-2 font-semibold leading-tight">{it.name}</span>
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-base font-bold tabular-nums text-primary">{euro(it.price)}</span>
+                      {custom && <span className="flex items-center gap-1 text-xs text-muted-foreground"><SlidersHorizontal className="size-3.5" aria-hidden />Options</span>}
+                    </span>
+                  </span>
+                  {n > 0 && <span className="absolute right-2 top-2 grid size-8 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground shadow-md tabular-nums">{n}</span>}
+                </button>); })}
+            </div>
           </div>
         </section>
-        <aside className="flex min-h-0 flex-col border-t border-border md:border-l md:border-t-0">
-          <div className="flex gap-2 p-2">
-            {(["dine_in", "pickup"] as const).map((m) => <Button key={m} variant={mode === m ? "default" : "secondary"} className="min-h-12 flex-1" onClick={() => setMode(m)}>{m === "dine_in" ? "Sur place" : "À emporter"}</Button>)}
+        <aside className="flex min-h-0 flex-col border-t border-border bg-card md:border-l md:border-t-0">
+          <div className="grid grid-cols-2 gap-1 border-b border-border p-2">
+            {(["dine_in", "pickup"] as const).map((m) => <button type="button" key={m} aria-pressed={mode === m} onClick={() => setMode(m)} className={cn("min-h-12 rounded-xl text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring", mode === m ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground")}>{m === "dine_in" ? "Sur place" : "À emporter"}</button>)}
           </div>
-          <ul className="flex-1 space-y-1 overflow-y-auto p-2">
-            {priced.length === 0 && <li className="p-4 text-center text-sm text-muted-foreground">Touchez un article pour l'ajouter.</li>}
-            {priced.map((l) => (
-              <li key={l.key} className="flex items-center gap-2 rounded-lg border border-border p-2">
-                <span className="flex-1 text-sm">{l.it?.name}</span>
-                <Button size="icon" variant="secondary" aria-label="Moins" onClick={() => setLines((p) => p.flatMap((x) => x.key !== l.key ? [x] : x.qty > 1 ? [{ ...x, qty: x.qty - 1 }] : []))}><Minus /></Button>
-                <span className="w-6 text-center">{l.qty}</span>
-                <Button size="icon" variant="secondary" aria-label="Plus" onClick={() => setLines((p) => p.map((x) => x.key === l.key ? { ...x, qty: x.qty + 1 } : x))}><Plus /></Button>
-                <span className="min-w-16 shrink-0 text-right text-sm font-semibold">{euro(l.total)}</span>
-              </li>
-            ))}
+          <div className="flex items-baseline justify-between px-4 pt-3"><h2 className="font-semibold">Commande</h2><span className="text-sm text-muted-foreground tabular-nums">{itemCount} article{itemCount > 1 ? "s" : ""}</span></div>
+          <ul className="flex-1 space-y-2 overflow-y-auto p-3">
+            {priced.length === 0 && <li className="flex h-full min-h-40 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground"><ShoppingBag className="size-8 opacity-40" aria-hidden />Touchez un article pour démarrer la commande.</li>}
+            {priced.map((l) => { const detail = lineDetail(l.it, l.sel); return (
+              <li key={l.key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 rounded-xl border border-border bg-background p-3">
+                <div className="min-w-0"><p className="font-semibold leading-tight">{l.it?.name}</p>{detail && <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{detail}</p>}</div>
+                <span className="text-right font-bold tabular-nums">{euro(l.total)}</span>
+                <div className="col-span-2 flex items-center gap-2">
+                  <Button size="icon" variant="secondary" className="size-11 rounded-full" aria-label={`Retirer un ${l.it?.name ?? "article"}`} onClick={() => setLines((p) => p.flatMap((x) => x.key !== l.key ? [x] : x.qty > 1 ? [{ ...x, qty: x.qty - 1 }] : []))}>{l.qty > 1 ? <Minus /> : <Trash2 />}</Button>
+                  <span className="w-8 text-center text-lg font-bold tabular-nums">{l.qty}</span>
+                  <Button size="icon" variant="secondary" className="size-11 rounded-full" aria-label={`Ajouter un ${l.it?.name ?? "article"}`} onClick={() => setLines((p) => p.map((x) => x.key === l.key ? { ...x, qty: x.qty + 1 } : x))}><Plus /></Button>
+                </div>
+              </li>); })}
           </ul>
-          <div className="space-y-2 border-t border-border p-3">
+          <div className="space-y-3 border-t border-border bg-muted/30 p-3">
             {loyaltyOn && lines.length > 0 && <KioskLoyaltyField slug={slug} token={loyaltyToken} onToken={setLoyaltyToken} summary={!loyaltyCard ? "Carte introuvable" : loyaltyRed ? `Fidélité : -${euro(loyaltyRed.discount)}` : `Cagnotte : ${euro(loyaltyCard.value)}`} />}
             <div className="flex gap-2">{canManage && <Button variant="secondary" className="min-h-12 flex-1" disabled={!lines.length} onClick={()=>setDiscountOpen(true)}>Remise{discount ? ` · ${euro(discountAmount)}` : ""}</Button>}<Button variant="secondary" className="min-h-12 flex-1" disabled={!lines.length} onClick={()=>setParkOpen(true)}>Mettre en attente</Button></div>
-            {discount && <p className="text-sm text-muted-foreground">{discount.reason} · −{euro(discountAmount)}</p>}
+            {(discount || loyaltyRed) && <div className="space-y-1 text-sm text-muted-foreground"><div className="flex justify-between"><span>Sous-total</span><span className="tabular-nums">{euro(subtotal)}</span></div>{discount && <div className="flex justify-between"><span>{discount.reason}</span><span className="tabular-nums">−{euro(discountAmount)}</span></div>}{loyaltyRed && <div className="flex justify-between"><span>Fidélité</span><span className="tabular-nums">−{euro(loyaltyRed.discount)}</span></div>}</div>}
             {discountError && <p className="text-sm text-destructive">{discountError}</p>}
-            <div className="flex justify-between text-xl font-bold"><span>Total</span><span>{euro(total)}</span></div>
             <div className="flex gap-2">
-              <Button variant="ghost" className="min-h-14" disabled={!lines.length} onClick={clearCart} aria-label="Vider"><Trash2 /></Button>
-              <Button className="min-h-14 flex-1 text-lg" disabled={!lines.length || !!discountError || total<=0} onClick={() => {setPayments([]);setPart("");setPay(true);}}>Encaisser</Button>
+              <Button variant="ghost" className="min-h-16 shrink-0" disabled={!lines.length} onClick={clearCart} aria-label="Vider"><Trash2 /></Button>
+              <Button className="min-h-16 flex-1 justify-between rounded-xl px-5 text-lg" disabled={!lines.length || !!discountError || total<=0} onClick={() => {setPayments([]);setPart("");setPay(true);}}><span>Encaisser</span><span className="text-2xl font-bold tabular-nums">{euro(total)}</span></Button>
             </div>
           </div>
         </aside>
