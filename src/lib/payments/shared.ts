@@ -36,9 +36,19 @@ export async function assertOrdersOpen(restaurantId: string) {
 
 export async function markPaid(o: { id: string; restaurant_id: string; status: string }) {
   const db = await admin();
-  const { data: r } = await db.from("restaurants").select("config").eq("id", o.restaurant_id).maybeSingle();
+  const { data: r, error: restaurantError } = await db.from("restaurants").select("config").eq("id", o.restaurant_id).maybeSingle();
+  if (restaurantError) throw new Error(`Impossible de vérifier le restaurant avant confirmation du paiement : ${restaurantError.message}`);
+  if (!r) throw new Error("Restaurant introuvable avant confirmation du paiement");
   const next = (r?.config as { autoAccept?: boolean } | null)?.autoAccept ? "accepted" : "new";
-  await db.from("orders").update({ payment_status: "paid", status: o.status === "awaiting_payment" ? next : o.status, updated_at: new Date().toISOString() }).eq("id", o.id);
+  const { data: updated, error } = await db.from("orders")
+    .update({ payment_status: "paid", status: o.status === "awaiting_payment" ? next : o.status, updated_at: new Date().toISOString() })
+    .eq("id", o.id).select("id").maybeSingle();
+  if (error) throw new Error(`Paiement confirmé par le prestataire mais impossible de l'enregistrer : ${error.message}`);
+  if (!updated) {
+    const { data: current, error: readError } = await db.from("orders").select("payment_status").eq("id", o.id).maybeSingle();
+    if (readError) throw new Error(`Paiement à réconcilier : impossible de relire la commande : ${readError.message}`);
+    if (current?.payment_status !== "paid") throw new Error("Paiement confirmé par le prestataire mais commande non enregistrée comme payée");
+  }
   // Email de confirmation Brevo (envoyé une seule fois, seulement si la commande est acceptée)
   const { notifyNewOrder } = await import("../order-email.server");
   await notifyNewOrder(db, o.id).catch((e) => console.error(e));

@@ -35,9 +35,19 @@ async function firstOrderDiscount(db: any, r: { id: string; config: { marketing?
   const email = opts.email?.trim().toLowerCase();
   const phone = opts.phone?.replace(/\D/g, "");
   if (!email && (!phone || phone.length < 8)) return { discount: 0, code: null, label: "" };
-  const { data: past } = await db.from("orders").select("email, phone").eq("restaurant_id", r.id).eq("is_test", false).not("status", "in", "(awaiting_payment,cancelled)").limit(5000);
-  const seen = (past ?? []).some((o: { email: string | null; phone: string }) =>
-    (email && o.email?.toLowerCase() === email) || (phone && phone.length >= 8 && o.phone.replace(/\D/g, "") === phone));
+  const eligible = () => db.from("orders").eq("restaurant_id", r.id).eq("is_test", false).not("status", "in", "(awaiting_payment,cancelled)");
+  let seen = false;
+  if (email) {
+    const { data, error } = await eligible().select("id").ilike("email", email).limit(1);
+    if (error) throw new Error(`Impossible de vérifier l'offre première commande : ${error.message}`);
+    seen = !!data?.length;
+  }
+  if (!seen && phone && phone.length >= 8) {
+    const pattern = `%${phone.split("").join("%")}%`;
+    const { data, error } = await eligible().select("phone").ilike("phone", pattern);
+    if (error) throw new Error(`Impossible de vérifier l'offre première commande : ${error.message}`);
+    seen = (data ?? []).some((o: { phone: string | null }) => o.phone?.replace(/\D/g, "") === phone);
+  }
   if (seen) return { discount: 0, code: null, label: "" };
   return { discount: computeDiscount(f.kind, f.value, subtotal), code: "PREMIERE-COMMANDE", label: `Offre première commande (${discountLabel(f.kind, f.value)})` };
 }

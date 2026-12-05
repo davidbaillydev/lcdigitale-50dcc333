@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { availableSlots, isOpenNow, modeEnabled, ordersPaused, timingOf, type Restaurant } from "@/lib/shop";
 
@@ -24,7 +24,7 @@ export function useLiveRestaurant<R extends Pick<Restaurant, "id" | "config"> & 
     return () => { alive = false; supabase.removeChannel(channel); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
-  return live ? { ...restaurant, config: live.config, opening: live.opening } : restaurant;
+  return useMemo(() => live ? { ...restaurant, config: live.config, opening: live.opening } : restaurant, [live, restaurant]);
 }
 
 export function useOrdersPaused(restaurant: Pick<Restaurant, "id" | "config"> & { opening?: Restaurant["opening"] }) {

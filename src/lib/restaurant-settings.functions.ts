@@ -6,6 +6,7 @@ import { notificationSettingsSchema } from "./order-notification-roles";
 import { orderSoundSchema } from "./order-sound";
 
 import { countrySchema, currencySchema } from "./money";
+import { mergeRestaurantConfig } from "./restaurant-config-merge";
 
 const minutes = z.number().int().min(0).max(1440);
 export const settingsSchema = z.object({
@@ -76,26 +77,29 @@ export const saveRestaurantSettings = createServerFn({ method: "POST" })
     if (!s.config.modes.pickup && !s.config.modes.delivery && !s.config.modes.dine_in) throw new Error("Activez au moins un mode de commande");
     for (const ranges of Object.values(s.opening)) for (const [a, b] of ranges) if (a >= b) throw new Error("Une plage horaire a une fin avant son début");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: cur } = await supabaseAdmin.from("restaurants").select("config, delivery").eq("id", data.restaurantId).single();
-    const marketing = (cur?.config as { marketing?: unknown } | null)?.marketing;
-    const qr = (cur?.config as { qr?: unknown } | null)?.qr;
-    const reservations = (cur?.config as { reservations?: unknown } | null)?.reservations;
-    const customDomains = (cur?.config as { customDomains?: unknown } | null)?.customDomains;
+    const { data: cur, error: settingsReadError } = await supabaseAdmin.from("restaurants").select("config, delivery").eq("id", data.restaurantId).single();
+    if (settingsReadError || !cur) throw new Error("Impossible de charger les réglages actuels du restaurant");
+    const currentConfig = (cur?.config as Record<string, unknown> | null) ?? {};
     const { geoZones, origin, capacity } = (cur?.delivery as { geoZones?: unknown; origin?: unknown; capacity?: unknown } | null) ?? {};
     // L'impression est un réglage agence : un gérant ne peut pas la modifier.
     const { data: isAgency } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
-    const printing = (cur?.config as { printing?: unknown } | null)?.printing;
+    const printing = currentConfig["printing"];
     if (!isAgency && printing) s.config.printing = printing as typeof s.config.printing;
     // Voie B (borne 100 % CB) : choix fiscal réservé à l'agence.
-    if (!isAgency) { const k = (cur?.config as { kiosk?: { cardOnly?: boolean } } | null)?.kiosk; if (k) s.config.kiosk = { cardOnly: k.cardOnly === true }; else delete s.config.kiosk; }
+    if (!isAgency) { const k = (currentConfig as { kiosk?: { cardOnly?: boolean } }).kiosk; if (k) s.config.kiosk = { cardOnly: k.cardOnly === true }; else delete s.config.kiosk; }
     // Frais de service : réglage agence uniquement, conservé tel quel pour un gérant.
-    if (!isAgency) { const sf = (cur?.config as { serviceFee?: unknown } | null)?.serviceFee; if (sf) s.config.serviceFee = sf as typeof s.config.serviceFee; else delete s.config.serviceFee; }
+    if (!isAgency) { const sf = currentConfig["serviceFee"]; if (sf) s.config.serviceFee = sf as typeof s.config.serviceFee; else delete s.config.serviceFee; }
     // Caisse comptoir intégrée : activation agence uniquement (désactivée par défaut, Hiboutik reste la caisse).
-    if (!isAgency) { const p = (cur?.config as { pos?: { enabled?: boolean } } | null)?.pos; if (p) s.config.pos = { enabled: p.enabled === true }; else delete s.config.pos; }
+    if (!isAgency) { const p = (currentConfig as { pos?: { enabled?: boolean } }).pos; if (p) s.config.pos = { enabled: p.enabled === true }; else delete s.config.pos; }
     if (s.config.payments.online === false) s.config.modes.delivery = false;
     if (s.config.kiosk?.cardOnly) { s.config.payments.counter = false; s.config.payments.card_terminal = true; }
-    const { error } = await supabaseAdmin.from("restaurants").update({ opening: s.opening, delivery: { ...s.delivery, ...(geoZones ? { geoZones } : {}), ...(origin ? { origin } : {}), ...(capacity ? { capacity } : {}) } as never, config: { ...s.config, currency: s.config.currency ?? (cur?.config as { currency?: string } | null)?.currency ?? "EUR", country: s.config.country ?? (cur?.config as { country?: string } | null)?.country ?? "FR", ...((cur?.config as { paymentModules?: unknown } | null)?.paymentModules ? { paymentModules: (cur?.config as { paymentModules?: unknown }).paymentModules } : {}), ordersPaused: (cur?.config as { ordersPaused?: boolean } | null)?.ordersPaused === true, ...(marketing ? { marketing } : {}), ...(qr ? { qr } : {}), ...(reservations ? { reservations } : {}), ...(customDomains ? { customDomains } : {}), ...((cur?.config as { platformFee?: unknown } | null)?.platformFee ? { platformFee: (cur?.config as { platformFee?: unknown }).platformFee } : {}), ...((cur?.config as { notifications?: unknown } | null)?.notifications ? { notifications: (cur?.config as { notifications?: unknown }).notifications } : {}), ...((cur?.config as { upsell?: unknown } | null)?.upsell ? { upsell: (cur?.config as { upsell?: unknown }).upsell } : {}) } as never }).eq("id", data.restaurantId);
+    const mergedConfig = mergeRestaurantConfig(currentConfig, s.config);
+    mergedConfig["currency"] = s.config.currency ?? currentConfig["currency"] ?? "EUR";
+    mergedConfig["country"] = s.config.country ?? currentConfig["country"] ?? "FR";
+    mergedConfig["ordersPaused"] = currentConfig["ordersPaused"] === true;
+    const { data: saved, error } = await supabaseAdmin.from("restaurants").update({ opening: s.opening, delivery: { ...s.delivery, ...(geoZones ? { geoZones } : {}), ...(origin ? { origin } : {}), ...(capacity ? { capacity } : {}) } as never, config: mergedConfig as never }).eq("id", data.restaurantId).select("id").maybeSingle();
     if (error) throw new Error(error.message);
+    if (!saved) throw new Error("Le restaurant n'a pas été mis à jour");
     return { ok: true };
   });
 

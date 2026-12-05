@@ -20,16 +20,34 @@ type MissedOrder = {
 };
 const COLS = "id, order_number, restaurant_id, total, currency, refunded_amount, payment_method, payment_status, payment_ref, is_test, email, customer_name, restaurants(slug, name, email)";
 
-async function completeMissedOrder(db: Admin, o: MissedOrder, released: boolean) {
-  const r = o.restaurants;
-  let refunded = false;
-  if (o.payment_method === "online" && o.payment_status === "paid") {
+async function settleMissedPayment(db: Admin, o: MissedOrder): Promise<{ settled: boolean; released: boolean; refunded: boolean }> {
+  if (o.payment_status === "authorized") {
+    try {
+      const { releaseOrder } = await import("./payments/preauth");
+      if (await releaseOrder(o.id)) return { settled: true, released: true, refunded: false };
+      const { data: current, error } = await db.from("orders").select("payment_status").eq("id", o.id).limit(1);
+      if (error) throw error;
+      return { settled: current?.[0]?.payment_status === "released", released: current?.[0]?.payment_status === "released", refunded: false };
+    } catch (e) {
+      console.error("missed release", o.id, e);
+      return { settled: false, released: false, refunded: false };
+    }
+  }
+  if (o.payment_method === "online" && ["paid", "partially_refunded"].includes(o.payment_status)) {
     try {
       const { performRefund } = await import("./refunds.server");
       await performRefund(db, o, { reason: "kitchen_delay", reasonLabel: "Commande non acceptée par le restaurant dans les 5 minutes", key: `refund_${o.id}_missed`, userId: null });
-      refunded = true;
-    } catch (e) { console.error("missed refund", o.id, e); }
+      return { settled: true, released: false, refunded: true };
+    } catch (e) {
+      console.error("missed refund", o.id, e);
+      return { settled: false, released: false, refunded: false };
+    }
   }
+  return { settled: true, released: false, refunded: false };
+}
+
+async function completeMissedOrder(db: Admin, o: MissedOrder, released: boolean, refunded: boolean) {
+  const r = o.restaurants;
   const money = formatMoney(Number(o.total), currencySchema.parse(o.currency ?? "EUR"));
   const link = `${BASE}/${r.slug}/suivi/${o.id}?access=${encodeURIComponent(issueAccessToken("order", o.id))}`;
   const payLine = o.payment_method !== "online" ? "Aucun paiement n'a été encaissé." : released ? "L'empreinte bancaire est annulée : aucun montant ne sera débité." : refunded ? `Votre paiement de ${money} est remboursé automatiquement (délai bancaire de quelques jours).` : "Le remboursement de votre paiement est en cours de traitement par le restaurant.";
@@ -40,37 +58,46 @@ async function completeMissedOrder(db: Admin, o: MissedOrder, released: boolean)
   await Promise.allSettled(tasks);
 }
 
+async function claimMissedNotifications(db: Admin, orderId: string): Promise<boolean> {
+  const { data, error } = await db.from("orders").update({ missed_processed_at: new Date().toISOString() })
+    .eq("id", orderId).eq("mode", "delivery").eq("status", "cancelled")
+    .not("missed_at", "is", null).is("missed_processed_at", null).select("id");
+  if (error) throw new Error(`Impossible de finaliser la commande manquée ${orderId} : ${error.message}`);
+  return !!data?.length;
+}
+
 /** Expire toutes les commandes échues. Idempotent, y compris face au déclenchement individuel. */
 export async function expireMissedOrders(db: Admin, orderId?: string) {
   let q = db.from("orders").select("id").eq("mode", "delivery").eq("status", "new").is("missed_at", null).not("accept_deadline", "is", null).lte("accept_deadline", new Date().toISOString()).limit(50);
   if (orderId) q = q.eq("id", orderId);
-  const { data: due } = await q;
+  const { data: due, error } = await q;
+  if (error) throw new Error(`Impossible de charger les commandes échues : ${error.message}`);
   let count = 0;
   for (const { id } of due ?? []) {
-    // Empreinte CB : relâchée immédiatement, aucun débit (releaseOrder passe la commande en annulée).
-    let released = false;
-    try { const { releaseOrder } = await import("./payments/preauth"); released = await releaseOrder(id); } catch (e) { console.error("missed release", id, e); }
-    // La colonne de traitement empêche aussi le rappel déclenché en base de rejouer les alertes.
     const now = new Date().toISOString();
-    const claim = db.from("orders").update({ status: "cancelled", missed_at: now, missed_processed_at: now }).eq("id", id).eq("mode", "delivery").is("missed_at", null).is("missed_processed_at", null);
-    const { data: rows } = await (released ? claim.eq("status", "cancelled") : claim.eq("status", "new")).select(COLS);
-    const o = rows?.[0] as unknown as MissedOrder | undefined; if (!o) continue;
+    const { data: rows, error: cancelError } = await db.from("orders").update({ status: "cancelled", missed_at: now })
+      .eq("id", id).eq("mode", "delivery").eq("status", "new").is("missed_at", null).is("missed_processed_at", null).select(COLS);
+    if (cancelError) throw new Error(`Impossible d'annuler la commande échue ${id} : ${cancelError.message}`);
+    const o = rows?.[0] as unknown as MissedOrder | undefined;
+    if (!o) continue;
+    const payment = await settleMissedPayment(db, o);
+    if (!payment.settled || !await claimMissedNotifications(db, id)) continue;
     count++;
-    await completeMissedOrder(db, o, released);
+    await completeMissedOrder(db, o, payment.released, payment.refunded);
   }
   return count;
 }
 
 /** Termine le remboursement et les alertes après le changement d’état effectué par l’échéance SQL. */
 export async function finalizeExpiredOrder(db: Admin, orderId: string) {
-  let released = false;
-  try { const { releaseOrder } = await import("./payments/preauth"); released = await releaseOrder(orderId); } catch (e) { console.error("missed release", orderId, e); }
-  const { data: rows } = await db.from("orders")
-    .update({ missed_processed_at: new Date().toISOString() })
+  const { data: rows, error } = await db.from("orders").select(COLS)
     .eq("id", orderId).eq("mode", "delivery").eq("status", "cancelled")
-    .not("missed_at", "is", null).is("missed_processed_at", null).select(COLS);
+    .not("missed_at", "is", null).is("missed_processed_at", null).limit(1);
+  if (error) throw new Error(`Impossible de relire la commande manquée ${orderId} : ${error.message}`);
   const o = rows?.[0] as unknown as MissedOrder | undefined;
   if (!o) return 0;
-  await completeMissedOrder(db, o, released);
+  const payment = await settleMissedPayment(db, o);
+  if (!payment.settled || !await claimMissedNotifications(db, orderId)) return 0;
+  await completeMissedOrder(db, o, payment.released, payment.refunded);
   return 1;
 }

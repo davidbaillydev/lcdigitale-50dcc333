@@ -80,6 +80,22 @@ describe("five-minute expiry pipeline", () => {
     expect(mocks.refund).toHaveBeenCalledTimes(1);
     expect(mocks.push).toHaveBeenCalledTimes(1);
   });
+  it("ne marque pas le traitement terminé si le remboursement échoue", async () => {
+    const { db, row } = database("paid", 300);
+    row.status = "cancelled"; row.missed_at = new Date(now).toISOString();
+    mocks.refund.mockRejectedValueOnce(new Error("prestataire indisponible"));
+    expect(await finalizeExpiredOrder(db, row.id)).toBe(0);
+    expect(row.missed_processed_at).toBeNull();
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+  it("ne clôt pas les alertes si la libération de l'empreinte échoue", async () => {
+    const { db, row } = database("authorized", 300);
+    row.status = "cancelled"; row.missed_at = new Date(now).toISOString();
+    mocks.release.mockRejectedValueOnce(new Error("prestataire indisponible"));
+    expect(await finalizeExpiredOrder(db, row.id)).toBe(0);
+    expect(row.missed_processed_at).toBeNull();
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
   it("sends customer and restaurant expiry emails after cancellation", async () => {
     vi.stubEnv("BREVO_API_KEY", "test"); vi.stubEnv("LOVABLE_API_KEY", "test");
     const fetcher = vi.fn(async () => new Response("{}", { status: 200 })); vi.stubGlobal("fetch", fetcher);

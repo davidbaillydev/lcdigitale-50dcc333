@@ -8,7 +8,7 @@ import { FeatureOff } from "@/components/FeatureGate";
 import { featuresOf } from "@/lib/features";
 import { createFileRoute } from "@tanstack/react-router";
 import { computeServiceFee, serviceFeeLabel } from "@/lib/service-fee";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronLeft, CreditCard, Minus, Monitor, Plus, ShoppingBag, Trash2, UtensilsCrossed, Banknote, QrCode } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { cn } from "@/lib/utils";
@@ -96,6 +96,12 @@ function Kiosk() {
   };
   useEffect(() => { if (step === "cart") track("checkout_started", "Panier borne"); else if (step === "pay") track("checkout_started", "Choix du paiement borne"); else if (step === "welcome") resetSession(); }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
   const [mode, setMode] = useState<Mode>("dine_in");
+  const kioskModes = useMemo(() => (["dine_in", "pickup"] as const).filter((m) => restaurant.config.modes?.[m] !== false), [restaurant.config.modes]);
+  useEffect(() => {
+    if (kioskModes.includes(mode)) return;
+    if (kioskModes[0]) setMode(kioskModes[0]);
+    else if (step !== "welcome") { clear(); setStep("welcome"); }
+  }, [kioskModes, mode, step, clear]);
   const [cat, setCat] = useState(catalog.categories[0]?.id ?? "");
   const [excluded, setExcluded] = useState<string[]>([]);
   const [allergyOpen, setAllergyOpen] = useState(false);
@@ -289,7 +295,7 @@ function Kiosk() {
         </div>
       )}
       {step === "welcome" && (
-        <div role="button" tabIndex={0} {...longPress} className="relative flex touch-none flex-1 cursor-pointer flex-col items-center justify-center gap-10 overflow-hidden p-10 text-center short:gap-[2.2vh] short:px-8 short:py-[3vh]" onClick={() => { if (held.current) { held.current = false; return; } setStep("menu"); }}>
+        <div role="button" tabIndex={0} {...longPress} className="relative flex touch-none flex-1 cursor-pointer flex-col items-center justify-center gap-10 overflow-hidden p-10 text-center short:gap-[2.2vh] short:px-8 short:py-[3vh]" onClick={() => { if (held.current) { held.current = false; return; } if (!kioskModes.length) return; if (!kioskModes.includes(mode)) setMode(kioskModes[0]!); setStep("menu"); }}>
           <RestaurantBanner restaurant={restaurant} />
           <div className="absolute inset-0 bg-background/75" />
           <Button variant="ghost" {...longPress} aria-label="Configurer la borne" title="Appui long : configurer la borne" className="relative h-40 w-40 short:h-[18vh] short:w-[18vh] shrink-0 touch-none select-none p-0 hover:bg-transparent">
@@ -298,15 +304,18 @@ function Kiosk() {
           <p className="relative max-w-full break-words font-display text-8xl leading-none text-primary short:text-[8vh]">{restaurant.name}</p>
           <p className="relative text-3xl text-foreground short:text-[3.2vh]">Bienvenue !</p>
           {announce && <p className="relative max-w-4xl rounded-2xl bg-accent px-10 py-5 font-display text-4xl text-accent-foreground short:px-6 short:py-2 short:text-[3.5vh]">{announce}</p>}
-          <span className="relative animate-pulse rounded-full bg-primary px-14 py-8 font-display text-5xl text-primary-foreground short:px-10 short:py-[2vh] short:text-[5vh]">Touchez pour commander</span>
+          <span className={cn("relative rounded-full px-14 py-8 font-display text-5xl text-primary-foreground short:px-10 short:py-[2vh] short:text-[5vh]", kioskModes.length ? "animate-pulse bg-primary" : "bg-muted")}>{kioskModes.length ? "Touchez pour commander" : "Borne indisponible"}</span>
+          {!kioskModes.length && <p role="alert" className="relative text-2xl text-destructive">Aucun mode de commande sur place ou à emporter n'est activé.</p>}
           <div className="relative mt-6 grid w-full max-w-3xl grid-cols-2 gap-6 short:mt-0 short:gap-4" onClick={(e) => e.stopPropagation()}>
-            {([["dine_in", "Sur place", UtensilsCrossed], ["pickup", "À emporter", ShoppingBag]] as const).filter(([m]) => restaurant.config.modes?.[m] !== false).map(([m, label, Icon]) => (
+            {kioskModes.map((m) => {
+              const [label, Icon] = m === "dine_in" ? ["Sur place", UtensilsCrossed] as const : ["À emporter", ShoppingBag] as const;
+              return (
               <button key={m} onClick={() => { if (held.current) return; setMode(m); setStep("menu"); }}
                 className="flex flex-col items-center gap-4 rounded-2xl border-2 border-border bg-card p-10 active:border-primary active:bg-primary/15 short:flex-row short:justify-center short:gap-4 short:p-[2.5vh]">
                 <Icon className="h-20 w-20 text-primary short:h-[7vh] short:w-[7vh]" />
                 <span className="font-display text-5xl short:text-[5vh]">{label}</span>
               </button>
-            ))}
+            );})}
           </div>
         </div>
       )}
@@ -323,9 +332,11 @@ function Kiosk() {
           <div className="flex shrink-0 items-center gap-2 lg:gap-3">
             <ThemeToggle className="rounded-xl p-3 lg:p-4" />
             <div className="flex rounded-xl bg-muted p-1 text-lg font-semibold">
-              {([["dine_in", "Sur place"], ["pickup", "À emporter"]] as const).map(([m, l]) => (
+              {kioskModes.map((m) => {
+                const l = m === "dine_in" ? "Sur place" : "À emporter";
+                return (
                 <button key={m} onClick={() => setMode(m)} className={cn("whitespace-nowrap rounded-lg px-3 py-3 lg:px-5", mode === m && "bg-primary text-primary-foreground")}>{l}</button>
-              ))}
+              );})}
             </div>
           </div>
         </header>

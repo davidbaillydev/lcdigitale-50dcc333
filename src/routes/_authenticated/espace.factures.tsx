@@ -55,18 +55,32 @@ function Invoices() {
   const fetchPdp = useServerFn(getPdpStatuses);
   const staff = useStaff();
   const allowed = staff.isAgency ? null : new Set(staff.restaurants.filter((r) => r.features.facturx && managesRestaurant(r.role)).map((r) => r.id));
-  const { data: raw = [], isLoading } = useQuery({
-    queryKey: ["invoices", from, to],
+  const allowedIds = allowed ? [...allowed] : null;
+  const allowedKey = allowedIds?.join(",") ?? "agency";
+  const { data: raw = [], isLoading, error } = useQuery({
+    queryKey: ["invoices", from, to, rest, allowedKey],
     staleTime: 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase.from("restaurant_invoices").select("id, restaurant_id, number, issued_at, data, buyer_b2b, buyer_b2b_updated_at, restaurants(name)")
-        .gte("issued_at", from).lt("issued_at", new Date(new Date(to).getTime() + 864e5).toISOString()).order("issued_at", { ascending: false }).limit(2000);
-      if (error) throw error;
-      return data as unknown as Row[];
+      if (allowedIds && !allowedIds.length) return [];
+      if (rest && allowedIds && !allowedIds.includes(rest)) return [];
+      const pageSize = 1000;
+      const rows: Row[] = [];
+      for (let start = 0;; start += pageSize) {
+        let query = supabase.from("restaurant_invoices").select("id, restaurant_id, number, issued_at, data, buyer_b2b, buyer_b2b_updated_at, restaurants(name)")
+          .gte("issued_at", from).lt("issued_at", new Date(new Date(to).getTime() + 864e5).toISOString())
+          .order("issued_at", { ascending: false }).order("id").range(start, start + pageSize - 1);
+        if (allowedIds) query = query.in("restaurant_id", allowedIds);
+        if (rest) query = query.eq("restaurant_id", rest);
+        const { data, error } = await query;
+        if (error) throw error;
+        rows.push(...((data ?? []) as unknown as Row[]));
+        if (!data || data.length < pageSize) return rows;
+      }
     },
   });
-  const data = useMemo(() => (allowed ? raw.filter((r) => allowed.has(r.restaurant_id)) : raw), [raw, allowed && [...allowed].join()]);
-  const names = useMemo(() => [...new Map(data.map((r) => [r.restaurant_id, r.restaurants?.name ?? ""])).entries()], [data]);
+  const data = raw;
+  const names = useMemo(() => [...new Map(raw.map((r) => [r.restaurant_id, r.restaurants?.name ?? ""])).entries()], [raw]);
+  const restaurantChoices = staff.restaurants.filter((r) => !allowed || allowed.has(r.id)).map((r) => [r.id, r.name] as const);
   const ids = names.map(([id]) => id);
   const { data: pdp = [] } = useQuery({ queryKey: ["pdp", ids], enabled: ids.length > 0, queryFn: () => fetchPdp({ data: { restaurantIds: ids } }) });
   const download = async (r: Row) => {
@@ -101,11 +115,12 @@ function Invoices() {
         <ThemeToggle />
       </header>
       <p role="status" className="border-l-4 border-primary pl-3 text-sm text-muted-foreground">Plateforme agréée : non raccordée. Le téléchargement PDF ne vaut pas transmission fiscale B2B.</p>
+      {error && <p role="alert" className="text-sm text-destructive">Impossible de charger toutes les factures : {(error as Error).message}</p>}
       <div id="pdp-config" className="grid gap-4 md:grid-cols-2">{names.length ? names.map(([id, n]) => <PdpCard key={id} restaurantId={id} name={n} status={pdp.find((p) => p.restaurantId === id)} />) : <p className="text-sm text-muted-foreground">La configuration PDP apparaît dès qu'une facture est émise pour un établissement.</p>}</div>
       <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4">
         <label className="text-sm">Du <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="text-sm">Au <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
-        {names.length > 1 && <label className="text-sm">Établissement <select className="block min-h-10 rounded-md border border-input bg-background px-2" value={rest} onChange={(e) => setRest(e.target.value)}><option value="">Tous</option>{names.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>}
+        {restaurantChoices.length > 1 && <label className="text-sm">Établissement <select className="block min-h-10 rounded-md border border-input bg-background px-2" value={rest} onChange={(e) => setRest(e.target.value)}><option value="">Tous</option>{restaurantChoices.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>}
         <div className="ml-auto flex flex-wrap gap-2">
           <Button variant="secondary" disabled={!list.length} onClick={() => downloadCSV(`factures-${from}-${to}`, accounting())}><FileDown /> CSV</Button>
           <Button variant="secondary" disabled={!list.length} onClick={() => downloadXLSX(`factures-${from}-${to}`, { Ventes: accounting() })}><FileSpreadsheet /> Excel</Button>

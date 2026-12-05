@@ -179,15 +179,26 @@ function Kitchen({ onLock, pinEnabled }: { onLock: () => void; pinEnabled: boole
   useEffect(() => { if (!loading && !user) navigate({ to: "/connexion" }); }, [loading, user, navigate]);
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase.from("orders").select("*").eq("restaurant_id", rid ?? "").gte("created_at", startOfTodayIso()).order("slot");
-    if (error || !data) return; // coupure : on garde l'affichage actuel (instantané local)
-    const list = ((data ?? []) as unknown as Order[]).filter((o) => o.status !== "awaiting_payment");
+    const pageSize = 1000;
+    const data: unknown[] = [];
+    for (let from = 0;; from += pageSize) {
+      const { data: page, error } = await supabase.from("orders").select("*").eq("restaurant_id", rid ?? "")
+        .gte("created_at", startOfTodayIso()).order("slot").order("id").range(from, from + pageSize - 1);
+      if (error || !page) return; // coupure : on garde l'instantané local complet
+      data.push(...page);
+      if (page.length < pageSize) break;
+    }
+    const list = (data as Order[]).filter((o) => o.status !== "awaiting_payment");
     setOrders(rid ? applyOutbox(list, readOutbox(localStorage, rid)) : list);
-    const ids = (data ?? []).map((o) => o.id);
+    const ids = list.map((o) => o.id);
     if (ids.length) {
-      const { data: l } = await supabase.from("order_print_logs").select("id, order_id, kinds, status, reprint, auto, created_at").in("order_id", ids).order("created_at");
       const m: Record<string, PrintLog[]> = {};
-      (l ?? []).forEach((x) => { (m[x.order_id] ??= []).push(x as PrintLog); });
+      for (let start = 0; start < ids.length; start += 500) {
+        const { data: l, error } = await supabase.from("order_print_logs").select("id, order_id, kinds, status, reprint, auto, created_at")
+          .in("order_id", ids.slice(start, start + 500)).order("created_at");
+        if (error) return;
+        (l ?? []).forEach((x) => { (m[x.order_id] ??= []).push(x as PrintLog); });
+      }
       setLogs(m);
     }
   }, [rid]);
@@ -248,6 +259,11 @@ function Kitchen({ onLock, pinEnabled }: { onLock: () => void; pinEnabled: boole
     const ch = supabase
       .channel(`orders-kitchen-${rid}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `restaurant_id=eq.${rid}` }, (p) => {
+        if (p.eventType === "DELETE") {
+          const deletedId = (p.old as Partial<Order>).id;
+          if (deletedId) setOrders((current) => current.filter((order) => order.id !== deletedId));
+          return;
+        }
         const n = p.new as Order;
         const previousStatus = (p.old as Partial<Order>).status ?? ordersRef.current.find((x) => x.id === n.id)?.status;
         if (n.status === "accepted" && (p.eventType === "INSERT" || previousStatus !== "accepted")) autoPrint(n, "acceptance");
@@ -275,7 +291,26 @@ function Kitchen({ onLock, pinEnabled }: { onLock: () => void; pinEnabled: boole
           if (!deferred.current.has(n.id)) autoPrint(n, "arrival");
         }
         if (p.eventType === "UPDATE" && previousStatus === "pending_approval" && n.status === "new") autoPrint(n, "arrival");
-        load();
+        setOrders((current) => {
+          const next = current.filter((order) => order.id !== n.id);
+          if (n.status !== "awaiting_payment") next.push(n);
+          next.sort((a, b) => (a.slot ?? "").localeCompare(b.slot ?? "") || a.id.localeCompare(b.id));
+          return rid ? applyOutbox(next, readOutbox(localStorage, rid)) : next;
+        });
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "order_print_logs", filter: `restaurant_id=eq.${rid}` }, (p) => {
+        const log = p.new as PrintLog & { order_id: string };
+        const orderId = p.eventType === "DELETE" ? (p.old as { order_id?: string }).order_id : log.order_id;
+        if (!orderId) return;
+        setLogs((current) => {
+          const currentOrder = current[orderId] ?? [];
+          const nextOrder = p.eventType === "DELETE"
+            ? currentOrder.filter((entry) => entry.id !== (p.old as { id?: string }).id)
+            : currentOrder.some((entry) => entry.id === log.id)
+              ? currentOrder.map((entry) => entry.id === log.id ? log : entry)
+              : [...currentOrder, log];
+          return { ...current, [orderId]: nextOrder };
+        });
       })
       .subscribe((status) => {
         if (status === "SUBSCRIBED") { setLive(true); if (wasDown) { wasDown = false; void syncRef.current(); } }

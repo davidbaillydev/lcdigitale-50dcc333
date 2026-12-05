@@ -132,19 +132,6 @@ async function sendHubrise(o: Order, p: PosRow): Promise<string> {
   return String(((await res.json()) as { id?: string }).id ?? "");
 }
 
-async function sendHiboutik(o: Order, p: PosRow): Promise<string> {
-  const base = `https://${p.settings.account}.hiboutik.com/api`;
-  const auth = { Authorization: `Basic ${btoa(`${p.settings.login}:${p.credentials.apiKey}`)}` };
-  const form = (v: Record<string, string>) => new URLSearchParams(v);
-  const res = await fetch(`${base}/sales/`, { method: "POST", headers: auth, body: form({ store_id: String(p.settings.storeId), currency_code: "EUR", vendor_id: p.settings.vendorId ?? "1", customer_id: "0" }) });
-  if (!res.ok) throw new Error(`Hiboutik : ${await readError(res)}`);
-  const saleId = String(((await res.json()) as { sale_id?: number }).sale_id ?? "");
-  const summary = genericPayload(o, p.silent_sync).order;
-  const comment = [`Commande LC Digitale n° ${summary.number} (${summary.channel})`, ...summary.items.map((i) => `${i.quantity} × ${i.name} — ${i.total.toFixed(2)} €`), `Total ${summary.total.toFixed(2)} € — ${summary.payment.status === "paid" ? "PAYÉ" : "À ENCAISSER"}`, p.silent_sync ? "Synchronisation silencieuse : ne pas imprimer" : ""].filter(Boolean).join("\n");
-  await fetch(`${base}/sales/comments/`, { method: "POST", headers: auth, body: form({ sale_id: saleId, comments: comment }) }).catch(() => null);
-  return saleId;
-}
-
 /** Envoie une commande à la caisse si un connecteur est actif ; journalise le résultat. Ne lève jamais. */
 export async function syncOrderToPos(orderId: string, opts: { force?: boolean } = {}): Promise<{ status: "synced" | "error" | "skipped"; ref?: string; error?: string }> {
   const d = await db();
@@ -158,13 +145,16 @@ export async function syncOrderToPos(orderId: string, opts: { force?: boolean } 
   const p = await getPosRow(o.restaurant_id);
   if (!p || p.provider === "none") return { status: "skipped" };
   try {
-    const ref = p.provider === "hubrise" ? await sendHubrise(o, p) : p.provider === "hiboutik" ? await sendHiboutik(o, p) : String(await sendWebhook(p, genericPayload(o, p.silent_sync)) && o.id);
-    await d.from("orders").update({ pos_status: "synced", pos_ref: ref || null, pos_synced_at: new Date().toISOString(), pos_error: null }).eq("id", orderId);
+    if (p.provider === "hiboutik") throw new Error("Hiboutik : synchronisation incomplète (lignes de vente et règlements non pris en charge) ; commande non déclarée synchronisée.");
+    const ref = p.provider === "hubrise" ? await sendHubrise(o, p) : String(await sendWebhook(p, genericPayload(o, p.silent_sync)) && o.id);
+    const { error } = await d.from("orders").update({ pos_status: "synced", pos_ref: ref || null, pos_synced_at: new Date().toISOString(), pos_error: null }).eq("id", orderId);
+    if (error) throw new Error(`Vente envoyée à la caisse mais état de synchronisation non enregistré : ${error.message}`);
     return { status: "synced", ref };
   } catch (e) {
     const error = (e as Error).message.slice(0, 400);
     console.error("[pos]", orderId, error);
-    await d.from("orders").update({ pos_status: "error", pos_error: error }).eq("id", orderId);
+    const { error: logError } = await d.from("orders").update({ pos_status: "error", pos_error: error }).eq("id", orderId);
+    if (logError) console.error("[pos] failed to persist sync error", orderId, logError.message);
     return { status: "error", error };
   }
 }

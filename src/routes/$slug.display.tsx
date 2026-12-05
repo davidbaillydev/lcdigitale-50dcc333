@@ -25,7 +25,7 @@ function DisplayPage() {
   const { ecran } = Route.useSearch();
   const fetchBoard = useServerFn(getDisplayBoard);
   const visible = useVisible();
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["display-board", slug, ecran],
     queryFn: () => fetchBoard({ data: { slug, token: ecran! } }),
     enabled: !!ecran && ecran.length >= 10,
@@ -57,6 +57,14 @@ function DisplayPage() {
     seen.current = new Set(ready);
   }, [data]);
 
+  if (error) {
+    return <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-neutral-950 p-10 text-center text-white">
+      <MonitorOff className="h-14 w-14 opacity-60" />
+      <h1 className="text-4xl font-semibold">Suivi temporairement indisponible</h1>
+      <p role="alert" className="max-w-md opacity-70">Impossible de charger les commandes. Vérifiez la connexion puis réessayez.</p>
+      <button className="rounded-lg bg-white/10 px-5 py-3" onClick={() => void refetch()}>Réessayer</button>
+    </main>;
+  }
   if (!ecran || (!isLoading && !data?.available)) {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-neutral-950 p-10 text-center text-white">

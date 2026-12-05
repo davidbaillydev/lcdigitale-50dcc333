@@ -25,11 +25,22 @@ export function ConversionFunnel({ restaurantIds, names }: { restaurantIds: stri
     enabled: restaurantIds.length > 0,
     queryFn: async () => {
       const since = new Date(Date.now() - days * 86_400_000).toISOString();
-      const { data, error } = await supabase.from("cart_sessions")
+      const pageSize = 1000;
+      const fetchPage = async (from: number) => supabase.from("cart_sessions")
         .select("session_id,restaurant_id,channel,current_step,max_step,cart_items,cart_total,exit_page,traffic_source,last_active_at,created_at")
-        .in("restaurant_id", restaurantIds).gte("created_at", since).order("created_at", { ascending: false }).limit(5000);
-      if (error) throw error;
-      return data;
+        .in("restaurant_id", restaurantIds).gte("created_at", since)
+        .order("created_at", { ascending: false }).order("session_id").range(from, from + pageSize - 1);
+      const { data: first, error: firstError } = await fetchPage(0);
+      if (firstError) throw firstError;
+      const rows = [...(first ?? [])];
+      let page = first;
+      for (let from = pageSize; page?.length === pageSize; from += pageSize) {
+        const { data, error } = await fetchPage(from);
+        if (error) throw error;
+        page = data;
+        rows.push(...(data ?? []));
+      }
+      return rows;
     },
   });
 

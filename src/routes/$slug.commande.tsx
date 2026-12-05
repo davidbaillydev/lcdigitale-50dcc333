@@ -56,15 +56,21 @@ export const Route = createFileRoute("/$slug/commande")({
 
 function Checkout() {
   const euro = useMoney();
-  const { lines, subtotal, clear, restaurant, qr, track, catalog, campaignOfferId } = useCart();
+  const cart = useCart();
+  const { lines, subtotal, clear, qr, track, catalog, campaignOfferId } = cart;
   useEffect(() => { if (lines.length) track("checkout_started", "Coordonnées & mode de retrait"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const ordering = useOrderingState(cart.restaurant);
+  const restaurant = ordering.restaurant;
   const DELIVERY = restaurant.delivery;
   const navigate = useNavigate();
   const submitFn = useServerFn(createOrder);
-  const ordering = useOrderingState(restaurant);
   const [mode, setMode] = useState<"pickup" | "delivery">(modeEnabled(restaurant, "pickup") ? "pickup" : "delivery");
   const tableNo = useTable(restaurant.slug, restaurant.config.qr?.tables ?? 0);
   const table = tableNo ?? qr.room ?? (qr.self ? "self" : null);
+  useEffect(() => {
+    if (table) return;
+    if (!modeEnabled(restaurant, mode)) setMode(modeEnabled(restaurant, "pickup") ? "pickup" : "delivery");
+  }, [restaurant, mode, table]);
   const paused = ordering.paused || (!table && (ordering.onlineOff || ordering.closed));
   const onsiteTitle = qr.room ? `Room service · Chambre ${qr.room}` : qr.self && !tableNo ? "Libre-service" : `Sur place · Table ${tableNo}`;
   const onsiteText = qr.room ? "Votre commande est préparée puis livrée dans votre chambre." : qr.self || restaurant.config.qr?.tableValidation ? "Votre commande sera vérifiée par notre équipe avant d'être envoyée en cuisine." : "Votre commande part directement en cuisine et vous est servie à table.";
@@ -160,14 +166,14 @@ function Checkout() {
     setGeoBusy(true);
     navigator.geolocation.getCurrentPosition((p) => { checkPoint(p.coords.latitude, p.coords.longitude); setGeoBusy(false); }, () => { toast.error("Position refusée : saisissez votre adresse."); setGeoBusy(false); }, { enableHighAccuracy: true, timeout: 10000 });
   };
-  const fee = mode === "delivery" ? (geoZones.length ? (geo?.zone ? zoneFee(geo.zone, subtotal) : 0) : deliveryFee(restaurant, subtotal)) : 0;
+  const fee = !table && mode === "delivery" ? (geoZones.length ? (geo?.zone ? zoneFee(geo.zone, subtotal) : 0) : deliveryFee(restaurant, subtotal)) : 0;
   const discount = promo.d?.discount ?? 0;
   const cardPayment = pay === "stripe" || pay === "mollie" || pay === "lyra";
   const cardOffer = linkedOffer?.paymentMethod === "card" ? bestAutoDiscount([linkedOffer], {
     subtotal, mode: table ? "dine_in" : mode, channel: "web", now: new Date(), offerId: linkedOffer.id, paymentMethod: "card",
     lines: promoLines(catalog, lines, unitPrice), categoryIdOf: (id) => catalog.categories.find((c) => c.items.some((i) => i.id === id))?.id,
   }) : null;
-  const serviceFee = computeServiceFee(restaurant.config.serviceFee, subtotal, mode as ServiceFeeChannel);
+  const serviceFee = computeServiceFee(restaurant.config.serviceFee, subtotal, (table ? "dine_in" : mode) as ServiceFeeChannel);
   const loyaltyRed = loyaltyCard ? loyaltyRedemption(loyaltyCard.points, subtotal - discount, loyaltyCard.settings, discount) : null;
   const loyaltyDiscount = useLoyalty && loyaltyRed ? loyaltyRed.discount : 0;
   const total = Math.round((subtotal - discount - loyaltyDiscount + fee + serviceFee) * 100) / 100;

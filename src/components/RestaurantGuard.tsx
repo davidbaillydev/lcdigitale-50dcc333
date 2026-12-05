@@ -31,11 +31,12 @@ const Loading = () => <div className="flex min-h-[60dvh] items-center justify-ce
 /** Garde des pages restaurant : restaurant inconnu → refus ; rôle insuffisant → retour à l'écran cuisine. */
 export function RestaurantGuard({ level, children }: { level: Level; children: ReactNode }) {
   const { slug } = useParams({ strict: false }) as { slug?: string };
-  const { loading, user, restaurants } = useStaff();
+  const { loading, user, restaurants, error, refresh } = useStaff();
   const granted = !loading && !!user && !!slug && restaurants.some((x) => x.slug === slug);
   useEffect(() => {
     if (granted && slug) rememberLastRestaurant(slug);
   }, [granted, slug]);
+  if (error) return <div role="alert" className="mx-auto max-w-xl space-y-3 p-6 text-destructive"><p>Impossible de vérifier vos accès : {error}</p><Button variant="secondary" onClick={refresh}>Réessayer</Button></div>;
   if (loading) return <Loading />;
   if (!user) return <Navigate to="/connexion" replace />;
   const r = restaurants.find((x) => x.slug === slug);
@@ -48,7 +49,8 @@ export function RestaurantGuard({ level, children }: { level: Level; children: R
 
 /** Garde des pages multi-restaurants (factures, tableau de bord) : interdites aux comptes Cuisine seuls. */
 export function ManagerOnlyGuard({ children }: { children: ReactNode }) {
-  const { loading, user, restaurants } = useStaff();
+  const { loading, user, restaurants, error, refresh } = useStaff();
+  if (error) return <div role="alert" className="mx-auto max-w-xl space-y-3 p-6 text-destructive"><p>Impossible de vérifier vos accès : {error}</p><Button variant="secondary" onClick={refresh}>Réessayer</Button></div>;
   if (loading) return <Loading />;
   if (!user) return <Navigate to="/connexion" replace />;
   if (!restaurants.some((r) => managesRestaurant(r.role))) {

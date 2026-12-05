@@ -144,8 +144,14 @@ export async function releaseKioskOrder(db: Awaited<ReturnType<typeof admin>>, o
   const { data: o } = await db.from("orders").select("id, status, restaurants(config)").eq("id", orderId).single();
   if (!o || o.status !== "awaiting_payment") return;
   const cfg = (o.restaurants as unknown as { config: { autoAccept?: boolean } | null } | null)?.config;
-  const { data: upd } = await db.from("orders").update({ status: cfg?.autoAccept ? "accepted" : "new", updated_at: new Date().toISOString() }).eq("id", orderId).eq("status", "awaiting_payment").select("id");
-  if (!upd?.length) return;
+  const nextStatus = cfg?.autoAccept ? "accepted" : "new";
+  const { data: upd, error } = await db.from("orders").update({ status: nextStatus, updated_at: new Date().toISOString() }).eq("id", orderId).eq("status", "awaiting_payment").select("id");
+  if (error) throw new Error(`Paiement enregistré mais commande non libérée vers la cuisine : ${error.message}`);
+  if (!upd?.length) {
+    const { data: current, error: readError } = await db.from("orders").select("status").eq("id", orderId).maybeSingle();
+    if (readError) throw new Error(`Paiement enregistré mais état cuisine inconnu : ${readError.message}`);
+    if (!current || !["new", "accepted"].includes(current.status)) throw new Error("Paiement enregistré mais commande non libérée vers la cuisine");
+  }
   try { const { syncOrderToPos } = await import("../pos.server"); await syncOrderToPos(orderId); } catch (e) { console.error(e); }
 }
 
@@ -155,6 +161,40 @@ export async function kioskOrder(orderId: string) {
   if (!o || o.source !== "kiosk" || o.payment_method !== "card_terminal") throw new Error("Commande introuvable");
   if (Date.now() - new Date(o.created_at).getTime() > 30 * 60_000) throw new Error("Commande expirée");
   return { db, o };
+}
+
+async function providerPaymentStatus(o: { payment_ref: string }, t: Terminal): Promise<"paid" | "failed" | "pending"> {
+  const ref = o.payment_ref;
+  if (ref.startsWith("stripe_term:") && t.kind === "stripe") {
+    const id = ref.slice(12);
+    const pi = await stripeCall(`/payment_intents/${encodeURIComponent(id)}`, t.secret) as { status: string };
+    if (pi.status === "succeeded") return "paid";
+    if (pi.status === "canceled") return "failed";
+    const reader = await stripeCall(`/terminal/readers/${encodeURIComponent(t.reader)}`, t.secret) as { action?: { status?: string; process_payment_intent?: { payment_intent?: string | { id?: string } } } | null };
+    const current = reader.action?.process_payment_intent?.payment_intent;
+    const currentId = typeof current === "string" ? current : current?.id;
+    return currentId === id && reader.action?.status === "failed" ? "failed" : "pending";
+  }
+  if (ref.startsWith("mollie_term:") && t.kind === "mollie") {
+    const p = await mollieCall(t.key, `/payments/${encodeURIComponent(ref.slice(12))}${t.profileId && !t.live ? "?testmode=true" : ""}`) as { status: string };
+    return p.status === "paid" ? "paid" : ["failed", "canceled", "expired"].includes(p.status) ? "failed" : "pending";
+  }
+  if (t.kind === "sumup") {
+    const tx = await sumup(`/v2.1/merchants/${t.merchant}/transactions?client_transaction_id=${encodeURIComponent(ref)}`, t.apiKey) as { status?: string };
+    return tx?.status === "SUCCESSFUL" ? "paid" : tx?.status === "FAILED" || tx?.status === "CANCELLED" ? "failed" : "pending";
+  }
+  throw new Error("Référence de paiement incompatible avec le terminal configuré");
+}
+
+async function saveKioskPaymentStatus(db: Awaited<ReturnType<typeof admin>>, orderId: string, status: "paid" | "failed") {
+  const { data: updated, error } = await db.from("orders").update({ payment_status: status, updated_at: new Date().toISOString() })
+    .eq("id", orderId).eq("payment_status", "pending").select("id").maybeSingle();
+  if (error) throw new Error(`État de paiement confirmé mais impossible à enregistrer : ${error.message}`);
+  if (!updated) {
+    const { data: current, error: readError } = await db.from("orders").select("payment_status").eq("id", orderId).maybeSingle();
+    if (readError) throw new Error(`État de paiement à réconcilier : ${readError.message}`);
+    if (current?.payment_status !== status) throw new Error("État du prestataire et de la commande incohérent");
+  }
 }
 
 /** Envoie le montant de la commande borne sur le TPE Cloud du restaurant. */
@@ -201,29 +241,16 @@ export const kioskPaymentStatus = createServerFn({ method: "POST" })
     const { requireCustomerAccess } = await import("../customer-access.server");
     requireCustomerAccess("kiosk", data.orderId);
     const { db, o } = await kioskOrder(data.orderId);
-    if (o.payment_status === "paid" || o.payment_status === "failed") return { status: o.payment_status as "paid" | "failed" };
+    if (o.payment_status === "paid") { await releaseKioskOrder(db, o.id); return { status: "paid" as const }; }
+    if (o.payment_status === "failed") return { status: "failed" as const };
     if (!o.payment_ref) return { status: "pending" as const };
     const t = await terminalForRestaurant(o.restaurant_id, data.kioskId);
-    if (!t) return { status: "failed" as const };
-    let next: "paid" | "failed" | "pending" = "pending";
+    if (!t) throw new Error("Terminal indisponible : paiement non réconcilié");
+    let next: "paid" | "failed" | "pending";
     try {
-      if (o.payment_ref.startsWith("stripe_term:") && t.kind === "stripe") {
-        const pi = await stripeCall(`/payment_intents/${o.payment_ref.slice(12)}`, t.secret) as { status: string };
-        if (pi.status === "succeeded") next = "paid";
-        else if (pi.status === "canceled") next = "failed";
-        else {
-          const rd = await stripeCall(`/terminal/readers/${encodeURIComponent(t.reader)}`, t.secret) as { action?: { status?: string } | null };
-          if (rd.action?.status === "failed") next = "failed";
-        }
-      } else if (o.payment_ref.startsWith("mollie_term:") && t.kind === "mollie") {
-        const p = await mollieCall(t.key, `/payments/${o.payment_ref.slice(12)}${t.profileId && !t.live ? "?testmode=true" : ""}`) as { status: string };
-        next = p.status === "paid" ? "paid" : ["failed", "canceled", "expired"].includes(p.status) ? "failed" : "pending";
-      } else if (t.kind === "sumup") {
-        const tx = await sumup(`/v2.1/merchants/${t.merchant}/transactions?client_transaction_id=${encodeURIComponent(o.payment_ref)}`, t.apiKey) as { status?: string };
-        next = tx?.status === "SUCCESSFUL" ? "paid" : tx?.status === "FAILED" || tx?.status === "CANCELLED" ? "failed" : "pending";
-      }
+      next = await providerPaymentStatus(o, t);
     } catch { return { status: "pending" as const }; } // transaction pas encore créée
-    if (next !== "pending") await db.from("orders").update({ payment_status: next, updated_at: new Date().toISOString() }).eq("id", o.id).eq("payment_status", "pending");
+    if (next !== "pending") await saveKioskPaymentStatus(db, o.id, next);
     if (next === "paid") await releaseKioskOrder(db, o.id);
     return { status: next };
   });
@@ -253,11 +280,13 @@ export const cancelKioskPayment = createServerFn({ method: "POST" })
         const tx = await sumup(`/v2.1/merchants/${t.merchant}/transactions?client_transaction_id=${encodeURIComponent(o.payment_ref)}`, t.apiKey) as { status?: string };
         if (tx?.status === "PENDING") await sumup(`/v0.1/merchants/${t.merchant}/readers/${t.reader}/terminate`, t.apiKey, { method: "POST" });
       }
-    } catch { /* déjà terminé */ }
-    // Un paiement validé juste avant l'annulation reste payé
-    const { data: cur } = await db.from("orders").select("payment_status").eq("id", o.id).single();
-    if (cur?.payment_status === "paid") { await releaseKioskOrder(db, o.id); return { status: "paid" as const }; }
-    await db.from("orders").update({ payment_status: "failed" }).eq("id", o.id).eq("payment_status", "pending");
+    } catch { /* L'état sera déterminé par la lecture qui suit. */ }
+    if (!t) return { status: "pending" as const };
+    let state: "paid" | "failed" | "pending";
+    try { state = await providerPaymentStatus(o, t); } catch { return { status: "pending" as const }; }
+    if (state === "pending") return { status: "pending" as const };
+    await saveKioskPaymentStatus(db, o.id, state);
+    if (state === "paid") { await releaseKioskOrder(db, o.id); return { status: "paid" as const }; }
     return { status: "failed" as const };
   });
 

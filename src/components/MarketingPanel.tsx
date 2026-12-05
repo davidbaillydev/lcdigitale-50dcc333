@@ -11,9 +11,9 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { AutoDiscountsEditor } from "@/components/AutoDiscountsEditor";
 import type { AutoDiscount } from "@/lib/promo";
+import { promoDateIso, promoInputDate } from "@/lib/promo-dates";
 
 const blank = { categories: [] as string[], items: [] as string[], code: "", kind: "percent" as "percent" | "fixed", value: 10, min_order: 0, starts: "", ends: "", active: true };
-const toLocal = (iso: string | null) => (iso ? iso.slice(0, 10) : "");
 
 export function MarketingPanel({ restaurantId, marketing, onSaved }: { restaurantId: string; marketing?: Marketing | undefined; onSaved?: () => void }) {
   const save = useServerFn(saveMarketing);
@@ -45,11 +45,11 @@ export function MarketingPanel({ restaurantId, marketing, onSaved }: { restauran
   const submitPromo = async () => {
     try {
       await savePc({ data: { restaurantId, id: editId, code: f.code, kind: f.kind, value: Number(f.value), min_order: Number(f.min_order),
-        starts_at: f.starts ? new Date(`${f.starts}T00:00:00`).toISOString() : null, ends_at: f.ends ? new Date(`${f.ends}T23:59:59`).toISOString() : null, active: f.active, ...(agency ? { scope: { categories: f.categories, items: f.items } } : {}) } });
+        starts_at: f.starts ? promoDateIso(f.starts) : null, ends_at: f.ends ? promoDateIso(f.ends, true) : null, active: f.active, ...(agency ? { scope: { categories: f.categories, items: f.items } } : {}) } });
       toast.success(editId ? "Code modifié" : "Code créé"); setF(blank); setEditId(undefined); refetch();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Erreur"); }
   };
-  const edit = (p: PromoCode) => { setEditId(p.id); setF({ code: p.code, kind: p.kind, value: Number(p.value), min_order: Number(p.min_order), starts: toLocal(p.starts_at), ends: toLocal(p.ends_at), active: p.active, categories: p.scope?.categories ?? [], items: p.scope?.items ?? [] }); };
+  const edit = (p: PromoCode) => { setEditId(p.id); setF({ code: p.code, kind: p.kind, value: Number(p.value), min_order: Number(p.min_order), starts: promoInputDate(p.starts_at), ends: promoInputDate(p.ends_at), active: p.active, categories: p.scope?.categories ?? [], items: p.scope?.items ?? [] }); };
   const toggle = async (p: PromoCode) => {
     await savePc({ data: { restaurantId, id: p.id, code: p.code, kind: p.kind, value: Number(p.value), min_order: Number(p.min_order), starts_at: p.starts_at ? new Date(p.starts_at).toISOString() : null, ends_at: p.ends_at ? new Date(p.ends_at).toISOString() : null, active: !p.active } });
     refetch();

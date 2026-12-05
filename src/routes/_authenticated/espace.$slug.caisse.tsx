@@ -76,7 +76,7 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
   const moveCash = useServerFn(addPosCashMovement); const voidSale = useServerFn(voidPosSale);
   const loadReceipts = useServerFn(getPosReceipts);
   const loadClosures = useServerFn(getPosClosures);
-  const { data: st } = useQuery({ queryKey: ["pos-state", restaurantId], queryFn: () => state({ data: { restaurantId } }), refetchInterval: 15000 });
+  const { data: st, error: stateError, isLoading: stateLoading } = useQuery({ queryKey: ["pos-state", restaurantId], queryFn: () => state({ data: { restaurantId } }), refetchInterval: 15000 });
   const { data: options } = useQuery({ queryKey: ["pos-options", restaurantId], queryFn: () => loadOptionData(supabase, restaurantId) });
   const catalog = useMemo(() => withOptions(getCatalog(restaurant), options ?? EMPTY_OPTIONS), [restaurant, options]);
   const unit = currencyUnit(currencyOf(restaurant));
@@ -174,6 +174,8 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
 
   if (!st) return <p className="p-6 text-muted-foreground">Chargement…</p>;
 
+  if (stateError) return <main className="mx-auto max-w-xl space-y-4 p-6"><Crumbs slug={slug} page="Caisse" /><h1 className="text-2xl">Caisse indisponible</h1><p role="alert" className="text-destructive">Impossible de charger l'état de la caisse : {(stateError as Error).message}</p><Button variant="secondary" onClick={() => void qc.invalidateQueries({ queryKey: ["pos-state", restaurantId] })}>Réessayer</Button></main>;
+  if (stateLoading || !st) return <p className="p-6 text-muted-foreground">Chargement de la caisse…</p>;
   if (!st.session && !canManage) return <main className="mx-auto max-w-xl space-y-4 p-6"><Crumbs slug={slug} page="Caisse" /><h1 className="text-2xl">Caisse fermée</h1><p className="text-muted-foreground">Le responsable doit ouvrir la caisse avant votre premier encaissement.</p><Button asChild variant="secondary"><Link to="/espace">Mes restaurants</Link></Button></main>;
 
   if (!st.session) return (

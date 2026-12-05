@@ -3,13 +3,14 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { featuresOf } from "./features";
 import { toDisplayBoard, type DisplayOrder } from "./display-board";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 async function sha256(v: string) {
   const { createHash } = await import("crypto");
   return createHash("sha256").update(v).digest("hex");
 }
 
-async function requireManagerWithDisplay(supabase: any, userId: string, restaurantId: string) {
+async function requireManagerWithDisplay(supabase: SupabaseClient, userId: string, restaurantId: string) {
   const { data: ok } = await supabase.rpc("is_restaurant_manager", { _user_id: userId, _restaurant_id: restaurantId });
   if (!ok) throw new Error("Accès refusé");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -66,13 +67,16 @@ export const getDisplayBoard = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ slug: z.string().min(1).max(60), token: z.string().min(10).max(100) }).parse(d))
   .handler(async ({ data }): Promise<DisplayBoard> => {
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-    const { data: r } = await db.from("restaurants").select("id,name,logo_url,brand,enabled_features").eq("slug", data.slug).eq("active", true).maybeSingle();
+    const { data: r, error: restaurantError } = await db.from("restaurants").select("id,name,logo_url,brand,enabled_features").eq("slug", data.slug).eq("active", true).maybeSingle();
+    if (restaurantError) throw new Error(`Impossible de charger le restaurant : ${restaurantError.message}`);
     if (!r || !featuresOf(r.enabled_features).display) return { available: false };
-    const { data: screen } = await db.from("display_screens").select("theme,promo_text").eq("restaurant_id", r.id)
+    const { data: screen, error: screenError } = await db.from("display_screens").select("theme,promo_text").eq("restaurant_id", r.id)
       .eq("token_hash", await sha256(data.token)).is("revoked_at", null).maybeSingle();
+    if (screenError) throw new Error(`Impossible de vérifier l'écran : ${screenError.message}`);
     if (!screen) return { available: false };
     const since = new Date(Date.now() - 12 * 3600_000).toISOString();
-    const { data: rows } = await db.from("orders").select("order_number,status,mode,is_test")
+    const { data: rows, error: ordersError } = await db.from("orders").select("order_number,status,mode,is_test")
       .eq("restaurant_id", r.id).in("status", ["accepted", "ready"]).gte("created_at", since).limit(200);
+    if (ordersError) throw new Error(`Impossible de charger les commandes : ${ordersError.message}`);
     return { available: true, name: r.name, logo: r.logo_url, brand: (r.brand ?? null) as { primary?: string; accent?: string } | null, theme: screen.theme, promo: screen.promo_text, orders: toDisplayBoard(rows ?? []) };
   });
