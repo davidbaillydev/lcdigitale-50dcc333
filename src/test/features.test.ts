@@ -26,6 +26,14 @@ describe("modules d'abonnement", () => {
     expect(featuresOf({ livraison: false }).livraison).toBe(false);
   });
 
+  it("n'autorise la fidélité publique que lorsque LC Loyalty est explicitement activé", () => {
+    expect(featuresOf({ loyalty: true }).loyalty).toBe(true);
+    expect(featuresOf({ loyalty: false }).loyalty).toBe(false);
+    expect(featuresOf({ display: true }).loyalty).toBe(false);
+    expect(featuresOf(null).loyalty).toBe(false);
+    expect(featuresOf({ loyalty: "true" }).loyalty).toBe(false);
+  });
+
   it("ne liste en opt-in strict que des modules existants", () => {
     for (const k of OPT_IN_FEATURES) expect(FEATURES.some(([x]) => x === k), k).toBe(true);
   });

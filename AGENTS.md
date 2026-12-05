@@ -33,6 +33,7 @@
 - Invoice transmission stays disabled pending provider and compliance validation; PDFs alone are not fiscal compliance.
 - Settings share themed navigation with mounted hidden sections and scoped save actions. Why: changing themes retains drafts without implying a global save.
 - Read subdirectory AGENTS.md before edits; they contain scoped rules.
+- Public home and checkout share LoyaltyBanner, gated by featuresOf(...).loyalty. Why: one branded presentation and strict module opt-in across both pages, including empty carts and embeds.
 - Kiosk licensing uses separate agency-only RLS records and server-validated annual billing snapshots; manual invoice tracking never confirms payments or gates kiosk access. Why: protect operations and financial separation.
 - Menu structure templates are agency-published detached snapshots; managers map imported items explicitly, inline size/extra groups remain draft-only until saveMenu. Why: reuse formats across restaurants without live links, source assets or unintended option-table writes.
 - The public directory reuses existing restaurant data and professional entry routes; presentation/search stay client-side and never infer opening status from an active listing. Why: redesigns must not invent availability or change access permissions.

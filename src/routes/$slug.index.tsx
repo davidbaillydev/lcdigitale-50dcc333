@@ -8,6 +8,7 @@ import { ensureRestaurant } from "@/lib/restaurant-query";
 import { type MenuItem , fromPrice } from "@/lib/menu";
 import { ItemDialog } from "@/components/ItemDialog";
 import { SiteHeader } from "@/components/SiteHeader";
+import { LoyaltyBanner } from "@/components/LoyaltyBanner";
 import { VapiVoiceWidget } from "@/components/VapiVoiceWidget";
 import { LegalFooter } from "@/components/LegalFooter";
 import { useConsent } from "@/lib/consent";
@@ -89,6 +90,8 @@ function MenuPage() {
           </div>
         </div>
       </section>
+
+      <LoyaltyBanner enabledFeatures={restaurant.enabled_features} />
 
       <nav className="sticky top-[61px] z-30 border-b-2 border-primary/40 bg-background/95 shadow-md backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5">
