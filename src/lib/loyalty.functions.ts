@@ -20,9 +20,11 @@ export const enrollLoyalty = createServerFn({ method: "POST" })
     if (o.is_test) throw new Error("Commande de test : pas de carte fidélité");
     const key = phoneKey(o.phone ?? "");
     if (key.length !== 9) throw new Error("Numéro de téléphone requis pour la carte fidélité");
+    // Crée uniquement un NOUVEAU compte : saisir le numéro d'un autre client ne donne jamais accès à sa cagnotte.
     const { data: acc, error } = await db.from("loyalty_accounts")
-      .upsert({ restaurant_id: o.restaurant_id, phone_key: key, name: o.first_name ?? o.customer_name, ...(o.email ? { email: o.email } : {}), consent_at: new Date().toISOString() }, { onConflict: "restaurant_id,phone_key" })
+      .insert({ restaurant_id: o.restaurant_id, phone_key: key, name: o.first_name ?? o.customer_name, ...(o.email ? { email: o.email } : {}), consent_at: new Date().toISOString() })
       .select("id").single();
+    if (error?.code === "23505") throw new Error("Une carte existe déjà pour ce numéro : utilisez « Retrouver ma carte » pour la recevoir par e-mail.");
     if (error || !acc) throw new Error("Impossible de créer la carte");
     const t = await issueCard(db, acc.id);
     if (!o.loyalty_account_id) await db.from("orders").update({ loyalty_account_id: acc.id }).eq("id", o.id).is("loyalty_account_id", null);
@@ -89,6 +91,11 @@ export const adjustLoyalty = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ restaurantId: z.string().uuid(), accountId: z.string().uuid(), points: z.number().int().min(-100000).max(100000).refine((n) => n !== 0), note: z.string().trim().min(3).max(200) }).parse(d))
   .handler(async ({ data, context }) => {
     const db = await requireManager(context.supabase, context.userId, data.restaurantId);
+    if (data.points > 0) {
+      // Créditer des points revient à offrir de l'argent : réservé à l'agence (un gérant peut seulement retirer).
+      const { data: agency } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+      if (!agency) throw new Error("Seule l'agence peut créditer des points ; un responsable peut uniquement en retirer.");
+    }
     const { data: acc } = await db.from("loyalty_accounts").select("id").eq("id", data.accountId).eq("restaurant_id", data.restaurantId).maybeSingle();
     if (!acc) throw new Error("Compte introuvable");
     const { error } = await db.rpc("loyalty_apply", { _account: acc.id, _order: null as unknown as string, _kind: "adjust", _points: data.points, _ref: crypto.randomUUID(), _note: data.note, _actor: context.userId });

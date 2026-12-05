@@ -115,6 +115,9 @@ export const saveMarketing = createServerFn({ method: "POST" })
     const previousRules = ((r?.config as { marketing?: { autoDiscounts?: { id: string; campaignOnly?: boolean; scope?: unknown }[] } } | null)?.marketing?.autoDiscounts ?? []);
     const campaignRules = previousRules.filter((a) => a.campaignOnly);
     if (!(await isAgency(context.supabase, context.userId))) {
+      // Même plafond que les codes promo gérant : 50 % ou la moitié du minimum de commande en euros.
+      const f = m.firstOrder;
+      if (f.enabled && ((f.kind === "percent" && f.value > 50) || (f.kind === "fixed" && f.value * 2 > f.minOrder))) throw new Error("Offre de premier achat limitée à 50 % (ou la moitié du minimum en euros) ; contactez l'agence pour une offre plus forte");
       // Le ciblage par catégorie/article reste réservé à l'agence : un gérant conserve le ciblage existant.
       m.autoDiscounts = (m.autoDiscounts ?? []).map((a) => ({ ...a, scope: (previousRules.find((p) => p.id === a.id)?.scope ?? null) as typeof a.scope }));
     }

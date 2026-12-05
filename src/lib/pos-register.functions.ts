@@ -117,6 +117,11 @@ export const createPosOrder = createServerFn({ method: "POST" })
     });
     const subtotal = Math.round(items.reduce((a, i) => a + i.total, 0) * 100) / 100;
     const manualDiscount = directDiscount(subtotal, data.discount);
+    if (manualDiscount * 2 > subtotal) {
+      // Au-delà de 50 % du ticket, la remise manuelle est réservée à l'agence.
+      const { data: agency } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+      if (!agency) throw new Error("Remise manuelle limitée à 50 % du ticket ; contactez l'agence pour une remise plus forte.");
+    }
     const { resolveLoyalty } = await import("./loyalty.server");
     const loyalty = await resolveLoyalty(admin, r as never, data.loyalty_card, subtotal - manualDiscount, 0);
     const discount = Math.round((manualDiscount + loyalty.loyalty_discount) * 100) / 100;
