@@ -154,6 +154,48 @@ export type Database = {
           },
         ]
       }
+      display_screens: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          promo_text: string
+          restaurant_id: string
+          revoked_at: string | null
+          theme: string
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          promo_text?: string
+          restaurant_id: string
+          revoked_at?: string | null
+          theme?: string
+          token_hash: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          promo_text?: string
+          restaurant_id?: string
+          revoked_at?: string | null
+          theme?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "display_screens_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       kiosk_activation_audit: {
         Row: {
           active: boolean

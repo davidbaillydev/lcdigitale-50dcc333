@@ -72,6 +72,7 @@ export function RestaurantNav({ slug, className }: { slug: string; className?: s
     { to: "/espace/$slug/reglages", label: "Réglages", show: mgr },
     { to: "/espace/$slug/livraison", label: "Livraison", show: mgr && f.livraison },
     { to: "/espace/$slug/qr", label: "QR codes", show: mgr && f.qrcode },
+    { to: "/espace/$slug/ecrans", label: "Écrans de suivi", show: mgr && f.display },
     { to: "/espace/$slug/clients", label: "Clients", show: mgr },
     { to: "/espace/$slug/statistiques", label: "Statistiques", show: mgr },
     { to: "/espace/$slug/equipe", label: "Équipe", show: r.role === "agency" },

@@ -9,6 +9,7 @@ export const FEATURES = [
   ["pos_sync", "Intégration API caisse", "Synchronisation avec le logiciel de caisse."],
   ["pos", "Caisse comptoir (POS)", "Écran d'encaissement tactile, espèces, CB, titres restaurant et clôture Z."],
   ["borne_cash_payment", "Espèces sur la borne", "Autoriser le paiement au comptoir depuis la borne."],
+  ["display", "LC Display — Écran de suivi", "Écran public des numéros de commande en préparation et prêts."],
   ["embed", "Bouton pour site web", "Bouton de commande à intégrer sur le site ou la page Facebook du restaurant."],
 ] as const;
 
@@ -16,7 +17,7 @@ export type FeatureKey = (typeof FEATURES)[number][0];
 export type Features = Record<FeatureKey, boolean>;
 
 /** Modules à opt-in strict : jamais actifs tant que l'agence ne les a pas explicitement allumés. */
-export const OPT_IN_FEATURES = ["pos"] as const satisfies readonly FeatureKey[];
+export const OPT_IN_FEATURES = ["pos", "display"] as const satisfies readonly FeatureKey[];
 
 /** Toute clé absente est considérée active, sauf les modules d'opt-in strict qui exigent `true`. */
 export function featuresOf(raw: unknown): Features {

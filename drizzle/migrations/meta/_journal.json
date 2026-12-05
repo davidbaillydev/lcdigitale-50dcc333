@@ -470,6 +470,13 @@
       "when": 1796460758636,
       "tag": "0066_secure_reservations_atomic_no_show",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796467734301,
+      "tag": "0067_create_display_screens",
+      "breakpoints": true
     }
   ]
 }

@@ -26,6 +26,7 @@ import { Route as SlugCommandeRouteImport } from './routes/$slug.commande'
 import { Route as SlugConfidentialiteRouteImport } from './routes/$slug.confidentialite'
 import { Route as SlugCookiesRouteImport } from './routes/$slug.cookies'
 import { Route as SlugCuisineRouteImport } from './routes/$slug.cuisine'
+import { Route as SlugDisplayRouteImport } from './routes/$slug.display'
 import { Route as SlugMentionsLegalesRouteImport } from './routes/$slug.mentions-legales'
 import { Route as SlugReserverRouteImport } from './routes/$slug.reserver'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
@@ -59,6 +60,7 @@ import { Route as AuthenticatedEspaceSlugIndexRouteImport } from './routes/_auth
 import { Route as AuthenticatedEspaceSlugCaisseRouteImport } from './routes/_authenticated/espace.$slug.caisse'
 import { Route as AuthenticatedEspaceSlugCarteRouteImport } from './routes/_authenticated/espace.$slug.carte'
 import { Route as AuthenticatedEspaceSlugClientsRouteImport } from './routes/_authenticated/espace.$slug.clients'
+import { Route as AuthenticatedEspaceSlugEcransRouteImport } from './routes/_authenticated/espace.$slug.ecrans'
 import { Route as AuthenticatedEspaceSlugEquipeRouteImport } from './routes/_authenticated/espace.$slug.equipe'
 import { Route as AuthenticatedEspaceSlugLivraisonRouteImport } from './routes/_authenticated/espace.$slug.livraison'
 import { Route as AuthenticatedEspaceSlugQrRouteImport } from './routes/_authenticated/espace.$slug.qr'
@@ -156,6 +158,11 @@ const SlugCookiesRoute = SlugCookiesRouteImport.update({
 const SlugCuisineRoute = SlugCuisineRouteImport.update({
   id: '/cuisine',
   path: '/cuisine',
+  getParentRoute: () => SlugRoute,
+} as any)
+const SlugDisplayRoute = SlugDisplayRouteImport.update({
+  id: '/display',
+  path: '/display',
   getParentRoute: () => SlugRoute,
 } as any)
 const SlugMentionsLegalesRoute = SlugMentionsLegalesRouteImport.update({
@@ -340,6 +347,12 @@ const AuthenticatedEspaceSlugClientsRoute =
     path: '/espace/$slug/clients',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedEspaceSlugEcransRoute =
+  AuthenticatedEspaceSlugEcransRouteImport.update({
+    id: '/espace/$slug/ecrans',
+    path: '/espace/$slug/ecrans',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedEspaceSlugEquipeRoute =
   AuthenticatedEspaceSlugEquipeRouteImport.update({
     id: '/espace/$slug/equipe',
@@ -440,6 +453,7 @@ export interface FileRoutesByFullPath {
   '/$slug/confidentialite': typeof SlugConfidentialiteRoute
   '/$slug/cookies': typeof SlugCookiesRoute
   '/$slug/cuisine': typeof SlugCuisineRoute
+  '/$slug/display': typeof SlugDisplayRoute
   '/$slug/mentions-legales': typeof SlugMentionsLegalesRoute
   '/$slug/reserver': typeof SlugReserverRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
@@ -473,6 +487,7 @@ export interface FileRoutesByFullPath {
   '/espace/$slug/caisse': typeof AuthenticatedEspaceSlugCaisseRoute
   '/espace/$slug/carte': typeof AuthenticatedEspaceSlugCarteRoute
   '/espace/$slug/clients': typeof AuthenticatedEspaceSlugClientsRoute
+  '/espace/$slug/ecrans': typeof AuthenticatedEspaceSlugEcransRoute
   '/espace/$slug/equipe': typeof AuthenticatedEspaceSlugEquipeRoute
   '/espace/$slug/livraison': typeof AuthenticatedEspaceSlugLivraisonRoute
   '/espace/$slug/qr': typeof AuthenticatedEspaceSlugQrRoute
@@ -504,6 +519,7 @@ export interface FileRoutesByTo {
   '/$slug/confidentialite': typeof SlugConfidentialiteRoute
   '/$slug/cookies': typeof SlugCookiesRoute
   '/$slug/cuisine': typeof SlugCuisineRoute
+  '/$slug/display': typeof SlugDisplayRoute
   '/$slug/mentions-legales': typeof SlugMentionsLegalesRoute
   '/$slug/reserver': typeof SlugReserverRoute
   '/api/menu-photo-generate': typeof ApiMenuPhotoGenerateRoute
@@ -536,6 +552,7 @@ export interface FileRoutesByTo {
   '/espace/$slug/caisse': typeof AuthenticatedEspaceSlugCaisseRoute
   '/espace/$slug/carte': typeof AuthenticatedEspaceSlugCarteRoute
   '/espace/$slug/clients': typeof AuthenticatedEspaceSlugClientsRoute
+  '/espace/$slug/ecrans': typeof AuthenticatedEspaceSlugEcransRoute
   '/espace/$slug/equipe': typeof AuthenticatedEspaceSlugEquipeRoute
   '/espace/$slug/livraison': typeof AuthenticatedEspaceSlugLivraisonRoute
   '/espace/$slug/qr': typeof AuthenticatedEspaceSlugQrRoute
@@ -570,6 +587,7 @@ export interface FileRoutesById {
   '/$slug/confidentialite': typeof SlugConfidentialiteRoute
   '/$slug/cookies': typeof SlugCookiesRoute
   '/$slug/cuisine': typeof SlugCuisineRoute
+  '/$slug/display': typeof SlugDisplayRoute
   '/$slug/mentions-legales': typeof SlugMentionsLegalesRoute
   '/$slug/reserver': typeof SlugReserverRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
@@ -603,6 +621,7 @@ export interface FileRoutesById {
   '/_authenticated/espace/$slug/caisse': typeof AuthenticatedEspaceSlugCaisseRoute
   '/_authenticated/espace/$slug/carte': typeof AuthenticatedEspaceSlugCarteRoute
   '/_authenticated/espace/$slug/clients': typeof AuthenticatedEspaceSlugClientsRoute
+  '/_authenticated/espace/$slug/ecrans': typeof AuthenticatedEspaceSlugEcransRoute
   '/_authenticated/espace/$slug/equipe': typeof AuthenticatedEspaceSlugEquipeRoute
   '/_authenticated/espace/$slug/livraison': typeof AuthenticatedEspaceSlugLivraisonRoute
   '/_authenticated/espace/$slug/qr': typeof AuthenticatedEspaceSlugQrRoute
@@ -637,6 +656,7 @@ export interface FileRouteTypes {
     | '/$slug/confidentialite'
     | '/$slug/cookies'
     | '/$slug/cuisine'
+    | '/$slug/display'
     | '/$slug/mentions-legales'
     | '/$slug/reserver'
     | '/admin'
@@ -670,6 +690,7 @@ export interface FileRouteTypes {
     | '/espace/$slug/caisse'
     | '/espace/$slug/carte'
     | '/espace/$slug/clients'
+    | '/espace/$slug/ecrans'
     | '/espace/$slug/equipe'
     | '/espace/$slug/livraison'
     | '/espace/$slug/qr'
@@ -701,6 +722,7 @@ export interface FileRouteTypes {
     | '/$slug/confidentialite'
     | '/$slug/cookies'
     | '/$slug/cuisine'
+    | '/$slug/display'
     | '/$slug/mentions-legales'
     | '/$slug/reserver'
     | '/api/menu-photo-generate'
@@ -733,6 +755,7 @@ export interface FileRouteTypes {
     | '/espace/$slug/caisse'
     | '/espace/$slug/carte'
     | '/espace/$slug/clients'
+    | '/espace/$slug/ecrans'
     | '/espace/$slug/equipe'
     | '/espace/$slug/livraison'
     | '/espace/$slug/qr'
@@ -766,6 +789,7 @@ export interface FileRouteTypes {
     | '/$slug/confidentialite'
     | '/$slug/cookies'
     | '/$slug/cuisine'
+    | '/$slug/display'
     | '/$slug/mentions-legales'
     | '/$slug/reserver'
     | '/_authenticated/admin'
@@ -799,6 +823,7 @@ export interface FileRouteTypes {
     | '/_authenticated/espace/$slug/caisse'
     | '/_authenticated/espace/$slug/carte'
     | '/_authenticated/espace/$slug/clients'
+    | '/_authenticated/espace/$slug/ecrans'
     | '/_authenticated/espace/$slug/equipe'
     | '/_authenticated/espace/$slug/livraison'
     | '/_authenticated/espace/$slug/qr'
@@ -965,6 +990,13 @@ declare module '@tanstack/react-router' {
       path: '/cuisine'
       fullPath: '/$slug/cuisine'
       preLoaderRoute: typeof SlugCuisineRouteImport
+      parentRoute: typeof SlugRoute
+    }
+    '/$slug/display': {
+      id: '/$slug/display'
+      path: '/display'
+      fullPath: '/$slug/display'
+      preLoaderRoute: typeof SlugDisplayRouteImport
       parentRoute: typeof SlugRoute
     }
     '/$slug/mentions-legales': {
@@ -1198,6 +1230,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedEspaceSlugClientsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/espace/$slug/ecrans': {
+      id: '/_authenticated/espace/$slug/ecrans'
+      path: '/espace/$slug/ecrans'
+      fullPath: '/espace/$slug/ecrans'
+      preLoaderRoute: typeof AuthenticatedEspaceSlugEcransRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/espace/$slug/equipe': {
       id: '/_authenticated/espace/$slug/equipe'
       path: '/espace/$slug/equipe'
@@ -1343,6 +1382,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEspaceSlugCaisseRoute: typeof AuthenticatedEspaceSlugCaisseRoute
   AuthenticatedEspaceSlugCarteRoute: typeof AuthenticatedEspaceSlugCarteRoute
   AuthenticatedEspaceSlugClientsRoute: typeof AuthenticatedEspaceSlugClientsRoute
+  AuthenticatedEspaceSlugEcransRoute: typeof AuthenticatedEspaceSlugEcransRoute
   AuthenticatedEspaceSlugEquipeRoute: typeof AuthenticatedEspaceSlugEquipeRoute
   AuthenticatedEspaceSlugLivraisonRoute: typeof AuthenticatedEspaceSlugLivraisonRoute
   AuthenticatedEspaceSlugQrRoute: typeof AuthenticatedEspaceSlugQrRoute
@@ -1360,6 +1400,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedEspaceSlugCaisseRoute: AuthenticatedEspaceSlugCaisseRoute,
   AuthenticatedEspaceSlugCarteRoute: AuthenticatedEspaceSlugCarteRoute,
   AuthenticatedEspaceSlugClientsRoute: AuthenticatedEspaceSlugClientsRoute,
+  AuthenticatedEspaceSlugEcransRoute: AuthenticatedEspaceSlugEcransRoute,
   AuthenticatedEspaceSlugEquipeRoute: AuthenticatedEspaceSlugEquipeRoute,
   AuthenticatedEspaceSlugLivraisonRoute: AuthenticatedEspaceSlugLivraisonRoute,
   AuthenticatedEspaceSlugQrRoute: AuthenticatedEspaceSlugQrRoute,
@@ -1381,6 +1422,7 @@ interface SlugRouteChildren {
   SlugConfidentialiteRoute: typeof SlugConfidentialiteRoute
   SlugCookiesRoute: typeof SlugCookiesRoute
   SlugCuisineRoute: typeof SlugCuisineRoute
+  SlugDisplayRoute: typeof SlugDisplayRoute
   SlugMentionsLegalesRoute: typeof SlugMentionsLegalesRoute
   SlugReserverRoute: typeof SlugReserverRoute
   SlugIndexRoute: typeof SlugIndexRoute
@@ -1394,6 +1436,7 @@ const SlugRouteChildren: SlugRouteChildren = {
   SlugConfidentialiteRoute: SlugConfidentialiteRoute,
   SlugCookiesRoute: SlugCookiesRoute,
   SlugCuisineRoute: SlugCuisineRoute,
+  SlugDisplayRoute: SlugDisplayRoute,
   SlugMentionsLegalesRoute: SlugMentionsLegalesRoute,
   SlugReserverRoute: SlugReserverRoute,
   SlugIndexRoute: SlugIndexRoute,
