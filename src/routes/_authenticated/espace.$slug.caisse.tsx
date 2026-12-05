@@ -328,7 +328,7 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
             {priced.length === 0 && <li className="flex h-full min-h-40 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground"><ShoppingBag className="size-8 opacity-40" aria-hidden />Touchez un article pour démarrer la commande.</li>}
             {priced.map((l) => { const detail = lineDetail(l.it, l.sel); return (
               <li key={l.key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 rounded-xl border border-border bg-background p-3">
-                <div className="min-w-0"><p className="font-semibold leading-tight">{l.it?.name}</p>{detail && <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{detail}</p>}</div>
+                <div className="flex min-w-0 gap-3">{l.it?.image && <img src={l.it.image} alt="" className="size-12 shrink-0 rounded-lg bg-muted object-cover" />}<div className="min-w-0"><p className="font-semibold leading-tight">{l.it?.name}</p>{detail && <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{detail}</p>}</div></div>
                 <span className="text-right font-bold tabular-nums">{euro(l.total)}</span>
                 <div className="col-span-2 flex items-center gap-2">
                   <Button size="icon" variant="secondary" className="size-11 rounded-full" aria-label={`Retirer un ${l.it?.name ?? "article"}`} onClick={() => setLines((p) => p.flatMap((x) => x.key !== l.key ? [x] : x.qty > 1 ? [{ ...x, qty: x.qty - 1 }] : []))}>{l.qty > 1 ? <Minus /> : <Trash2 />}</Button>
