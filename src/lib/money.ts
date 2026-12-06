@@ -32,7 +32,7 @@ export const legacyPaymentsSupported = (r?: { config?: { currency?: string } | n
 export const currencyUnit = (currency: Currency) => currency === "EUR" ? "€" : currency === "XOF" || currency === "XAF" ? "FCFA" : currency === "CDF" ? "FC" : "$ US";
 export function formatMoney(amount: number, currency: Currency = "EUR"): string {
   const digits = moneyDecimals(currency);
-  const number = amount.toLocaleString("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: digits }).replace(/[\u00a0\u202f]/g, " ");
+  const number = (Number.isFinite(amount) ? amount : 0).toLocaleString("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: digits }).replace(/[\u00a0\u202f]/g, " ");
   return `${number} ${currencyUnit(currency)}`;
 }
 export const mobileMoneyProviders = ["CinetPay", "Wave", "Airtel Money", "Orange Money", "MTN Mobile Money", "Moov Money"] as const;/** Plafond par article pour l'import de carte, selon la devise du restaurant. */

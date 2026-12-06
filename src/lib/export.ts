@@ -57,4 +57,4 @@ export async function readSheet(file: File): Promise<Record<string, string>[]> {
   return XLSX.utils.sheet_to_json<Record<string, string>>(ws, { defval: "", raw: false });
 }
 
-export const eur = (n: number) => n.toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+export const eur = (n: number) => (Number.isFinite(n) ? n : 0).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
