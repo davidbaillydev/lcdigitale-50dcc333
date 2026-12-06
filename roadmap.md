@@ -10,5 +10,6 @@
 - [ ] Créer la fiche LC Caisse dans le Play Console (catégorie, descriptions, icône 512 px, captures tablette, liens légaux), puis téléverser le paquet signé.
 - [ ] Archiver une clé de signature d'éditeur et signer l'APK avec elle, puis produire un paquet de publication pour le Play Store. Clé définitive générée et archivée ; il reste à enregistrer les deux secrets dans l'atelier de compilation pour que le paquet de publication se génère.
 - [x] Onglet « Applications » (console agence + espace restaurant) avec logos, dépôt APK et activation par restaurant.
+- [ ] Assistant vocal Kaito éteint sur les 15 sites : rallumer chez Miami Crousty Léguevin et/ou Wok & Sushi (identifiants encore enregistrés), puis redéfinir le numéro de téléphone de l'assistant. En attente du choix.
 - [ ] Versions Android de LC Livreur et LC Display ; avis « nouvelle version » dans les apps ; clé de signature définitive.
 - (ancien plan) Rubrique « Applications » (APK hors Play Store) : console agence pour déposer les versions, activation par restaurant, bouton d'installation et QR code dans l'espace restaurant, mise à jour depuis l'app, liens privés. Chaque app (Caisse, Cuisine, Borne, Livreur) a sa propre identité soignée : icône, couleur et carte de présentation. En attente de la validation du plan.
