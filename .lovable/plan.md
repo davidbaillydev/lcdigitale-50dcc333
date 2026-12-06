@@ -1,0 +1,16 @@
+# Sécuriser les accès cuisine, les prix et les remises
+
+- **Cuisine :** imposer le PIN avant la consultation des commandes par l’équipe cuisine, y compris lors d’un accès direct aux données. Sans PIN configuré, l’accès cuisine reste fermé et demande une configuration par l’agence. Le verrouillage retire l’autorisation obtenue ; changer le PIN invalide les accès précédents. Conserver les accès métier distincts du gérant, du caissier et de l’agence.
+- **Prix :** réserver à l’agence la création ou modification des tarifs des plats, formats et suppléments, et interdire la modification des montants d’une commande déjà enregistrée. Le gérant conserve les disponibilités et les modifications non tarifaires de sa carte. **Ce changement retire donc au gérant son droit actuel de fixer les prix**, car une commande publique ne permet pas d’identifier fiablement un gérant achetant comme client.
+- **Remises :** réserver à l’agence la création et la modification des remises automatiques, offres de premier achat, codes promo et remises manuelles en caisse. Le gérant ne peut plus s’accorder une réduction par un autre écran ; les offres existantes et les commandes historiques restent conservées, sans modification rétroactive.
+- **Vérification :** tester les refus avec les rôles cuisine, gérant et caissier, ainsi que les opérations permises à l’agence ; vérifier PIN incorrect, absent, correct et accès révoqué. Ne créer aucune vente fiscale et ne pas fermer la caisse Miami. Marquer corrigés uniquement les trois signalements concernés, sans publication automatique.
+
+## Détails techniques
+
+Signalements ciblés : `lov_finding_9ce21d8c887682d9`, `lov_finding_feed37ee25e04d20`, `lov_finding_1a431d8ea3f11767` (scanner `agent_security_v2`).
+
+La politique de lecture actuelle des commandes autorise les membres sans preuve de PIN. Ajouter une preuve persistante, privée, liée à l’identité authentifiée, à sa session et au restaurant, avec expiration et invalidation après changement du PIN. Vérifier cette preuve dans les politiques de lecture et mise à jour applicables au rôle cuisine, et dans les fonctions privilégiées qui exposent les commandes à ce rôle. Aucun secret ni preuve ne doit être modifiable par le navigateur. Adapter le verrouillage, les données en cache et l’historique cuisine pour empêcher une réouverture sans autorisation.
+
+Contrôler les changements financiers avant toute écriture privilégiée du menu ou du marketing, et protéger aussi les écritures directes des formats et suppléments par les politiques et déclencheurs de la base. Conserver les permissions non financières ; traiter les créations, suppressions et changements d’identifiants qui permettraient de contourner une simple comparaison des prix. Les snapshots financiers des commandes restent protégés indépendamment du catalogue actuel.
+
+Aligner les contrôles visibles sur ces restrictions serveur. Ajouter des tests de comportement dans la suite existante et vérifier les accès directs avec des comptes de test isolés, sans modifier les données commerciales existantes. Une nouvelle migration additive est nécessaire pour les preuves cuisine et les protections en base.
