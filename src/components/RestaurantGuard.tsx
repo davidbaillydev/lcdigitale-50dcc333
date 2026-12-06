@@ -78,6 +78,7 @@ export function RestaurantNav({ slug, className }: { slug: string; className?: s
     { to: "/espace/$slug/fidelite", label: "Fidélité", show: canSeeLoyalty(r.role, f) },
     { to: "/espace/$slug/applications", label: "Applications", show: mgr },
     { to: "/espace/$slug/clients", label: "Clients", show: mgr },
+    { to: "/espace/$slug/kaito", label: "KAITO Manager", show: mgr },
     { to: "/espace/$slug/statistiques", label: "Statistiques", show: mgr },
     { to: "/espace/$slug/equipe", label: "Équipe", show: r.role === "agency" },
   ];

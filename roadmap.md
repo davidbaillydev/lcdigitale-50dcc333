@@ -1,6 +1,6 @@
 # Roadmap
 
-- [ ] Premier lot Food 360° : KAITO Manager consultatif avec indicateurs fiables par restaurant/devise, accès gérant/agence et analyse IA déclenchée manuellement. Périmètre soumis à validation ; aucun changement aux commandes, paiements, caisse ou campagnes existants.
+- [x] Premier lot Food 360° : KAITO Manager consultatif, chiffres par restaurant/devise et analyse IA à la demande ; contrôles serveur et tests ciblés, bilan réel Miami, filtres et téléphone/tablette vérifiés. Aucun changement aux commandes, paiements, caisse ou campagnes ; non publié.
 
 - [x] Sécurité ciblée : PIN cuisine vérifié côté serveur et accès direct bloqué sans preuve ; tarifs/structures et remises réservés à l’agence ; montants enregistrés protégés. Tests serveur et parcours cuisine/gérant/agence vérifiés, sans vente fiscale ni clôture Miami. Restaurant de vérification désactivé, accès retirés, traces techniques conservées. Aucune publication.
 

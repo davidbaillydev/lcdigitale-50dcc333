@@ -1,0 +1,15 @@
+import { describe, expect, it } from "vitest";
+import { aggregateKaito, kaitoWindow, kaitoInputSchema, type KaitoOrder } from "@/lib/kaito-manager";
+const row = (extra: Partial<KaitoOrder> = {}): KaitoOrder => ({ id: "o", created_at: "2026-12-06T12:00:00Z", currency: "EUR", status: "done", is_test: false, source: "web", mode: "pickup", payment_method: "online", payment_status: "paid", payment_ref: "pi_example", total: 12, refunded_amount: 0, items: [{ id: "p", name: "Tacos", qty: 2, total: 12 }], ...extra });
+const sum = (rows: KaitoOrder[], currency: "EUR" | "XAF" = "EUR") => aggregateKaito(rows, currency, "2026-12-06", "2026-12-06");
+describe("KAITO deterministic activity", () => {
+  it("normalizes allowed numeric URL periods and rejects other ranges", () => { expect(kaitoInputSchema.parse({ slug: "restaurant", period: 30 }).period).toBe("30"); expect(kaitoInputSchema.safeParse({ slug: "restaurant", period: 365 }).success).toBe(false); });
+  it("excludes test orders from all metrics", () => { expect(sum([row({ is_test: true, total: 999 })]).online).toBe(0); expect(sum([row({ is_test: true })]).orders).toBe(0); });
+  it("does not turn a completed pending order into a paid order", () => { const x = sum([row({ payment_method: "on_site", payment_ref: null, payment_status: "pending" })]); expect(x.orders).toBe(1); expect(x.pending).toBe(12); expect(x.online + x.declared).toBe(0); });
+  it("keeps till declarations separate from online records", () => { const x = sum([row(), row({ source: "pos", payment_method: "card", payment_ref: null, total: 8 })]); expect(x.online).toBe(12); expect(x.declared).toBe(8); });
+  it("does not treat a card authorization as settlement", () => { const x = sum([row({ payment_status: "authorized" })]); expect(x.authorized).toBe(12); expect(x.online).toBe(0); });
+  it("keeps cancelled settled orders and refunds in payment totals but not activity", () => { const x = sum([row({ status: "cancelled", payment_status: "refunded", refunded_amount: 12 })]); expect(x.orders).toBe(0); expect(x.online).toBe(12); expect(x.refunds).toBe(12); expect(x.netRecorded).toBe(0); });
+  it("never sums different currencies", () => { expect(sum([row(), row({ currency: "XAF", total: 2500 })]).value).toBe(12); expect(sum([row(), row({ currency: "XAF", total: 2500 })], "XAF").value).toBe(2500); });
+  it("calculates quantities and average from retained snapshots", () => { const x = sum([row(), row({ total: 18, items: [{ id: "p", name: "Tacos", qty: 3, total: 18 }] })]); expect(x.average).toBe(15); expect(x.products[0]?.quantity).toBe(5); expect(x.products[0]?.value).toBe(30); });
+  it("uses Paris days across midnight and month boundaries", () => { const w = kaitoWindow("7", new Date("2026-12-05T23:30:00Z")); expect(w.from).toBe("2026-11-30"); expect(w.to).toBe("2026-12-06"); expect(w.previousTo).toBe("2026-11-29"); expect(sum([row({ created_at: "2026-12-05T23:30:00Z" })]).orders).toBe(1); });
+});

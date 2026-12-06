@@ -30,6 +30,7 @@ import { Route as SlugDisplayRouteImport } from './routes/$slug.display'
 import { Route as SlugMentionsLegalesRouteImport } from './routes/$slug.mentions-legales'
 import { Route as SlugReserverRouteImport } from './routes/$slug.reserver'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as ApiKaitoManagerRouteImport } from './routes/api/kaito-manager'
 import { Route as ApiMenuPhotoGenerateRouteImport } from './routes/api/menu-photo-generate'
 import { Route as CuisineIndexRouteImport } from './routes/cuisine.index'
 import { Route as CuisineSplatRouteImport } from './routes/cuisine.$'
@@ -68,6 +69,7 @@ import { Route as AuthenticatedEspaceSlugClientsRouteImport } from './routes/_au
 import { Route as AuthenticatedEspaceSlugEcransRouteImport } from './routes/_authenticated/espace.$slug.ecrans'
 import { Route as AuthenticatedEspaceSlugEquipeRouteImport } from './routes/_authenticated/espace.$slug.equipe'
 import { Route as AuthenticatedEspaceSlugFideliteRouteImport } from './routes/_authenticated/espace.$slug.fidelite'
+import { Route as AuthenticatedEspaceSlugKaitoRouteImport } from './routes/_authenticated/espace.$slug.kaito'
 import { Route as AuthenticatedEspaceSlugLivraisonRouteImport } from './routes/_authenticated/espace.$slug.livraison'
 import { Route as AuthenticatedEspaceSlugQrRouteImport } from './routes/_authenticated/espace.$slug.qr'
 import { Route as AuthenticatedEspaceSlugReglagesRouteImport } from './routes/_authenticated/espace.$slug.reglages'
@@ -187,6 +189,11 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ApiKaitoManagerRoute = ApiKaitoManagerRouteImport.update({
+  id: '/api/kaito-manager',
+  path: '/api/kaito-manager',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMenuPhotoGenerateRoute = ApiMenuPhotoGenerateRouteImport.update({
   id: '/api/menu-photo-generate',
@@ -402,6 +409,12 @@ const AuthenticatedEspaceSlugFideliteRoute =
     path: '/espace/$slug/fidelite',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedEspaceSlugKaitoRoute =
+  AuthenticatedEspaceSlugKaitoRouteImport.update({
+    id: '/espace/$slug/kaito',
+    path: '/espace/$slug/kaito',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedEspaceSlugLivraisonRoute =
   AuthenticatedEspaceSlugLivraisonRouteImport.update({
     id: '/espace/$slug/livraison',
@@ -512,6 +525,7 @@ export interface FileRoutesByFullPath {
   '/$slug/mentions-legales': typeof SlugMentionsLegalesRoute
   '/$slug/reserver': typeof SlugReserverRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
+  '/api/kaito-manager': typeof ApiKaitoManagerRoute
   '/api/menu-photo-generate': typeof ApiMenuPhotoGenerateRoute
   '/cuisine/$': typeof CuisineSplatRoute
   '/suivi/$id': typeof SuiviIdRoute
@@ -550,6 +564,7 @@ export interface FileRoutesByFullPath {
   '/espace/$slug/ecrans': typeof AuthenticatedEspaceSlugEcransRoute
   '/espace/$slug/equipe': typeof AuthenticatedEspaceSlugEquipeRoute
   '/espace/$slug/fidelite': typeof AuthenticatedEspaceSlugFideliteRoute
+  '/espace/$slug/kaito': typeof AuthenticatedEspaceSlugKaitoRoute
   '/espace/$slug/livraison': typeof AuthenticatedEspaceSlugLivraisonRoute
   '/espace/$slug/qr': typeof AuthenticatedEspaceSlugQrRoute
   '/espace/$slug/reglages': typeof AuthenticatedEspaceSlugReglagesRoute
@@ -585,6 +600,7 @@ export interface FileRoutesByTo {
   '/$slug/display': typeof SlugDisplayRoute
   '/$slug/mentions-legales': typeof SlugMentionsLegalesRoute
   '/$slug/reserver': typeof SlugReserverRoute
+  '/api/kaito-manager': typeof ApiKaitoManagerRoute
   '/api/menu-photo-generate': typeof ApiMenuPhotoGenerateRoute
   '/cuisine/$': typeof CuisineSplatRoute
   '/suivi/$id': typeof SuiviIdRoute
@@ -623,6 +639,7 @@ export interface FileRoutesByTo {
   '/espace/$slug/ecrans': typeof AuthenticatedEspaceSlugEcransRoute
   '/espace/$slug/equipe': typeof AuthenticatedEspaceSlugEquipeRoute
   '/espace/$slug/fidelite': typeof AuthenticatedEspaceSlugFideliteRoute
+  '/espace/$slug/kaito': typeof AuthenticatedEspaceSlugKaitoRoute
   '/espace/$slug/livraison': typeof AuthenticatedEspaceSlugLivraisonRoute
   '/espace/$slug/qr': typeof AuthenticatedEspaceSlugQrRoute
   '/espace/$slug/reglages': typeof AuthenticatedEspaceSlugReglagesRoute
@@ -662,6 +679,7 @@ export interface FileRoutesById {
   '/$slug/mentions-legales': typeof SlugMentionsLegalesRoute
   '/$slug/reserver': typeof SlugReserverRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
+  '/api/kaito-manager': typeof ApiKaitoManagerRoute
   '/api/menu-photo-generate': typeof ApiMenuPhotoGenerateRoute
   '/cuisine/$': typeof CuisineSplatRoute
   '/suivi/$id': typeof SuiviIdRoute
@@ -700,6 +718,7 @@ export interface FileRoutesById {
   '/_authenticated/espace/$slug/ecrans': typeof AuthenticatedEspaceSlugEcransRoute
   '/_authenticated/espace/$slug/equipe': typeof AuthenticatedEspaceSlugEquipeRoute
   '/_authenticated/espace/$slug/fidelite': typeof AuthenticatedEspaceSlugFideliteRoute
+  '/_authenticated/espace/$slug/kaito': typeof AuthenticatedEspaceSlugKaitoRoute
   '/_authenticated/espace/$slug/livraison': typeof AuthenticatedEspaceSlugLivraisonRoute
   '/_authenticated/espace/$slug/qr': typeof AuthenticatedEspaceSlugQrRoute
   '/_authenticated/espace/$slug/reglages': typeof AuthenticatedEspaceSlugReglagesRoute
@@ -739,6 +758,7 @@ export interface FileRouteTypes {
     | '/$slug/mentions-legales'
     | '/$slug/reserver'
     | '/admin'
+    | '/api/kaito-manager'
     | '/api/menu-photo-generate'
     | '/cuisine/$'
     | '/suivi/$id'
@@ -777,6 +797,7 @@ export interface FileRouteTypes {
     | '/espace/$slug/ecrans'
     | '/espace/$slug/equipe'
     | '/espace/$slug/fidelite'
+    | '/espace/$slug/kaito'
     | '/espace/$slug/livraison'
     | '/espace/$slug/qr'
     | '/espace/$slug/reglages'
@@ -812,6 +833,7 @@ export interface FileRouteTypes {
     | '/$slug/display'
     | '/$slug/mentions-legales'
     | '/$slug/reserver'
+    | '/api/kaito-manager'
     | '/api/menu-photo-generate'
     | '/cuisine/$'
     | '/suivi/$id'
@@ -850,6 +872,7 @@ export interface FileRouteTypes {
     | '/espace/$slug/ecrans'
     | '/espace/$slug/equipe'
     | '/espace/$slug/fidelite'
+    | '/espace/$slug/kaito'
     | '/espace/$slug/livraison'
     | '/espace/$slug/qr'
     | '/espace/$slug/reglages'
@@ -888,6 +911,7 @@ export interface FileRouteTypes {
     | '/$slug/mentions-legales'
     | '/$slug/reserver'
     | '/_authenticated/admin'
+    | '/api/kaito-manager'
     | '/api/menu-photo-generate'
     | '/cuisine/$'
     | '/suivi/$id'
@@ -926,6 +950,7 @@ export interface FileRouteTypes {
     | '/_authenticated/espace/$slug/ecrans'
     | '/_authenticated/espace/$slug/equipe'
     | '/_authenticated/espace/$slug/fidelite'
+    | '/_authenticated/espace/$slug/kaito'
     | '/_authenticated/espace/$slug/livraison'
     | '/_authenticated/espace/$slug/qr'
     | '/_authenticated/espace/$slug/reglages'
@@ -955,6 +980,7 @@ export interface RootRouteChildren {
   DesabonnementRoute: typeof DesabonnementRoute
   LivreurRoute: typeof LivreurRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ApiKaitoManagerRoute: typeof ApiKaitoManagerRoute
   ApiMenuPhotoGenerateRoute: typeof ApiMenuPhotoGenerateRoute
   CuisineSplatRoute: typeof CuisineSplatRoute
   SuiviIdRoute: typeof SuiviIdRoute
@@ -1125,6 +1151,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin'
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/kaito-manager': {
+      id: '/api/kaito-manager'
+      path: '/api/kaito-manager'
+      fullPath: '/api/kaito-manager'
+      preLoaderRoute: typeof ApiKaitoManagerRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/menu-photo-generate': {
       id: '/api/menu-photo-generate'
@@ -1392,6 +1425,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedEspaceSlugFideliteRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/espace/$slug/kaito': {
+      id: '/_authenticated/espace/$slug/kaito'
+      path: '/espace/$slug/kaito'
+      fullPath: '/espace/$slug/kaito'
+      preLoaderRoute: typeof AuthenticatedEspaceSlugKaitoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/espace/$slug/livraison': {
       id: '/_authenticated/espace/$slug/livraison'
       path: '/espace/$slug/livraison'
@@ -1550,6 +1590,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEspaceSlugEcransRoute: typeof AuthenticatedEspaceSlugEcransRoute
   AuthenticatedEspaceSlugEquipeRoute: typeof AuthenticatedEspaceSlugEquipeRoute
   AuthenticatedEspaceSlugFideliteRoute: typeof AuthenticatedEspaceSlugFideliteRoute
+  AuthenticatedEspaceSlugKaitoRoute: typeof AuthenticatedEspaceSlugKaitoRoute
   AuthenticatedEspaceSlugLivraisonRoute: typeof AuthenticatedEspaceSlugLivraisonRoute
   AuthenticatedEspaceSlugQrRoute: typeof AuthenticatedEspaceSlugQrRoute
   AuthenticatedEspaceSlugReglagesRoute: typeof AuthenticatedEspaceSlugReglagesRoute
@@ -1572,6 +1613,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedEspaceSlugEcransRoute: AuthenticatedEspaceSlugEcransRoute,
   AuthenticatedEspaceSlugEquipeRoute: AuthenticatedEspaceSlugEquipeRoute,
   AuthenticatedEspaceSlugFideliteRoute: AuthenticatedEspaceSlugFideliteRoute,
+  AuthenticatedEspaceSlugKaitoRoute: AuthenticatedEspaceSlugKaitoRoute,
   AuthenticatedEspaceSlugLivraisonRoute: AuthenticatedEspaceSlugLivraisonRoute,
   AuthenticatedEspaceSlugQrRoute: AuthenticatedEspaceSlugQrRoute,
   AuthenticatedEspaceSlugReglagesRoute: AuthenticatedEspaceSlugReglagesRoute,
@@ -1630,6 +1672,7 @@ const rootRouteChildren: RootRouteChildren = {
   DesabonnementRoute: DesabonnementRoute,
   LivreurRoute: LivreurRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ApiKaitoManagerRoute: ApiKaitoManagerRoute,
   ApiMenuPhotoGenerateRoute: ApiMenuPhotoGenerateRoute,
   CuisineSplatRoute: CuisineSplatRoute,
   SuiviIdRoute: SuiviIdRoute,
