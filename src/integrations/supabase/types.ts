@@ -58,6 +58,43 @@ export type Database = {
         }
         Relationships: []
       }
+      app_releases: {
+        Row: {
+          app_key: string
+          created_at: string
+          created_by: string | null
+          id: string
+          notes: string
+          published: boolean
+          size_bytes: number
+          storage_path: string
+          version: string
+        }
+        ComputedFields: never
+        Insert: {
+          app_key: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string
+          published?: boolean
+          size_bytes?: number
+          storage_path: string
+          version: string
+        }
+        Update: {
+          app_key?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string
+          published?: boolean
+          size_bytes?: number
+          storage_path?: string
+          version?: string
+        }
+        Relationships: []
+      }
       campaign_templates: {
         Row: {
           body: string

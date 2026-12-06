@@ -39,6 +39,7 @@ import { Route as SlugSuiviIdRouteImport } from './routes/$slug.suivi.$id'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
 import { Route as AuthenticatedAdminSlugRouteImport } from './routes/_authenticated/admin.$slug'
 import { Route as AuthenticatedAdminAdministrateursRouteImport } from './routes/_authenticated/admin.administrateurs'
+import { Route as AuthenticatedAdminApplicationsRouteImport } from './routes/_authenticated/admin.applications'
 import { Route as AuthenticatedAdminCampagnesEmailRouteImport } from './routes/_authenticated/admin.campagnes-email'
 import { Route as AuthenticatedAdminClientsRouteImport } from './routes/_authenticated/admin.clients'
 import { Route as AuthenticatedAdminCommandeTestRouteImport } from './routes/_authenticated/admin.commande-test'
@@ -58,6 +59,7 @@ import { Route as ApiPublicMollieOauthCallbackRouteImport } from './routes/api/p
 import { Route as ApiPublicMollieWebhookRouteImport } from './routes/api/public/mollie-webhook'
 import { Route as ApiPublicVersionRouteImport } from './routes/api/public/version'
 import { Route as AuthenticatedEspaceSlugIndexRouteImport } from './routes/_authenticated/espace.$slug.index'
+import { Route as AuthenticatedEspaceSlugApplicationsRouteImport } from './routes/_authenticated/espace.$slug.applications'
 import { Route as AuthenticatedEspaceSlugCaisseRouteImport } from './routes/_authenticated/espace.$slug.caisse'
 import { Route as AuthenticatedEspaceSlugCarteRouteImport } from './routes/_authenticated/espace.$slug.carte'
 import { Route as AuthenticatedEspaceSlugClientsRouteImport } from './routes/_authenticated/espace.$slug.clients'
@@ -230,6 +232,12 @@ const AuthenticatedAdminAdministrateursRoute =
     path: '/administrateurs',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedAdminApplicationsRoute =
+  AuthenticatedAdminApplicationsRouteImport.update({
+    id: '/applications',
+    path: '/applications',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminCampagnesEmailRoute =
   AuthenticatedAdminCampagnesEmailRouteImport.update({
     id: '/campagnes-email',
@@ -336,6 +344,12 @@ const AuthenticatedEspaceSlugIndexRoute =
   AuthenticatedEspaceSlugIndexRouteImport.update({
     id: '/espace/$slug/',
     path: '/espace/$slug/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedEspaceSlugApplicationsRoute =
+  AuthenticatedEspaceSlugApplicationsRouteImport.update({
+    id: '/espace/$slug/applications',
+    path: '/espace/$slug/applications',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedEspaceSlugCaisseRoute =
@@ -493,6 +507,7 @@ export interface FileRoutesByFullPath {
   '/$slug/suivi/$id': typeof SlugSuiviIdRoute
   '/admin/$slug': typeof AuthenticatedAdminSlugRoute
   '/admin/administrateurs': typeof AuthenticatedAdminAdministrateursRoute
+  '/admin/applications': typeof AuthenticatedAdminApplicationsRoute
   '/admin/campagnes-email': typeof AuthenticatedAdminCampagnesEmailRoute
   '/admin/clients': typeof AuthenticatedAdminClientsRoute
   '/admin/commande-test': typeof AuthenticatedAdminCommandeTestRoute
@@ -512,6 +527,7 @@ export interface FileRoutesByFullPath {
   '/api/public/version': typeof ApiPublicVersionRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/espace/': typeof AuthenticatedEspaceIndexRoute
+  '/espace/$slug/applications': typeof AuthenticatedEspaceSlugApplicationsRoute
   '/espace/$slug/caisse': typeof AuthenticatedEspaceSlugCaisseRoute
   '/espace/$slug/carte': typeof AuthenticatedEspaceSlugCarteRoute
   '/espace/$slug/clients': typeof AuthenticatedEspaceSlugClientsRoute
@@ -562,6 +578,7 @@ export interface FileRoutesByTo {
   '/$slug/suivi/$id': typeof SlugSuiviIdRoute
   '/admin/$slug': typeof AuthenticatedAdminSlugRoute
   '/admin/administrateurs': typeof AuthenticatedAdminAdministrateursRoute
+  '/admin/applications': typeof AuthenticatedAdminApplicationsRoute
   '/admin/campagnes-email': typeof AuthenticatedAdminCampagnesEmailRoute
   '/admin/clients': typeof AuthenticatedAdminClientsRoute
   '/admin/commande-test': typeof AuthenticatedAdminCommandeTestRoute
@@ -581,6 +598,7 @@ export interface FileRoutesByTo {
   '/api/public/version': typeof ApiPublicVersionRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/espace': typeof AuthenticatedEspaceIndexRoute
+  '/espace/$slug/applications': typeof AuthenticatedEspaceSlugApplicationsRoute
   '/espace/$slug/caisse': typeof AuthenticatedEspaceSlugCaisseRoute
   '/espace/$slug/carte': typeof AuthenticatedEspaceSlugCarteRoute
   '/espace/$slug/clients': typeof AuthenticatedEspaceSlugClientsRoute
@@ -635,6 +653,7 @@ export interface FileRoutesById {
   '/$slug/suivi/$id': typeof SlugSuiviIdRoute
   '/_authenticated/admin/$slug': typeof AuthenticatedAdminSlugRoute
   '/_authenticated/admin/administrateurs': typeof AuthenticatedAdminAdministrateursRoute
+  '/_authenticated/admin/applications': typeof AuthenticatedAdminApplicationsRoute
   '/_authenticated/admin/campagnes-email': typeof AuthenticatedAdminCampagnesEmailRoute
   '/_authenticated/admin/clients': typeof AuthenticatedAdminClientsRoute
   '/_authenticated/admin/commande-test': typeof AuthenticatedAdminCommandeTestRoute
@@ -654,6 +673,7 @@ export interface FileRoutesById {
   '/api/public/version': typeof ApiPublicVersionRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/espace/': typeof AuthenticatedEspaceIndexRoute
+  '/_authenticated/espace/$slug/applications': typeof AuthenticatedEspaceSlugApplicationsRoute
   '/_authenticated/espace/$slug/caisse': typeof AuthenticatedEspaceSlugCaisseRoute
   '/_authenticated/espace/$slug/carte': typeof AuthenticatedEspaceSlugCarteRoute
   '/_authenticated/espace/$slug/clients': typeof AuthenticatedEspaceSlugClientsRoute
@@ -708,6 +728,7 @@ export interface FileRouteTypes {
     | '/$slug/suivi/$id'
     | '/admin/$slug'
     | '/admin/administrateurs'
+    | '/admin/applications'
     | '/admin/campagnes-email'
     | '/admin/clients'
     | '/admin/commande-test'
@@ -727,6 +748,7 @@ export interface FileRouteTypes {
     | '/api/public/version'
     | '/admin/'
     | '/espace/'
+    | '/espace/$slug/applications'
     | '/espace/$slug/caisse'
     | '/espace/$slug/carte'
     | '/espace/$slug/clients'
@@ -777,6 +799,7 @@ export interface FileRouteTypes {
     | '/$slug/suivi/$id'
     | '/admin/$slug'
     | '/admin/administrateurs'
+    | '/admin/applications'
     | '/admin/campagnes-email'
     | '/admin/clients'
     | '/admin/commande-test'
@@ -796,6 +819,7 @@ export interface FileRouteTypes {
     | '/api/public/version'
     | '/admin'
     | '/espace'
+    | '/espace/$slug/applications'
     | '/espace/$slug/caisse'
     | '/espace/$slug/carte'
     | '/espace/$slug/clients'
@@ -849,6 +873,7 @@ export interface FileRouteTypes {
     | '/$slug/suivi/$id'
     | '/_authenticated/admin/$slug'
     | '/_authenticated/admin/administrateurs'
+    | '/_authenticated/admin/applications'
     | '/_authenticated/admin/campagnes-email'
     | '/_authenticated/admin/clients'
     | '/_authenticated/admin/commande-test'
@@ -868,6 +893,7 @@ export interface FileRouteTypes {
     | '/api/public/version'
     | '/_authenticated/admin/'
     | '/_authenticated/espace/'
+    | '/_authenticated/espace/$slug/applications'
     | '/_authenticated/espace/$slug/caisse'
     | '/_authenticated/espace/$slug/carte'
     | '/_authenticated/espace/$slug/clients'
@@ -1135,6 +1161,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminAdministrateursRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/applications': {
+      id: '/_authenticated/admin/applications'
+      path: '/applications'
+      fullPath: '/admin/applications'
+      preLoaderRoute: typeof AuthenticatedAdminApplicationsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/campagnes-email': {
       id: '/_authenticated/admin/campagnes-email'
       path: '/campagnes-email'
@@ -1266,6 +1299,13 @@ declare module '@tanstack/react-router' {
       path: '/espace/$slug'
       fullPath: '/espace/$slug/'
       preLoaderRoute: typeof AuthenticatedEspaceSlugIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/espace/$slug/applications': {
+      id: '/_authenticated/espace/$slug/applications'
+      path: '/espace/$slug/applications'
+      fullPath: '/espace/$slug/applications'
+      preLoaderRoute: typeof AuthenticatedEspaceSlugApplicationsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/espace/$slug/caisse': {
@@ -1421,6 +1461,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminSlugRoute: typeof AuthenticatedAdminSlugRoute
   AuthenticatedAdminAdministrateursRoute: typeof AuthenticatedAdminAdministrateursRoute
+  AuthenticatedAdminApplicationsRoute: typeof AuthenticatedAdminApplicationsRoute
   AuthenticatedAdminCampagnesEmailRoute: typeof AuthenticatedAdminCampagnesEmailRoute
   AuthenticatedAdminClientsRoute: typeof AuthenticatedAdminClientsRoute
   AuthenticatedAdminCommandeTestRoute: typeof AuthenticatedAdminCommandeTestRoute
@@ -1438,6 +1479,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminSlugRoute: AuthenticatedAdminSlugRoute,
   AuthenticatedAdminAdministrateursRoute:
     AuthenticatedAdminAdministrateursRoute,
+  AuthenticatedAdminApplicationsRoute: AuthenticatedAdminApplicationsRoute,
   AuthenticatedAdminCampagnesEmailRoute: AuthenticatedAdminCampagnesEmailRoute,
   AuthenticatedAdminClientsRoute: AuthenticatedAdminClientsRoute,
   AuthenticatedAdminCommandeTestRoute: AuthenticatedAdminCommandeTestRoute,
@@ -1459,6 +1501,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEspaceFacturesRoute: typeof AuthenticatedEspaceFacturesRoute
   AuthenticatedEspaceTableauDeBordRoute: typeof AuthenticatedEspaceTableauDeBordRoute
   AuthenticatedEspaceIndexRoute: typeof AuthenticatedEspaceIndexRoute
+  AuthenticatedEspaceSlugApplicationsRoute: typeof AuthenticatedEspaceSlugApplicationsRoute
   AuthenticatedEspaceSlugCaisseRoute: typeof AuthenticatedEspaceSlugCaisseRoute
   AuthenticatedEspaceSlugCarteRoute: typeof AuthenticatedEspaceSlugCarteRoute
   AuthenticatedEspaceSlugClientsRoute: typeof AuthenticatedEspaceSlugClientsRoute
@@ -1479,6 +1522,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedEspaceFacturesRoute: AuthenticatedEspaceFacturesRoute,
   AuthenticatedEspaceTableauDeBordRoute: AuthenticatedEspaceTableauDeBordRoute,
   AuthenticatedEspaceIndexRoute: AuthenticatedEspaceIndexRoute,
+  AuthenticatedEspaceSlugApplicationsRoute:
+    AuthenticatedEspaceSlugApplicationsRoute,
   AuthenticatedEspaceSlugCaisseRoute: AuthenticatedEspaceSlugCaisseRoute,
   AuthenticatedEspaceSlugCarteRoute: AuthenticatedEspaceSlugCarteRoute,
   AuthenticatedEspaceSlugClientsRoute: AuthenticatedEspaceSlugClientsRoute,

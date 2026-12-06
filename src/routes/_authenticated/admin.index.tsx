@@ -153,6 +153,7 @@ function Console() {
           </AgencyMenu>
           <AgencyMenu label="Outils & Agence" icon={<Settings />}>
             <DropdownMenuItem asChild><Link to="/admin/licences"><Tablet />Licences bornes</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to="/admin/applications"><Tablet />Applications</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/admin/inalterabilite"><ShieldCheck />Inaltérabilité caisse</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/admin/emails"><Mail />Aperçu des e-mails</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/admin/administrateurs"><Users />Administrateurs</Link></DropdownMenuItem>

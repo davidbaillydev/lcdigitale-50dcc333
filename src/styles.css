@@ -655,3 +655,13 @@ html:has(.admin-kitchen), body:has(.admin-kitchen) { height: 100%; overflow: hid
 html.kiosk-lock, html.kiosk-lock body { overscroll-behavior: none; touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; }
 html.kiosk-lock body { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 html.kiosk-lock :is(button, a, [role="button"]) { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+
+/* Identités des applications LC (tuiles d'icône) */
+:root {
+  --app-caisse: #0b2a5b;
+  --app-cuisine: #e8692c;
+  --app-borne: #007af5;
+  --app-livreur: #14916b;
+  --app-display: #6b3fd1;
+  --app-on: #ffffff;
+}
