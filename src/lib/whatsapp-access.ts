@@ -19,7 +19,7 @@ export function normalizePublicOrigin(value?: string | null): string {
   return /^https:\/\/[a-z0-9.-]+(:\d{2,5})?$/i.test(trimmed) ? trimmed : DEFAULT_PUBLIC_ORIGIN;
 }
 
-const euros = (value: number) => `${value.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+const euros = (value: number) => `${(Number.isFinite(value) ? value : 0).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 export function configuredDeliveryRates(delivery?: DeliveryConfig | null) {
   if (!delivery) return [];
   const zones = delivery.geoZones ?? [];
