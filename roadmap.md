@@ -5,3 +5,4 @@
 - [x] Mode formation accessible au caissier sans caisse ouverte (écran « Caisse fermée » avec bouton d'entraînement), sans vente ni numéro fiscal.
 - Distribution LC Caisse : compte Play Console **personnel** retenu (sans D-U-N-S). En attente de la création du compte par l'utilisateur ; ensuite clé de signature définitive, paquet de publication, piste de test interne Miami Crousty.
 - [ ] Archiver une clé de signature d'éditeur et signer l'APK avec elle, puis produire un paquet de publication pour le Play Store.
+- Rubrique « Applications » (APK hors Play Store) : console agence pour déposer les versions, activation par restaurant, bouton d'installation et QR code dans l'espace restaurant, mise à jour depuis l'app, liens privés. Chaque app (Caisse, Cuisine, Borne, Livreur) a sa propre identité soignée : icône, couleur et carte de présentation. En attente de la validation du plan.
