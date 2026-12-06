@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Premier lot Food 360° : KAITO Manager consultatif avec indicateurs fiables par restaurant/devise, accès gérant/agence et analyse IA déclenchée manuellement. Périmètre soumis à validation ; aucun changement aux commandes, paiements, caisse ou campagnes existants.
+
 - [x] Sécurité ciblée : PIN cuisine vérifié côté serveur et accès direct bloqué sans preuve ; tarifs/structures et remises réservés à l’agence ; montants enregistrés protégés. Tests serveur et parcours cuisine/gérant/agence vérifiés, sans vente fiscale ni clôture Miami. Restaurant de vérification désactivé, accès retirés, traces techniques conservées. Aucune publication.
 
 - [x] Fermer les 4 sessions de caisse restées ouvertes (Chick'N Co Gaillac, Express Saveur, french poulet braise, ISTANBUL), puis remettre leur module caisse à « désactivé » comme avant.
