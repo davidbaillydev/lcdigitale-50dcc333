@@ -547,6 +547,13 @@
       "when": 1796577232934,
       "tag": "0077_fix_order_snapshot_guard_column",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1796577771523,
+      "tag": "0078_allow_test_security_restaurant_cleanup",
+      "breakpoints": true
     }
   ]
 }
