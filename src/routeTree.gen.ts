@@ -58,6 +58,8 @@ import { Route as ApiPublicManifestRouteImport } from './routes/api/public/manif
 import { Route as ApiPublicMollieOauthCallbackRouteImport } from './routes/api/public/mollie-oauth-callback'
 import { Route as ApiPublicMollieWebhookRouteImport } from './routes/api/public/mollie-webhook'
 import { Route as ApiPublicVersionRouteImport } from './routes/api/public/version'
+import { Route as ApplicationsAppConditionsRouteImport } from './routes/applications.$app.conditions'
+import { Route as ApplicationsAppConfidentialiteRouteImport } from './routes/applications.$app.confidentialite'
 import { Route as AuthenticatedEspaceSlugIndexRouteImport } from './routes/_authenticated/espace.$slug.index'
 import { Route as AuthenticatedEspaceSlugApplicationsRouteImport } from './routes/_authenticated/espace.$slug.applications'
 import { Route as AuthenticatedEspaceSlugCaisseRouteImport } from './routes/_authenticated/espace.$slug.caisse'
@@ -340,6 +342,18 @@ const ApiPublicVersionRoute = ApiPublicVersionRouteImport.update({
   path: '/api/public/version',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApplicationsAppConditionsRoute =
+  ApplicationsAppConditionsRouteImport.update({
+    id: '/applications/$app/conditions',
+    path: '/applications/$app/conditions',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApplicationsAppConfidentialiteRoute =
+  ApplicationsAppConfidentialiteRouteImport.update({
+    id: '/applications/$app/confidentialite',
+    path: '/applications/$app/confidentialite',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AuthenticatedEspaceSlugIndexRoute =
   AuthenticatedEspaceSlugIndexRouteImport.update({
     id: '/espace/$slug/',
@@ -525,6 +539,8 @@ export interface FileRoutesByFullPath {
   '/api/public/mollie-oauth-callback': typeof ApiPublicMollieOauthCallbackRoute
   '/api/public/mollie-webhook': typeof ApiPublicMollieWebhookRoute
   '/api/public/version': typeof ApiPublicVersionRoute
+  '/applications/$app/conditions': typeof ApplicationsAppConditionsRoute
+  '/applications/$app/confidentialite': typeof ApplicationsAppConfidentialiteRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/espace/': typeof AuthenticatedEspaceIndexRoute
   '/espace/$slug/applications': typeof AuthenticatedEspaceSlugApplicationsRoute
@@ -596,6 +612,8 @@ export interface FileRoutesByTo {
   '/api/public/mollie-oauth-callback': typeof ApiPublicMollieOauthCallbackRoute
   '/api/public/mollie-webhook': typeof ApiPublicMollieWebhookRoute
   '/api/public/version': typeof ApiPublicVersionRoute
+  '/applications/$app/conditions': typeof ApplicationsAppConditionsRoute
+  '/applications/$app/confidentialite': typeof ApplicationsAppConfidentialiteRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/espace': typeof AuthenticatedEspaceIndexRoute
   '/espace/$slug/applications': typeof AuthenticatedEspaceSlugApplicationsRoute
@@ -671,6 +689,8 @@ export interface FileRoutesById {
   '/api/public/mollie-oauth-callback': typeof ApiPublicMollieOauthCallbackRoute
   '/api/public/mollie-webhook': typeof ApiPublicMollieWebhookRoute
   '/api/public/version': typeof ApiPublicVersionRoute
+  '/applications/$app/conditions': typeof ApplicationsAppConditionsRoute
+  '/applications/$app/confidentialite': typeof ApplicationsAppConfidentialiteRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/espace/': typeof AuthenticatedEspaceIndexRoute
   '/_authenticated/espace/$slug/applications': typeof AuthenticatedEspaceSlugApplicationsRoute
@@ -746,6 +766,8 @@ export interface FileRouteTypes {
     | '/api/public/mollie-oauth-callback'
     | '/api/public/mollie-webhook'
     | '/api/public/version'
+    | '/applications/$app/conditions'
+    | '/applications/$app/confidentialite'
     | '/admin/'
     | '/espace/'
     | '/espace/$slug/applications'
@@ -817,6 +839,8 @@ export interface FileRouteTypes {
     | '/api/public/mollie-oauth-callback'
     | '/api/public/mollie-webhook'
     | '/api/public/version'
+    | '/applications/$app/conditions'
+    | '/applications/$app/confidentialite'
     | '/admin'
     | '/espace'
     | '/espace/$slug/applications'
@@ -891,6 +915,8 @@ export interface FileRouteTypes {
     | '/api/public/mollie-oauth-callback'
     | '/api/public/mollie-webhook'
     | '/api/public/version'
+    | '/applications/$app/conditions'
+    | '/applications/$app/confidentialite'
     | '/_authenticated/admin/'
     | '/_authenticated/espace/'
     | '/_authenticated/espace/$slug/applications'
@@ -938,6 +964,8 @@ export interface RootRouteChildren {
   ApiPublicMollieOauthCallbackRoute: typeof ApiPublicMollieOauthCallbackRoute
   ApiPublicMollieWebhookRoute: typeof ApiPublicMollieWebhookRoute
   ApiPublicVersionRoute: typeof ApiPublicVersionRoute
+  ApplicationsAppConditionsRoute: typeof ApplicationsAppConditionsRoute
+  ApplicationsAppConfidentialiteRoute: typeof ApplicationsAppConfidentialiteRoute
   ApiPublicEmbedStatusSlugRoute: typeof ApiPublicEmbedStatusSlugRoute
   ApiPublicJobsExpireOrderRoute: typeof ApiPublicJobsExpireOrderRoute
   ApiPublicJobsExpireOrdersRoute: typeof ApiPublicJobsExpireOrdersRoute
@@ -1294,6 +1322,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicVersionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/applications/$app/conditions': {
+      id: '/applications/$app/conditions'
+      path: '/applications/$app/conditions'
+      fullPath: '/applications/$app/conditions'
+      preLoaderRoute: typeof ApplicationsAppConditionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/applications/$app/confidentialite': {
+      id: '/applications/$app/confidentialite'
+      path: '/applications/$app/confidentialite'
+      fullPath: '/applications/$app/confidentialite'
+      preLoaderRoute: typeof ApplicationsAppConfidentialiteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/espace/$slug/': {
       id: '/_authenticated/espace/$slug/'
       path: '/espace/$slug'
@@ -1597,6 +1639,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicMollieOauthCallbackRoute: ApiPublicMollieOauthCallbackRoute,
   ApiPublicMollieWebhookRoute: ApiPublicMollieWebhookRoute,
   ApiPublicVersionRoute: ApiPublicVersionRoute,
+  ApplicationsAppConditionsRoute: ApplicationsAppConditionsRoute,
+  ApplicationsAppConfidentialiteRoute: ApplicationsAppConfidentialiteRoute,
   ApiPublicEmbedStatusSlugRoute: ApiPublicEmbedStatusSlugRoute,
   ApiPublicJobsExpireOrderRoute: ApiPublicJobsExpireOrderRoute,
   ApiPublicJobsExpireOrdersRoute: ApiPublicJobsExpireOrdersRoute,
