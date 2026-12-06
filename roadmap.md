@@ -6,8 +6,9 @@
 - [x] Chez Miami Crousty Léguevin : ouvrir la caisse, encaisser un ticket en **mode formation**, vérifier qu'il ne compte ni dans les ventes ni dans le Z, puis clôturer.
 - [x] Mode formation accessible au caissier sans caisse ouverte (écran « Caisse fermée » avec bouton d'entraînement), sans vente ni numéro fiscal.
 - [x] Distribution LC Caisse : compte Play Console **personnel** créé (titulaire contact@lcdigitale.fr, nom légal BAILLY DAVID, Montpellier, statut professionnel, site validé).
-- [ ] Publier les pages légales publiques des applications (confidentialité + conditions d'utilisation) pour que les liens exigés par le Play Store soient accessibles, puis créer la fiche LC Caisse.
-- [ ] Archiver une clé de signature d'éditeur et signer l'APK avec elle, puis produire un paquet de publication pour le Play Store.
+- [x] Pages légales publiques des applications publiées (confidentialité + conditions d'utilisation) : liens accessibles pour le contrôle Google Play.
+- [ ] Créer la fiche LC Caisse dans le Play Console (catégorie, descriptions, icône 512 px, captures tablette, liens légaux), puis téléverser le paquet signé.
+- [ ] Archiver une clé de signature d'éditeur et signer l'APK avec elle, puis produire un paquet de publication pour le Play Store. Clé définitive générée et archivée ; il reste à enregistrer les deux secrets dans l'atelier de compilation pour que le paquet de publication se génère.
 - [x] Onglet « Applications » (console agence + espace restaurant) avec logos, dépôt APK et activation par restaurant.
 - [ ] Versions Android de LC Livreur et LC Display ; avis « nouvelle version » dans les apps ; clé de signature définitive.
 - (ancien plan) Rubrique « Applications » (APK hors Play Store) : console agence pour déposer les versions, activation par restaurant, bouton d'installation et QR code dans l'espace restaurant, mise à jour depuis l'app, liens privés. Chaque app (Caisse, Cuisine, Borne, Livreur) a sa propre identité soignée : icône, couleur et carte de présentation. En attente de la validation du plan.
