@@ -540,6 +540,13 @@
       "when": 1796562374447,
       "tag": "0076_kitchen_verified_session_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1796577232934,
+      "tag": "0077_fix_order_snapshot_guard_column",
+      "breakpoints": true
     }
   ]
 }
