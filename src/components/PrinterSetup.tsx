@@ -15,8 +15,8 @@ import { isNativeKitchen, localSubnet, nativeKitchen } from "@/lib/native-kitche
 
 const TYPES: { t: PrinterType; label: string; hint: string; icon: typeof Wifi }[] = [
   { t: "rawbt", label: "RawBT (Android)", hint: "Toutes marques d'imprimantes, via l'application RawBT sur tablette Android.", icon: Smartphone },
-  { t: "bluetooth", label: "Bluetooth", hint: "Imprimante sans fil appairée à la tablette (Chrome Android / ordinateur).", icon: Bluetooth },
-  { t: "network", label: "Wi-Fi / réseau", hint: "Imprimante branchée sur la box ou en Wi-Fi, via le pont LC Print.", icon: Wifi },
+  { t: "bluetooth", label: "Bluetooth", hint: "Imprimante sans fil appairée à la tablette (application LC, Chrome Android ou ordinateur).", icon: Bluetooth },
+  { t: "network", label: "Wi-Fi / réseau", hint: "Imprimante branchée sur la box ou en Wi-Fi (directe dans l'application LC, sinon via le pont LC Print).", icon: Wifi },
   { t: "usb", label: "USB", hint: "Imprimante reliée par câble à l'ordinateur (Chrome / Edge).", icon: Usb },
 ];
 const RAWBT_DRAFT: PrinterConfig = { type: "rawbt", name: "RawBT (Android)" };
@@ -29,6 +29,7 @@ export function PrinterSetup({ shop, width: defaultWidth, compact, scope = "kitc
   const [draft, setDraft] = useState<PrinterConfig | null>(null);
   const [bridge, setBridge] = useState(DEFAULT_BRIDGE);
   const [bridgeOk, setBridgeOk] = useState<boolean | null>(null);
+  const [paired, setPaired] = useState<{ name: string; address: string }[]>([]);
   const [found, setFound] = useState<{ host: string; port: number }[]>([]);
   const [host, setHost] = useState(""); const [port, setPort] = useState(9100);
   const [busy, setBusy] = useState(false);
@@ -37,12 +38,12 @@ export function PrinterSetup({ shop, width: defaultWidth, compact, scope = "kitc
   const [width, setWidth] = useTicketWidth(defaultWidth);
   const [sup, setSup] = useState<Record<PrinterType, boolean>>({ rawbt: true, bluetooth: false, usb: false, network: true });
 
-  const reset = (t: PrinterType) => { setType(t); setDraft(t === "rawbt" ? RAWBT_DRAFT : null); setMsg(null); setTested(false); setFound([]); };
+  const reset = (t: PrinterType) => { setType(t); setDraft(t === "rawbt" ? RAWBT_DRAFT : null); setMsg(null); setTested(false); setFound([]); setPaired([]); };
   useEffect(() => {
     if (!open) return;
     const cur = getPrinter(scope); setCurrent(cur);
     const s = support(); setSup(s);
-    reset(cur?.type ?? (isAndroid() ? "rawbt" : s.bluetooth ? "bluetooth" : "network"));
+    reset(cur?.type ?? (isNativeKitchen() ? "network" : isAndroid() ? "rawbt" : s.bluetooth ? "bluetooth" : "network"));
   }, [open]);
 
   const run = async (fn: () => Promise<void>) => {
@@ -50,7 +51,11 @@ export function PrinterSetup({ shop, width: defaultWidth, compact, scope = "kitc
     try { await fn(); } catch (e) { setMsg({ ok: false, text: (e as Error).message || "Opération annulée" }); } finally { setBusy(false); }
   };
   const detect = () => run(async () => {
-    if (type === "bluetooth") { const name = await detectBluetooth(); setDraft({ type, name }); setMsg({ ok: true, text: `${name} détectée et connectée.` }); }
+    if (type === "bluetooth" && nativeKitchen()) {
+      const list = (await nativeKitchen()!.btPaired()).devices; setPaired(list);
+      setMsg(list.length ? { ok: true, text: "Choisissez votre imprimante dans la liste." } : { ok: false, text: "Aucun appareil appairé : appairez l'imprimante dans les réglages Bluetooth de la tablette, puis relancez." });
+    }
+    else if (type === "bluetooth") { const name = await detectBluetooth(); setDraft({ type, name }); setMsg({ ok: true, text: `${name} détectée et connectée.` }); }
     else if (type === "usb") { const name = await detectUsb(); setDraft({ type, name, baud: 9600 }); setMsg({ ok: true, text: `${name} autorisée.` }); }
     else if (type === "network" && nativeKitchen()) {
       const subnet = localSubnet(host) ?? localSubnet(window.prompt("Début de l'adresse du réseau (ex. 192.168.1)") ?? "");
@@ -142,6 +147,14 @@ export function PrinterSetup({ shop, width: defaultWidth, compact, scope = "kitc
             )}
             <p className="text-sm text-muted-foreground">2. Détectez l'imprimante (allumée et à proximité)</p>
             <Button onClick={detect} disabled={busy || !sup[type]}><Search /> {busy ? "Recherche…" : "Rechercher"}</Button>
+            {type === "bluetooth" && paired.length > 0 && (
+              <div className="space-y-2">
+                {paired.map((d) => (
+                  <button key={d.address} type="button" onClick={() => { setDraft({ type: "bluetooth", name: d.name, address: d.address }); setTested(false); }}
+                    className={cn("block min-h-12 w-full rounded border p-2 text-left text-sm", draft?.address === d.address ? "border-primary bg-primary/10" : "border-border")}>{d.name}</button>
+                ))}
+              </div>
+            )}
             {type === "network" && (
               <div className="space-y-2">
                 {found.map((f) => (

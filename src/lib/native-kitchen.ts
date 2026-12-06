@@ -9,6 +9,8 @@ type LcKitchen = {
   ring(): Promise<{ alarmVolume: number }>;
   print(o: { host: string; port: number; data: string }): Promise<void>;
   discover(o: { subnet: string }): Promise<{ printers: string[] }>;
+  btPaired(): Promise<{ devices: { name: string; address: string }[] }>;
+  btPrint(o: { address: string; data: string }): Promise<void>;
 };
 type CapWindow = { Capacitor?: { isNativePlatform?: () => boolean; Plugins?: { LcKitchen?: LcKitchen } } };
 const lcKitchenPlugin = registerPlugin<LcKitchen>("LcKitchen");

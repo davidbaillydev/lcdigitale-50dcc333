@@ -1,0 +1,14 @@
+{
+  "appId": "fr.lcdigitale.caisse",
+  "appName": "LC Caisse",
+  "webDir": "dist/client",
+  "server": {
+    "url": "https://restaurant.lcdigitale.fr/espace",
+    "cleartext": true,
+    "allowNavigation": ["*"]
+  },
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#141210"
+  }
+}

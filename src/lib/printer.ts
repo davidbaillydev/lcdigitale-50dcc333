@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { nativeKitchen } from "@/lib/native-kitchen";
 export type PrinterType = "bluetooth" | "usb" | "network" | "rawbt";
-export type PrinterConfig = { type: PrinterType; name: string; host?: string; port?: number; bridgeUrl?: string; baud?: number; width?: 58 | 80 };
+export type PrinterConfig = { type: PrinterType; name: string; host?: string; port?: number; bridgeUrl?: string; address?: string; baud?: number; width?: 58 | 80 };
 
 export type PrinterScope = "kitchen" | "kiosk";
 /** Cuisine/caisse et borne ont chacune leur imprimante, même sur un appareil partagé. */
@@ -25,7 +25,7 @@ export function savePrinter(p: PrinterConfig | null, scope: PrinterScope = "kitc
 }
 
 export const support = () => ({
-  bluetooth: typeof navigator !== "undefined" && "bluetooth" in navigator,
+  bluetooth: nativeKitchen() !== null || (typeof navigator !== "undefined" && "bluetooth" in navigator),
   usb: typeof navigator !== "undefined" && "serial" in navigator,
   network: true,
   rawbt: true,
@@ -140,6 +140,7 @@ async function sendRawbt(data: Uint8Array, requireConfirmation = false) {
 }
 
 export async function sendToPrinter(p: PrinterConfig, data: Uint8Array, requireConfirmation = false) {
+  if (p.type === "bluetooth" && p.address && nativeKitchen()) return nativeKitchen()!.btPrint({ address: p.address, data: b64(data) }); // appli Android : Bluetooth classique direct
   if (p.type === "bluetooth") return sendBluetooth(data);
   if (p.type === "usb") return sendUsb(data, p.baud);
   if (p.type === "rawbt") return sendRawbt(data, requireConfirmation);

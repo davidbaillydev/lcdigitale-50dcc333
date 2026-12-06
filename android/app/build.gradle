@@ -1,12 +1,13 @@
 apply plugin: 'com.android.application'
 
 def lcBorneApp = project.findProperty('lcBorneApp') == 'true'
+def lcCaisseApp = project.findProperty('lcCaisseApp') == 'true'
 
 android {
     namespace "fr.lcdigitale.cuisine"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId lcBorneApp ? "fr.lcdigitale.borne" : "fr.lcdigitale.cuisine"
+        applicationId lcBorneApp ? "fr.lcdigitale.borne" : (lcCaisseApp ? "fr.lcdigitale.caisse" : "fr.lcdigitale.cuisine")
         buildConfigField "boolean", "IS_KIOSK", lcBorneApp.toString()
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion

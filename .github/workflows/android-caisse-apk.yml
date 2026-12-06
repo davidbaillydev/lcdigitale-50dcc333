@@ -1,0 +1,53 @@
+name: APK Android LC Caisse
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "android/**"
+      - "capacitor.caisse.config.json"
+      - "scripts/prepare-android-caisse.mjs"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/android-caisse-apk.yml"
+permissions:
+  contents: write
+concurrency:
+  group: android-caisse-apk
+  cancel-in-progress: false
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - run: bun install
+      - name: Configuration Android LC Caisse
+        run: bun scripts/prepare-android-caisse.mjs
+      - name: Dossier web minimal (le site publié fournit la caisse)
+        run: mkdir -p dist/client && echo '<!doctype html><title>LC Caisse</title>' > dist/client/index.html
+      - run: bunx cap sync android
+      - name: Conserver la signature de mise à jour de l'APK
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: lc-caisse-debug-signing-v1-${{ github.repository_id }}
+      - name: Build Gradle assembleDebug LC Caisse
+        working-directory: android
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          chmod +x gradlew
+          ./gradlew assembleDebug -PlcCaisseApp=true --no-daemon
+      - name: Nommer l'APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk lc-caisse.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lc-caisse-apk
+          path: lc-caisse.apk
+      - name: Publier l'APK sur la release v1.0.0-caisse
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view v1.0.0-caisse >/dev/null 2>&1 || gh release create v1.0.0-caisse --title "LC Caisse 1.0.0" --notes "Application Android caisse comptoir. Impression directe Wi-Fi ou Bluetooth, toutes imprimantes ESC/POS, sans RawBT. APK de distribution interne."
+          gh release upload v1.0.0-caisse lc-caisse.apk#lc-caisse.apk --clobber
