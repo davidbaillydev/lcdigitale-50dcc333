@@ -418,6 +418,7 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
           )}
           {method === "card" && <p className="text-sm text-muted-foreground">Encaissez sur le terminal bancaire puis validez.</p>}
           <Button variant="secondary" className="min-h-12" disabled={busy || remaining<=0 || !Number.isFinite(partN) || partN<=0 || partN>remaining || change==null} onClick={()=>{setPayments((ps)=>[...ps,{method,amount:partN,...(method==="cash" ? {given:given ? givenN : partN,change:change ?? 0} : {})}]);setPart("");setGiven("");}}>Ajouter ce règlement</Button>
+          {loyaltyRed && loyaltyCard?.settings.cardOnly && <p className="text-sm text-muted-foreground">Cagnotte fidélité : règlement par carte bancaire uniquement.</p>}
           <Button className="min-h-14 text-lg" disabled={busy || (payments.length>0 ? remaining!==0 : partN!==total || change == null)} onClick={checkout}>Valider l'encaissement</Button>
         </DialogContent>
       </Dialog>

@@ -188,7 +188,7 @@ async function createCalculatedOrder(supabaseAdmin: Awaited<typeof import("@/int
     const serviceFee = computeServiceFee(r.config.serviceFee, subtotal, data.mode as ServiceFeeChannel);
     if (promo.error) throw new Error(promo.error);
     const { resolveLoyalty } = await import("./loyalty.server");
-    const loyalty = testUserId ? null : await resolveLoyalty(supabaseAdmin, r, data.loyalty_card, subtotal - promo.discount, promo.discount, data.loyalty_use !== false);
+    const loyalty = testUserId ? null : await resolveLoyalty(supabaseAdmin, r, data.loyalty_card, subtotal - promo.discount, promo.discount, data.loyalty_use !== false, data.payment_method === "online" && (await import("./loyalty")).loyaltyCardProvider(provider));
 
     const { data: row, error } = await supabaseAdmin
       .from("orders")
@@ -252,14 +252,14 @@ async function createCalculatedOrder(supabaseAdmin: Awaited<typeof import("@/int
     if (provider === "paypal" || provider === "lyra" || provider === "mollie") {
       const res = await startOnlinePayment(provider, { id: row.id, order_number: row.order_number, total: Number(row.total), restaurant_id: r.id,
         currency: currencyOf(r), email: data.email || null }, r.name, `${data.origin}/${r.slug}/suivi/${row.id}?access=${encodeURIComponent(access)}`, data.mode,
-        !!promo.code?.startsWith("AUTO-") && r.config.marketing?.autoDiscounts?.find((a) => a.id === promo.code?.slice(5))?.paymentMethod === "card");
+        !!promo.code?.startsWith("AUTO-") && r.config.marketing?.autoDiscounts?.find((a) => a.id === promo.code?.slice(5))?.paymentMethod === "card" || (provider === "mollie" && !!loyalty?.loyalty_discount && !!r.config.loyalty?.cardOnly));
       return { ...base, redirectUrl: "redirectUrl" in res ? res.redirectUrl : null, form: "form" in res ? res.form : null };
     }
     if (!stripe) return base;
     const pi = await stripeCall("/payment_intents", stripe.secret, {
       amount: String(Math.round(Number(row.total) * 100)),
       currency: "eur",
-      "automatic_payment_methods[enabled]": "true",
+      ...(loyalty?.loyalty_discount && r.config.loyalty?.cardOnly ? { "payment_method_types[]": "card" } : { "automatic_payment_methods[enabled]": "true" }),
       description: `${r.name} — commande n° ${row.order_number}`,
       "metadata[order_id]": row.id,
       ...(data.email ? { receipt_email: data.email } : {}),
@@ -362,7 +362,7 @@ export const createKioskOrder = createServerFn({ method: "POST" })
     const serviceFee = computeServiceFee(r.config.serviceFee, subtotal, "kiosk");
     if (promo.error) throw new Error(promo.error);
     const { resolveLoyalty } = await import("./loyalty.server");
-    const loyalty = await resolveLoyalty(supabaseAdmin, r, data.loyalty_card, subtotal - promo.discount, promo.discount, data.loyalty_use !== false);
+    const loyalty = await resolveLoyalty(supabaseAdmin, r, data.loyalty_card, subtotal - promo.discount, promo.discount, data.loyalty_use !== false, data.payment_method === "card_terminal");
     const { data: row, error } = await supabaseAdmin
       .from("orders")
       .insert({

@@ -432,11 +432,13 @@ function Kiosk() {
           {promo.d && <p className="text-2xl text-primary">{promo.d.label} : -{euro(promo.d.discount)}</p>}
           {serviceFee > 0 && <p className="text-2xl">{serviceFeeLabel(restaurant.config.serviceFee)} : {euro(serviceFee)}</p>}
           <p className="text-3xl">Total : <span className="font-display text-primary">{euro(toPay)}</span></p>
+          {loyaltyRed && loyaltyCard?.settings.cardOnly && <p className="text-xl text-muted-foreground">Cagnotte fidélité appliquée uniquement avec la carte bancaire.</p>}
           <div className="grid w-full max-w-4xl grid-cols-2 gap-6">
             {!cardOnly && restaurant.config.payments?.counter !== false && featuresOf(restaurant.enabled_features).borne_cash_payment && <button disabled={busy} onClick={() => pay("counter")} className="flex flex-col items-center gap-4 rounded-2xl border-2 border-border bg-card p-10 short:p-5 active:border-primary disabled:opacity-50">
               <Banknote className="short:h-12 short:w-12 h-20 w-20 text-primary" />
               <span className="font-display text-4xl short:text-3xl">Payer au comptoir</span>
               <span className="text-lg text-muted-foreground">Espèces · Tickets resto</span>
+              {loyaltyRed && loyaltyCard?.settings.cardOnly && <span className="text-base text-muted-foreground">Sans la cagnotte fidélité</span>}
             </button>}
             {(cardOnly || restaurant.config.payments?.card_terminal !== false) && <button disabled={busy} onClick={() => pay("card_terminal")} className="flex flex-col items-center gap-4 rounded-2xl border-2 border-border bg-card p-10 short:p-5 active:border-primary disabled:opacity-50">
               <CreditCard className="short:h-12 short:w-12 h-20 w-20 text-primary" />

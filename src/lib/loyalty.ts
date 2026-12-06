@@ -5,11 +5,16 @@ export type LoyaltySettings = {
   minPoints: number;       // minimum de points pour utiliser la cagnotte
   expiryMonths: number;    // expiration après inactivité
   stackWithPromo: boolean; // cumul avec codes promo / remises automatiques
+  /** Cagnotte utilisable seulement avec un paiement par carte bancaire (cumul inchangé). */
+  cardOnly: boolean;
   /** Nom du programme vu par le client ; vide = « Fidélité {nom du restaurant} ». */
   label: string;
 };
 
-export const LOYALTY_DEFAULTS: LoyaltySettings = { pointsPerEuro: 1, euroPer100: 5, minPoints: 100, expiryMonths: 12, stackWithPromo: false, label: "" };
+export const LOYALTY_DEFAULTS: LoyaltySettings = { pointsPerEuro: 1, euroPer100: 5, minPoints: 100, expiryMonths: 12, stackWithPromo: false, cardOnly: false, label: "" };
+
+/** Fournisseurs en ligne où le paiement peut être verrouillé sur la carte. */
+export const loyaltyCardProvider = (p: string | null | undefined) => p === "stripe" || p === "mollie";
 
 export function loyaltySettings(raw: Partial<LoyaltySettings> | null | undefined): LoyaltySettings {
   return { ...LOYALTY_DEFAULTS, ...(raw ?? {}) };
@@ -18,7 +23,8 @@ export function loyaltySettings(raw: Partial<LoyaltySettings> | null | undefined
 export const pointsValue = (points: number, s: LoyaltySettings) => Math.floor(points * s.euroPer100) / 100;
 
 /** Points à dépenser et remise, plafonnés au montant restant ; null si non utilisable. */
-export function loyaltyRedemption(balance: number, payable: number, s: LoyaltySettings, promoDiscount: number) {
+export function loyaltyRedemption(balance: number, payable: number, s: LoyaltySettings, promoDiscount: number, card = true) {
+  if (s.cardOnly && !card) return null;
   if (balance < s.minPoints || payable <= 0 || s.euroPer100 <= 0) return null;
   if (promoDiscount > 0 && !s.stackWithPromo) return null;
   const maxPoints = Math.floor((payable * 100) / s.euroPer100);

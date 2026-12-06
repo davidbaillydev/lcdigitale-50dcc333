@@ -120,7 +120,7 @@ export const saveLoyaltySettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({
     restaurantId: z.string().uuid(),
-    settings: z.object({ pointsPerEuro: z.number().min(0.1).max(100), euroPer100: z.number().min(0.1).max(100), minPoints: z.number().int().min(0).max(100000), expiryMonths: z.number().int().min(1).max(60), stackWithPromo: z.boolean(), label: z.string().trim().max(40).default("") }).strict(),
+    settings: z.object({ pointsPerEuro: z.number().min(0.1).max(100), euroPer100: z.number().min(0.1).max(100), minPoints: z.number().int().min(0).max(100000), expiryMonths: z.number().int().min(1).max(60), stackWithPromo: z.boolean(), cardOnly: z.boolean().default(false), label: z.string().trim().max(40).default("") }).strict(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: admin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });

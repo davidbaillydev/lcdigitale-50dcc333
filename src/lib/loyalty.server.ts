@@ -25,11 +25,11 @@ export async function issueCard(db: any, accountId: string) {
 type R = { id: string; enabled_features?: unknown; config: { loyalty?: Partial<LoyaltySettings> } };
 
 /** Résout la remise fidélité côté serveur à partir du jeton de carte. */
-export async function resolveLoyalty(db: any, r: R, token: string | undefined, payable: number, promoDiscount: number, use = true) {
+export async function resolveLoyalty(db: any, r: R, token: string | undefined, payable: number, promoDiscount: number, use = true, card = true) {
   const none = { loyalty_account_id: null as string | null, loyalty_points_used: 0, loyalty_discount: 0 };
   if (!token || !featuresOf(r.enabled_features).loyalty) return none;
   const acc = await accountByToken(db, r.id, token);
   if (!acc) return none;
-  const red = use && loyaltyRedemption(acc.balance, payable, loyaltySettings(r.config.loyalty), promoDiscount);
+  const red = use && loyaltyRedemption(acc.balance, payable, loyaltySettings(r.config.loyalty), promoDiscount, card);
   return red ? { loyalty_account_id: acc.id, loyalty_points_used: red.points, loyalty_discount: red.discount } : { ...none, loyalty_account_id: acc.id };
 }

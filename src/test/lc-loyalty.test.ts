@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { featuresOf } from "@/lib/features";
-import { cardToken, loyaltyProgramName, loyaltyRedemption, loyaltySettings, phoneKey, pointsEarned, pointsValue } from "@/lib/loyalty";
+import { cardToken, loyaltyProgramName, loyaltyRedemption, loyaltySettings, phoneKey, pointsEarned, pointsValue, loyaltyCardProvider } from "@/lib/loyalty";
 
 const s = loyaltySettings({});
 
@@ -22,6 +22,15 @@ describe("LC Loyalty", () => {
   it("non cumulable avec une remise sauf réglage contraire", () => {
     expect(loyaltyRedemption(300, 20, s, 2)).toBeNull();
     expect(loyaltyRedemption(300, 20, { ...s, stackWithPromo: true }, 2)).toEqual({ points: 300, discount: 15 });
+  });
+  it("cagnotte réservée à la carte bancaire si le restaurant l'active, cumul inchangé", () => {
+    const c = { ...s, cardOnly: true };
+    expect(loyaltyRedemption(300, 20, c, 0, false)).toBeNull();
+    expect(loyaltyRedemption(300, 20, c, 0, true)).toEqual({ points: 300, discount: 15 });
+    expect(loyaltyRedemption(300, 20, s, 0, false)).toEqual({ points: 300, discount: 15 });
+    expect(pointsEarned(20, c)).toBe(20);
+    expect(loyaltyCardProvider("stripe") && loyaltyCardProvider("mollie")).toBe(true);
+    expect(loyaltyCardProvider("paypal") || loyaltyCardProvider("lyra") || loyaltyCardProvider(null)).toBe(false);
   });
   it("téléphone normalisé et jeton extrait d'un QR", () => {
     expect(phoneKey("+33 6 12 34 56 78")).toBe(phoneKey("06.12.34.56.78"));

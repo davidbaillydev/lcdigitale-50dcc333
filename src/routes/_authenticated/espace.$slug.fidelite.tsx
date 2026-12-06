@@ -115,6 +115,7 @@ function SettingsForm({ restaurantId, initial }: { restaurantId: string; initial
         {num("expiryMonths", "Expiration après inactivité (mois)")}
       </div>
       <label className="flex items-center gap-2"><input type="checkbox" className="h-5 w-5" checked={s.stackWithPromo} onChange={(e) => setS({ ...s, stackWithPromo: e.target.checked })} />Cumulable avec les codes promo et remises automatiques</label>
+      <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" checked={!!s.cardOnly} onChange={(e) => setS({ ...s, cardOnly: e.target.checked })} /><span>Cagnotte utilisable uniquement avec un paiement par carte bancaire<span className="block text-xs text-muted-foreground">Les points se cumulent sur toutes les commandes. En ligne : Stripe et Mollie uniquement (paiement verrouillé sur la carte).</span></span></label>
       <Button className="h-12" disabled={m.isPending} onClick={() => m.mutate()}>Enregistrer les règles</Button>
     </section>
   );

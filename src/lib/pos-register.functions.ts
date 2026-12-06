@@ -127,6 +127,8 @@ export const createPosOrder = createServerFn({ method: "POST" })
     }
     const { resolveLoyalty } = await import("./loyalty.server");
     const loyalty = await resolveLoyalty(admin, r as never, data.loyalty_card, subtotal - manualDiscount, 0);
+    const { loyaltySettings } = await import("./loyalty");
+    if (loyalty.loyalty_discount && loyaltySettings((r as { config?: { loyalty?: object } }).config?.loyalty).cardOnly && !data.payments.every((p) => p.method === "card")) throw new Error("La cagnotte fidélité s'utilise uniquement avec un paiement par carte bancaire.");
     const discount = Math.round((manualDiscount + loyalty.loyalty_discount) * 100) / 100;
     const total = Math.round((subtotal-discount)*100)/100;
     const payments = validatePosPayments(total, data.payments.map((p)=>({method:p.method,amount:p.amount,...(p.given !== undefined ? {given:p.given} : {})})));
