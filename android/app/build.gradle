@@ -3,6 +3,14 @@ apply plugin: 'com.android.application'
 def lcBorneApp = project.findProperty('lcBorneApp') == 'true'
 def lcCaisseApp = project.findProperty('lcCaisseApp') == 'true'
 
+// Signature de publication (Play Store). Absente = signature debug, comme avant.
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+def keystoreProperties = new Properties()
+def hasReleaseKeystore = keystorePropertiesFile.exists()
+if (hasReleaseKeystore) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+
 android {
     namespace "fr.lcdigitale.cuisine"
     compileSdk rootProject.ext.compileSdkVersion
@@ -21,10 +29,21 @@ android {
         }
     }
     buildFeatures { buildConfig true }
+    signingConfigs {
+        release {
+            if (hasReleaseKeystore) {
+                storeFile rootProject.file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            signingConfig hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
         }
     }
 }
