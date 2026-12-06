@@ -28,7 +28,7 @@ describe("APK LC Borne séparée de LC Cuisine", () => {
     const java = readFileSync("android/app/src/main/java/fr/lcdigitale/cuisine/LcKitchenPlugin.java", "utf8");
     expect(java.match(/boolean on = BuildConfig.IS_KIOSK \|\| call.getBoolean\("on", true\);/g)).toHaveLength(2);
     const gradle = readFileSync("android/app/build.gradle", "utf8");
-    expect(gradle).toContain('applicationId lcBorneApp ? "fr.lcdigitale.borne" : "fr.lcdigitale.cuisine"');
+    expect(gradle).toContain('applicationId lcBorneApp ? "fr.lcdigitale.borne" : (lcCaisseApp ? "fr.lcdigitale.caisse" : "fr.lcdigitale.cuisine")');
     expect(gradle).toContain('buildConfigField "boolean", "IS_KIOSK", lcBorneApp.toString()');
   });
   it("publie lc-borne.apk sur la release dédiée avec déclenchement manuel et push", () => {
