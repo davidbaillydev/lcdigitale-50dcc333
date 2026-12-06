@@ -178,6 +178,7 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
     } catch (e) { toast.error((e as Error).message); }
   };
   const canManage = st?.canManage === true;
+  const canDiscount = st?.canDiscount === true;
   const noSession = !st?.session;
   const journalControls = canManage && <><Button variant="secondary" className="min-h-12" onClick={() => {setTools(false);setJournal(true);}}><History />Journal Z</Button><Button asChild variant="secondary" className="min-h-12"><Link to="/espace/$slug/caisse/gestion" params={{ slug }}>Gestion caisse</Link></Button></>;
   const reports = <>
@@ -373,7 +374,7 @@ function Register({ restaurantId, name, slug, restaurant }: { restaurantId: stri
           </ul>
           <div className="pos-cart-footer space-y-3 border-t border-border p-4">
             {loyaltyOn && lines.length > 0 && <Button variant="outline" className="min-h-11 w-full justify-start" onClick={() => setLoyaltyOpen(true)}><Gift />{loyaltyToken ? loyaltyRed ? `Fidélité : −${euro(loyaltyRed.discount)}` : "Carte fidélité associée" : "Carte fidélité"}</Button>}
-            {(canManage || !noSession) && <div className="flex gap-2">{canManage && <Button variant="secondary" className="min-h-11 flex-1" disabled={!lines.length} onClick={()=>setDiscountOpen(true)}>Remise{discount ? ` · ${euro(discountAmount)}` : ""}</Button>}{!noSession && <Button variant="secondary" className="min-h-11 flex-1" disabled={!lines.length} onClick={()=>setParkOpen(true)}>Mettre en attente</Button>}</div>}
+            {(canDiscount || !noSession) && <div className="flex gap-2">{canDiscount && <Button variant="secondary" className="min-h-11 flex-1" disabled={!lines.length} onClick={()=>setDiscountOpen(true)}>Remise{discount ? ` · ${euro(discountAmount)}` : ""}</Button>}{!noSession && <Button variant="secondary" className="min-h-11 flex-1" disabled={!lines.length} onClick={()=>setParkOpen(true)}>Mettre en attente</Button>}</div>}
             {(discount || loyaltyRed) && <div className="space-y-1 text-sm text-muted-foreground"><div className="flex justify-between"><span>Sous-total</span><span className="tabular-nums">{euro(subtotal)}</span></div>{discount && <div className="flex justify-between"><span>{discount.reason}</span><span className="tabular-nums">−{euro(discountAmount)}</span></div>}{loyaltyRed && <div className="flex justify-between"><span>Fidélité</span><span className="tabular-nums">−{euro(loyaltyRed.discount)}</span></div>}</div>}
             {discountError && <p className="text-sm text-destructive">{discountError}</p>}
             <div className="flex items-baseline justify-between"><span className="text-sm text-muted-foreground">Total TTC</span><strong className="text-3xl tabular-nums">{euro(total)}</strong></div>

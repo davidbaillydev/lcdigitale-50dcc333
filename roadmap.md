@@ -1,6 +1,6 @@
 # Roadmap
 
-- [ ] Sécurité ciblée : PIN cuisine vérifié côté serveur avant lecture, protection des prix contre l’auto-réduction par un gérant et restrictions des remises. Validation du changement de droits attendue ; aucun autre signalement à traiter.
+- [x] Sécurité ciblée : PIN cuisine vérifié côté serveur et accès direct bloqué sans preuve ; tarifs/structures et remises réservés à l’agence ; montants enregistrés protégés. Tests serveur et parcours cuisine/gérant/agence vérifiés, sans vente fiscale ni clôture Miami. Restaurant de vérification désactivé, accès retirés, traces techniques conservées. Aucune publication.
 
 - [x] Fermer les 4 sessions de caisse restées ouvertes (Chick'N Co Gaillac, Express Saveur, french poulet braise, ISTANBUL), puis remettre leur module caisse à « désactivé » comme avant.
 - [x] Chez Miami Crousty Léguevin : ouvrir la caisse, encaisser un ticket en **mode formation**, vérifier qu'il ne compte ni dans les ventes ni dans le Z, puis clôturer.

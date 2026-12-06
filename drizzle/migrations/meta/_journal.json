@@ -519,6 +519,27 @@
       "when": 1796554948722,
       "tag": "0073_app_releases",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1796561910408,
+      "tag": "0074_kitchen_pin_and_financial_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1796562023743,
+      "tag": "0075_protect_option_group_pricing_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1796562374447,
+      "tag": "0076_kitchen_verified_session_identity",
+      "breakpoints": true
     }
   ]
 }

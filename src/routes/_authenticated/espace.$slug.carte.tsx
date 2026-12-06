@@ -63,6 +63,7 @@ function MenuEditor() {
   const opt = useOptionData(r?.id);
   const currency = currencyOf(r as { config?: { currency?: string } | null } | undefined);
   const canManage = r?.role === "agency" || r?.role === "manager";
+  const agency = r?.role === "agency";
   const load = useServerFn(loadMenu);
   const save = useServerFn(saveMenu);
   const analyze = useServerFn(analyzeMenu);
@@ -162,14 +163,14 @@ function MenuEditor() {
       <RestaurantNav slug={slug} className="print:hidden" />
         <h1 className="mt-4 text-5xl">Carte · {r?.name}</h1>
         <Button className="mt-3" variant="outline" onClick={() => setSimulation(true)}><FlaskConical /> Tester le menu sans payer</Button>
-        <div className="mt-3"><MenuTemplatePicker templates={templates} menu={menu} onApply={(next, count) => { update(next); toast.success(`Structure appliquée à ${count} plat(s) dans le brouillon`); }} /></div>
+        {agency && <div className="mt-3"><MenuTemplatePicker templates={templates} menu={menu} onApply={(next, count) => { update(next); toast.success(`Structure appliquée à ${count} plat(s) dans le brouillon`); }} /></div>}
         {r && <MenuSimulation key={r.id} open={simulation} onClose={() => setSimulation(false)} menu={menu} options={opt.data} soldOut={soldOut} name={r.name} dirty={dirty} />}
         {r?.role === "agency" && <MenuTemplatePanel restaurantId={r.id} name={r.name} onSaved={() => { void listTemplates({ data: { restaurantId: r.id } }).then(setTemplates).catch((e) => toast.error(e.message)); }} />}
         <p className="text-sm text-muted-foreground">
           {!menu.length ? "Carte vierge : déposez votre menu ci-dessous ou ajoutez vos catégories à la main." : custom ? "Carte personnalisée de ce restaurant." : "Vous partez de la carte de base : elle deviendra propre à ce restaurant dès le premier enregistrement."} Les modifications n'affectent aucun autre établissement.
         </p>
 
-        <div className="mt-6 space-y-3">
+        {agency && <div className="mt-6 space-y-3">
           <input ref={input} className="sr-only" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.csv,application/pdf,image/jpeg,image/png,image/webp,text/plain,text/csv" onChange={(e) => void importFile(e.target.files?.[0])} aria-label="Choisir une carte à importer" />
           <div role="button" tabIndex={0} onClick={() => input.current?.click()} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.current?.click(); } }}
             onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(e) => { e.preventDefault(); setDragging(false); void importFile(e.dataTransfer.files[0]); }}
@@ -208,7 +209,7 @@ function MenuEditor() {
             </div>
           </DialogContent>}
           </Dialog>
-        </div>
+        </div>}
 
         {menu.length > 0 && <div className="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4">
           <Languages className="h-6 w-6 text-primary" />
@@ -218,7 +219,7 @@ function MenuEditor() {
           {!missing && <Button variant="ghost" onClick={() => { if (confirm("Retraduire toute la carte ? Vos corrections de traduction seront remplacées.")) void pretranslate(true); }} disabled={translating}>Tout retraduire</Button>}
         </div>}
 
-        {(() => {
+        {agency && (() => {
           const ids = new Set(menu.flatMap((c) => c.items.map((i) => i.id)));
           const toggle = (d: (typeof PRESET_DRINKS)[number]) => {
             if (ids.has(d.id)) { update(menu.map((c) => ({ ...c, items: c.items.filter((i) => i.id !== d.id) }))); return; }
@@ -233,7 +234,7 @@ function MenuEditor() {
           </details>;
         })()}
 
-        {r && <OptionGroupsPanel restaurantId={r.id} data={opt.data} reload={opt.reload} />}
+        {r && <OptionGroupsPanel agency={agency} restaurantId={r.id} data={opt.data} reload={opt.reload} />}
 
         {menu.length > 1 && <p className="mt-6 flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-sm font-semibold text-primary"><GripVertical className="h-5 w-5 shrink-0" /> Astuce : attrapez la poignée ⋮⋮ d'une catégorie et glissez-la pour changer son ordre.</p>}
         <div className="mt-3 space-y-3">
@@ -258,11 +259,11 @@ function MenuEditor() {
                 <div className="col-span-3 flex justify-end gap-1 sm:ml-auto">
                   <Button size="icon" variant="ghost" onClick={() => update(move(menu, ci, -1))} aria-label="Monter"><ArrowUp /></Button>
                   <Button size="icon" variant="ghost" onClick={() => update(move(menu, ci, 1))} aria-label="Descendre"><ArrowDown /></Button>
-                  <Button size="icon" variant="ghost" title="Dupliquer la catégorie et ses plats" aria-label={`Dupliquer la catégorie ${c.label}`} onClick={() => {
+                  <Button disabled={!agency && c.items.length > 0} size="icon" variant="ghost" title="Dupliquer la catégorie et ses plats" aria-label={`Dupliquer la catégorie ${c.label}`} onClick={() => {
                     const copy: Category = { ...c, id: uid("cat"), label: `${c.label} (copie)`, items: c.items.map((i) => ({ ...i, id: uid("item"), image: undefined })) };
                     update([...menu.slice(0, ci + 1), copy, ...menu.slice(ci + 1)]); setOpen(copy.id); toast.success(`Catégorie « ${c.label} » dupliquée — pensez à enregistrer la carte`);
                   }}><Copy /></Button>
-                  <Button size="icon" variant="ghost" onClick={() => { if (confirm(`Supprimer la catégorie « ${c.label} » et ses plats ?`)) update(menu.filter((_, i) => i !== ci)); }} aria-label="Supprimer la catégorie"><Trash2 /></Button>
+                  <Button size="icon" variant="ghost" onClick={() => { if (confirm(`Supprimer la catégorie « ${c.label} » et ses plats ?`)) update(menu.filter((_, i) => i !== ci)); }} disabled={!agency && c.items.length > 0} aria-label="Supprimer la catégorie"><Trash2 /></Button>
                   <Button size="sm" variant="secondary" onClick={() => setOpen(open === c.id ? null : c.id)}>{open === c.id ? "Fermer" : "Plats"}</Button>
                 </div>
               </div>
@@ -287,9 +288,9 @@ function MenuEditor() {
                           {it.removable !== undefined && it.removable.length === 0 && <p className="text-xs text-muted-foreground">Liste vide : le client ne pourra retirer aucun ingrédient. Tapez des ingrédients ci-dessus ou passez en mode automatique.</p>}
                           {it.removable === undefined && <p className="text-xs text-muted-foreground">Les ingrédients de la description seront proposés au retrait ; tout le reste du plat n'est pas modifiable.</p>}
                         </div>
-                        <label className="flex items-center gap-2 text-xs font-semibold">TVA <select className="min-h-10 rounded-md border border-input bg-background px-2 text-sm" value={it.vatRate ?? ""} onChange={(e) => setItem(ci, ii, { vatRate: e.target.value ? (Number(e.target.value) as 5.5 | 10 | 20) : undefined })}><option value="">Taux par défaut</option><option value="5.5">5,5 % (vente à emporter différée)</option><option value="10">10 % (restauration)</option><option value="20">20 % (alcools)</option></select></label>
-                        <ItemOptionsEditor restaurantId={r!.id} productId={it.id} data={opt.data} reload={opt.reload} />
-                        {!!it.options?.length && <TemplateOptionsEditor options={it.options} onChange={(options) => setItem(ci, ii, { options })} />}
+                        <label className="flex items-center gap-2 text-xs font-semibold">TVA <select disabled={!agency} className="min-h-10 rounded-md border border-input bg-background px-2 text-sm" value={it.vatRate ?? ""} onChange={(e) => setItem(ci, ii, { vatRate: e.target.value ? (Number(e.target.value) as 5.5 | 10 | 20) : undefined })}><option value="">Taux par défaut</option><option value="5.5">5,5 % (vente à emporter différée)</option><option value="10">10 % (restauration)</option><option value="20">20 % (alcools)</option></select></label>
+                        <ItemOptionsEditor agency={agency} restaurantId={r!.id} productId={it.id} data={opt.data} reload={opt.reload} />
+                        {agency && !!it.options?.length && <TemplateOptionsEditor options={it.options} onChange={(options) => setItem(ci, ii, { options })} />}
                         {!!it.options?.length && <p className="text-xs text-muted-foreground">Options conservées : {it.options.map((o) => o.label).join(" · ")}</p>}
                         <div className="space-y-2 rounded-md border border-dashed border-border p-2">
                           <p className="text-xs font-semibold text-muted-foreground">Détails du plat · allergènes et langues, dépliez pour modifier</p>
@@ -304,7 +305,7 @@ function MenuEditor() {
                         </div>
                       </div>
                       <div>
-                        <Input type="number" step={moneyDecimals(currency) ? "0.1" : "50"} min="0" value={it.price} onChange={(e) => setItem(ci, ii, { price: Math.max(0, Number(e.target.value)) })} aria-label="Prix" />
+                        <Input disabled={!agency} type="number" step={moneyDecimals(currency) ? "0.1" : "50"} min="0" value={it.price} onChange={(e) => setItem(ci, ii, { price: Math.max(0, Number(e.target.value)) })} aria-label="Prix" />
                         <span className="text-xs text-muted-foreground">Prix {currencyUnit(currency)}</span>
                       </div>
                       <div className="col-span-2 flex flex-wrap items-start justify-end gap-1 lg:col-span-1">
@@ -327,22 +328,22 @@ function MenuEditor() {
                             ))}
                           </DropdownMenuContent>
                         </DropdownMenu>
-                        <Button size="icon" variant="ghost" title="Dupliquer le plat" aria-label={`Dupliquer le plat ${it.name}`} onClick={() => {
+                        <Button size="icon" variant="ghost" disabled={!agency} title="Dupliquer le plat" aria-label={`Dupliquer le plat ${it.name}`} onClick={() => {
                           const copy: MenuItem = { ...it, id: uid(it.id), name: `${it.name} (copie)`, image: undefined };
                           setCat(ci, { items: [...c.items.slice(0, ii + 1), copy, ...c.items.slice(ii + 1)] }); toast.success(`« ${it.name} » dupliqué — pensez à enregistrer la carte`);
                         }}><Copy /></Button>
-                        <Button size="icon" variant="ghost" onClick={() => setCat(ci, { items: c.items.filter((_, i) => i !== ii) })} aria-label="Supprimer le plat"><Trash2 /></Button>
+                        <Button size="icon" variant="ghost" onClick={() => setCat(ci, { items: c.items.filter((_, i) => i !== ii) })} disabled={!agency} aria-label="Supprimer le plat"><Trash2 /></Button>
                       </div>
                     </div>
                   ))}
-                  <Button variant="secondary" onClick={() => setCat(ci, { items: [...c.items, { id: uid(c.id), name: "Nouveau plat", price: 0 }] })}><Plus /> Ajouter un plat</Button>
+                  <Button disabled={!agency} variant="secondary" onClick={() => setCat(ci, { items: [...c.items, { id: uid(c.id), name: "Nouveau plat", price: 0 }] })}><Plus /> Ajouter un plat</Button>
                 </div>
               )}
             </section>
           ))}
         </div>
         <Button className="mt-4" variant="secondary" onClick={() => { const id = uid("cat"); update([...menu, { id, label: "Nouvelle catégorie", items: [] }]); setOpen(id); }}><Plus /> Ajouter une catégorie</Button>
-        {custom && (
+        {custom && agency && (
           <Button className="ml-2 mt-4" variant="ghost" onClick={async () => {
             if (!confirm("Revenir à la carte de base ? Vos modifications seront perdues.")) return;
             await save({ data: { restaurantId: r!.id, menu: null } }); toast.success("Carte de base rétablie"); location.reload();

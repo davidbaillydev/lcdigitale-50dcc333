@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { normalizeCode, type PromoScope } from "./promo";
+import { assertAgencyFinancialAccess } from "./financial-permissions";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function isAgency(supabase: any, userId: string) {
@@ -59,6 +60,7 @@ export const savePromo = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => promoSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertManager(context.supabase, context.userId, data.restaurantId);
+    assertAgencyFinancialAccess(await isAgency(context.supabase, context.userId));
     if (data.kind === "percent" && data.value > 100) throw new Error("Un pourcentage ne peut pas dépasser 100 %");
     if (data.starts_at && data.ends_at && data.starts_at > data.ends_at) throw new Error("La date de fin est avant la date de début");
     const scope = data.scope && (data.scope.categories.length || data.scope.items.length) ? data.scope : null;
@@ -81,6 +83,7 @@ export const deletePromo = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ restaurantId: z.string().uuid(), id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertManager(context.supabase, context.userId, data.restaurantId);
+    assertAgencyFinancialAccess(await isAgency(context.supabase, context.userId));
     await (await admin()).from("restaurant_promo_codes").delete().eq("id", data.id).eq("restaurant_id", data.restaurantId);
     return { ok: true };
   });
@@ -106,6 +109,7 @@ export const saveMarketing = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ restaurantId: z.string().uuid(), marketing: marketingSchema }).parse(d))
   .handler(async ({ data, context }) => {
     await assertManager(context.supabase, context.userId, data.restaurantId);
+    assertAgencyFinancialAccess(await isAgency(context.supabase, context.userId));
     const m = data.marketing;
     if (m.firstOrder.enabled && (m.firstOrder.value <= 0 || (m.firstOrder.kind === "percent" && m.firstOrder.value > 100))) throw new Error("Montant de l'offre de premier achat invalide");
     for (const a of m.autoDiscounts ?? []) if (a.enabled && (a.value <= 0 || (a.kind === "percent" && a.value > 100))) throw new Error(`Montant invalide pour la remise « ${a.name || "sans nom"} »`);

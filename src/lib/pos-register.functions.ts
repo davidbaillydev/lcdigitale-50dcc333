@@ -49,7 +49,9 @@ export const getPosState = createServerFn({ method: "POST" })
       live = report as unknown as ZReport;
     }
     const { data: last } = manager ? await admin.from("pos_sessions").select("id, z_number, opened_at, closed_at, z_report").eq("restaurant_id", data.restaurantId).not("closed_at", "is", null).order("closed_at", { ascending: false }).limit(10) : { data: [] };
-    return { session: s, live, history: last ?? [], canManage: manager };
+    const { data: agency, error: agencyError } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (agencyError) throw new Error("Vérification des droits impossible.");
+    return { session: s, live, history: last ?? [], canManage: manager, canDiscount: agency === true };
   });
 
 export const openPosSession = createServerFn({ method: "POST" })
@@ -86,7 +88,9 @@ export const createPosOrder = createServerFn({ method: "POST" })
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { r, admin, manager } = await guard(context.supabase, context.userId, data.restaurantId);
-    assertPosDiscount(manager, data.discount);
+    const { data: agency, error: agencyError } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (agencyError) throw new Error("Vérification des droits impossible.");
+    assertPosDiscount(agency === true, data.discount);
     const { data: existing } = await admin.from("orders").select("*").eq("restaurant_id", r.id).eq("pos_request_id", data.requestId).maybeSingle();
     if (existing) {
       if (!manager && existing.pos_created_by !== context.userId) throw new Error("Ticket non autorisé.");

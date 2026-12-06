@@ -13,7 +13,7 @@
 - HTML and ESC/POS tickets share ticket.ts presentation helpers; optional catalog/group context restores missing option labels by stable IDs only, with snapshot-name fallback. Preserve kitchen visibility, prices and non-fiscal warnings. Why: previews and physical tickets must agree without changing orders/payments.
 - Hours/delivery/config use jsonb; public pages use `/$slug`. `getCatalog(restaurant)` resolves restaurants.menu over catalogs.ts/menu_key. Servers recompute totals, never trusting client prices.
 - Item schedules use shared Paris-time checks: now for immediate orders, validated slots for planned orders; end is exclusive, overnight belongs to its start day. Why: all channels agree.
-- Customer orders are inserted by a public server function with the admin client; staff read/update orders via RLS (`can_access_restaurant`) and Realtime filtered by restaurant_id.
+- Orders use server prices; kitchen RLS requires a verified session PIN grant. Managers/agency keep business access. Why: a UI lock is not authorization.
 - Agency admins use user_roles and agency-verified invitations only; restaurant roles use restaurant_members. Why: no public privilege grants.
 - Site/kiosk/courier use BrandTheme; authenticated screens/dialogs use editorial tokens with restaurant logos. Why: recognizable restaurants, consistent administration.
 - Menu imports stay staged until saved; a pure draft merge preserves existing records, deduplicates exact names and allocates collision-checked IDs. Google keys stay private; Lovable fallback only for invalid key, quota or outage, never refusals; warning saved. Why: protect menus, keys and AI use.
@@ -45,7 +45,7 @@
 - Zoho commission drafts: agency-checked; dedupe via per-restaurant/month reference_number read from Zoho. Why: no duplicates.
 - POS hashes/JET are DB-atomic; exports agency-only, legacy explicit, attestation unsigned. Why: integrity is not compliance.
 - On-site loyalty enrollment (kiosk/POS, enrollLoyaltyOnSite) only creates new accounts; an already-registered phone never gets a card there. Why: typing someone's number must not hand over their balance.
-- Cashier membership uses can_use_pos, not can_access_restaurant; POS checks roles per request, restricts employee tickets/drafts to their author and keeps session management, reports, manual discounts and voids manager-only. Why: employee settlement must not grant manager or kitchen powers.
+- POS uses can_use_pos and employee-owned tickets/drafts; sessions/reports/voids require managers. Prices/choice structures, marketing and manual discounts require agency. Why: prevent self-awarded reductions across channels.
 - Counter POS back office (/espace/$slug/caisse/gestion, sections in URL search) is manager/agency-only via assertPosAccess(managerOnly) and reads existing POS chains server-side; prints are logged to the JET (print/reprint/report), archive creation stays agency-only. Why: one control screen without new mutable fiscal tables.
 - Counter POS offline (src/lib/pos-offline.ts): provisional HL-n tickets replayed via createPosOrder (same requestId) get definitive numbers; no discount/loyalty offline, Z blocked while pending. Why: fiscal numbering stays server-side.
 - POS sale presentation uses PosProductTile and scoped .pos-register styles, horizontal categories, independently scrolling catalog/cart and a mobile pane switch; secondary controls remain role-filtered in the actions dialog. Why: tablet checkout stays visible without changing sale logic or other screens.

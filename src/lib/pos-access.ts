@@ -13,10 +13,11 @@ export async function assertPosAccess(db: SupabaseClient<Database>, userId: stri
   throw new Error(managerOnly ? "Réservé au gérant ou à l’agence." : "Accès caisse non autorisé.");
 }
 
-export function assertPosDiscount(manager: boolean, discount: unknown) {
-  if (!manager && discount != null) throw new Error("Les remises manuelles sont réservées au responsable.");
+export function assertPosDiscount(agency: boolean, discount: unknown) {
+  if (!agency && discount != null) throw new Error("Les remises manuelles sont réservées à l’agence.");
 }
-/** Au-delà de 50 % du ticket, une remise manuelle est réservée à l'agence (gérant compris). */
+/** All positive manual reductions require agency permission, regardless of amount. */
 export function assertManualDiscountCap(subtotal: number, manualDiscount: number, agency: boolean) {
-  if (!agency && manualDiscount * 2 > subtotal) throw new Error("Remise manuelle limitée à 50 % du ticket ; contactez l'agence pour une remise plus forte.");
+  if (!Number.isFinite(subtotal) || !Number.isFinite(manualDiscount)) throw new Error("Montant invalide.");
+  if (!agency && manualDiscount > 0) throw new Error("Les remises manuelles sont réservées à l’agence.");
 }

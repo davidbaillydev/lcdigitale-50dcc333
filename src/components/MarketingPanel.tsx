@@ -63,12 +63,12 @@ export function MarketingPanel({ restaurantId, marketing, onSaved }: { restauran
 
       <div className="space-y-2">
         <div className="flex items-center justify-between"><Label className="flex items-center gap-2 text-base"><Megaphone className="h-4 w-4 text-primary" /> Bannière d'annonce</Label>
-          <Switch checked={m.announcement.enabled} onCheckedChange={(v) => setM({ ...m, announcement: { ...m.announcement, enabled: v } })} /></div>
-        <Input maxLength={160} placeholder="-10% sur votre première commande avec le code BIENVENUE" value={m.announcement.text} onChange={(e) => setM({ ...m, announcement: { ...m.announcement, text: e.target.value } })} />
+          <Switch disabled={!agency} checked={m.announcement.enabled} onCheckedChange={(v) => setM({ ...m, announcement: { ...m.announcement, enabled: v } })} /></div>
+        <Input disabled={!agency} maxLength={160} placeholder="-10% sur votre première commande avec le code BIENVENUE" value={m.announcement.text} onChange={(e) => setM({ ...m, announcement: { ...m.announcement, text: e.target.value } })} />
         <p className="text-xs text-muted-foreground">Affichée en haut du site et sur l'accueil de la borne.</p>
       </div>
 
-      <div className="space-y-2">
+      <fieldset disabled={!agency} className="space-y-2">
         <div className="flex items-center justify-between"><Label className="flex items-center gap-2 text-base"><Gift className="h-4 w-4 text-primary" /> Offre de premier achat (site web)</Label>
           <Switch checked={m.firstOrder.enabled} onCheckedChange={(v) => setM({ ...m, firstOrder: { ...m.firstOrder, enabled: v } })} /></div>
         <div className="grid gap-2 sm:grid-cols-3">
@@ -78,14 +78,15 @@ export function MarketingPanel({ restaurantId, marketing, onSaved }: { restauran
           <div><Input type="number" min={0} value={m.firstOrder.minOrder} onChange={(e) => setM({ ...m, firstOrder: { ...m.firstOrder, minOrder: Number(e.target.value) } })} aria-label="Minimum de commande (€)" placeholder="Minimum €" /></div>
         </div>
         <p className="text-xs text-muted-foreground">Appliquée automatiquement si l'email et le téléphone n'ont jamais commandé dans ce restaurant. Non cumulable avec un code promo.</p>
-      </div>
+      </fieldset>
 
-      <AutoDiscountsEditor value={m.autoDiscounts} onChange={(v) => setM({ ...m, autoDiscounts: v })} agency={agency} targets={targets} />
-      <div className="flex justify-end border-t border-border pt-4"><Button className="w-full sm:w-auto" onClick={saveSettings} disabled={busy}>{busy ? "Enregistrement…" : "Enregistrer bannière et offre"}</Button></div>
+      <fieldset disabled={!agency}><AutoDiscountsEditor value={m.autoDiscounts} onChange={(v) => setM({ ...m, autoDiscounts: v })} agency={agency} targets={targets} /></fieldset>
+      {!agency && <p className="text-sm text-muted-foreground">Les offres et les codes promo sont gérés par l’agence.</p>}
+      {agency && <div className="flex justify-end border-t border-border pt-4"><Button className="w-full sm:w-auto" onClick={saveSettings} disabled={busy}>{busy ? "Enregistrement…" : "Enregistrer bannière et offre"}</Button></div>}
 
       <div className="space-y-3 border-t border-border pt-4">
         <Label className="flex items-center gap-2 text-base"><Tag className="h-4 w-4 text-primary" /> Codes promo</Label>
-        <div className="grid gap-2 sm:grid-cols-6">
+        {agency && <div className="grid gap-2 sm:grid-cols-6">
           <Input className="sm:col-span-2 uppercase" placeholder="BIENVENUE" maxLength={30} value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} aria-label="Code" />
           <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as "percent" | "fixed" })} className="h-9 rounded-md border border-input bg-background px-2 text-sm"><option value="percent">%</option><option value="fixed">€</option></select>
           <Input type="number" min={0} step="0.5" value={f.value} onChange={(e) => setF({ ...f, value: Number(e.target.value) })} aria-label="Valeur" />
@@ -113,7 +114,7 @@ export function MarketingPanel({ restaurantId, marketing, onSaved }: { restauran
             <Button className="flex-1" onClick={submitPromo} disabled={f.code.trim().length < 3}>{editId ? "Modifier" : "Créer le code"}</Button>
             {editId && <Button variant="ghost" onClick={() => { setEditId(undefined); setF(blank); }}>Annuler</Button>}
           </div>
-        </div>
+        </div>}
         <ul className="divide-y divide-border rounded-lg border border-border">
           {!promos?.length && <li className="p-3 text-sm text-muted-foreground">Aucun code promo.</li>}
           {promos?.map((p) => (
@@ -125,11 +126,11 @@ export function MarketingPanel({ restaurantId, marketing, onSaved }: { restauran
               {(p.starts_at || p.ends_at) && <span className="text-muted-foreground">{p.starts_at ? `du ${new Date(p.starts_at).toLocaleDateString("fr-FR")} ` : ""}{p.ends_at ? `au ${new Date(p.ends_at).toLocaleDateString("fr-FR")}` : ""}</span>}
               <span className="text-muted-foreground">{p.uses} utilisation(s)</span>
               <span className={state(p) === "Actif" ? "rounded bg-primary/15 px-2 text-primary" : "rounded bg-muted px-2 text-muted-foreground"}>{state(p)}</span>
-              <span className="ml-auto flex items-center gap-1">
+              {agency && <span className="ml-auto flex items-center gap-1">
                 <Switch checked={p.active} onCheckedChange={() => toggle(p)} aria-label="Actif" />
                 <Button size="icon" variant="ghost" onClick={() => edit(p)} aria-label="Modifier"><Pencil /></Button>
                 <Button size="icon" variant="ghost" onClick={async () => { if (confirm(`Supprimer le code ${p.code} ?`)) { await del({ data: { restaurantId, id: p.id } }); refetch(); } }} aria-label="Supprimer"><Trash2 /></Button>
-              </span>
+              </span>}
             </li>
           ))}
         </ul>

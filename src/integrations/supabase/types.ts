@@ -397,6 +397,39 @@ export type Database = {
         }
         Relationships: []
       }
+      kitchen_access_sessions: {
+        Row: {
+          expires_at: string
+          pin_hash: string
+          restaurant_id: string
+          session_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at: string
+          pin_hash: string
+          restaurant_id: string
+          session_id: string
+          user_id: string
+        }
+        Update: {
+          expires_at?: string
+          pin_hash?: string
+          restaurant_id?: string
+          session_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kitchen_access_sessions_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       loyalty_accounts: {
         Row: {
           balance: number
@@ -3073,6 +3106,10 @@ export type Database = {
         Args: { _restaurant_id: string; _user_id: string }
         Returns: boolean
       }
+      can_read_restaurant_orders: {
+        Args: { _restaurant: string }
+        Returns: boolean
+      }
       can_use_pos: {
         Args: { _restaurant_id: string; _user_id: string }
         Returns: boolean
@@ -3178,6 +3215,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      kitchen_auth_session_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       loyalty_apply: {
         Args: {
           _account: string
@@ -3267,6 +3308,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      renew_kitchen_access: { Args: { _restaurant: string }; Returns: boolean }
       resume_due_order_availability: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -3274,6 +3316,10 @@ export type Database = {
       resume_order_availability_at: {
         Args: { _restaurant_id: string; _resume_at: string }
         Returns: number
+      }
+      revoke_kitchen_access: {
+        Args: { _restaurant: string }
+        Returns: undefined
       }
       schedule_order_availability_resume: {
         Args: { _restaurant_id: string; _resume_at: string }

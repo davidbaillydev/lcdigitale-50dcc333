@@ -35,8 +35,10 @@ export const getParkedCarts = createServerFn({ method:"POST" }).middleware([requ
   if(error) throw new Error("Paniers indisponibles."); return rows ?? [];
 });
 export const parkPosCart = createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator((d:unknown)=>rid.extend({requestId:z.string().uuid(),label:z.string().trim().min(1).max(60),draft:z.object({mode:z.enum(["pickup","dine_in"]),lines:posLinesSchema,discount:posDiscountSchema.nullable()})}).parse(d)).handler(async({data,context})=>{
- const { admin, manager }=await guard(context.supabase,context.userId,data.restaurantId);
- assertPosDiscount(manager, data.draft.discount);
+ const { admin }=await guard(context.supabase,context.userId,data.restaurantId);
+ const { data: agency, error: agencyError } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+ if (agencyError) throw new Error("Vérification des droits impossible.");
+ assertPosDiscount(agency === true, data.draft.discount);
  const {data:s}=await admin.from("pos_sessions").select("id").eq("restaurant_id",data.restaurantId).is("closed_at",null).single();
  if(!s) throw new Error("Caisse fermée.");
  const {error}=await admin.from("pos_parked_carts").insert({restaurant_id:data.restaurantId,session_id:s.id,label:data.label,draft:data.draft as never,created_by:context.userId,request_id:data.requestId});

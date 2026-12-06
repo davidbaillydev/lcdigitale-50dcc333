@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { ALLERGEN_IDS } from "./allergens";
 import { MENU_PHOTO_RE } from "./menu-photos.functions";
 import { itemScheduleSchema } from "./menu-schedule";
+import { assertMenuFinancialAccess } from "./financial-permissions";
 
 const id = z.string().trim().min(1).max(80);
 const choice = z.object({ id, label: z.string().max(120), price: z.number().min(0).max(1000000).optional() });
@@ -34,12 +35,21 @@ export const saveMenu = createServerFn({ method: "POST" })
     if (new Set(ids).size !== ids.length) throw new Error("Deux plats ont le même identifiant");
     if (data.menu?.some((c) => c.items.some((i) => i.image && i.image.match(MENU_PHOTO_RE)?.[1] !== data.restaurantId))) throw new Error("Photo d'un autre restaurant");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: restaurant } = await supabaseAdmin.from("restaurants").select("config").eq("id", data.restaurantId).single();
+    const { data: restaurant, error: readError } = await supabaseAdmin.from("restaurants").select("config,menu,menu_key,updated_at").eq("id", data.restaurantId).single();
+    if (readError || !restaurant) throw new Error("Restaurant introuvable.");
+    const { data: agency, error: agencyError } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (agencyError) throw new Error("Vérification des droits impossible.");
+    const { baseCategories } = await import("./catalogs");
+    const storedCatalog = { menu_key: restaurant.menu_key, menu: restaurant.menu as unknown as import("./menu").Category[] | null };
+    const previousMenu = storedCatalog.menu?.length ? storedCatalog.menu : baseCategories(restaurant.menu_key);
+    const nextMenu = data.menu?.length ? data.menu : baseCategories(restaurant.menu_key);
+    assertMenuFinancialAccess(previousMenu, nextMenu, agency === true);
     const { currencyOf } = await import("./money");
     const max = currencyOf(restaurant as unknown as { config: { currency?: string } }) === "EUR" ? 1000 : 1000000;
     if (data.menu?.some((c) => c.items.some((i) => i.price > max || i.options?.some((g) => (g.extraPrice ?? 0) > max || g.choices.some((v) => (v.price ?? 0) > max))))) throw new Error("Prix supérieur au plafond de la devise.");
-    const { error } = await supabaseAdmin.from("restaurants").update({ menu: data.menu }).eq("id", data.restaurantId);
+    const { data: saved, error } = await supabaseAdmin.from("restaurants").update({ menu: data.menu }).eq("id", data.restaurantId).eq("updated_at", restaurant.updated_at).select("id").maybeSingle();
     if (error) throw new Error(error.message);
+    if (!saved) throw new Error("La carte a changé entre-temps : rechargez-la avant d’enregistrer.");
     return { ok: true };
   });
 
