@@ -554,6 +554,13 @@
       "when": 1796577771523,
       "tag": "0078_allow_test_security_restaurant_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1796675673882,
+      "tag": "0079_cart_sessions_managers_only",
+      "breakpoints": true
     }
   ]
 }

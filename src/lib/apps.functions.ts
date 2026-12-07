@@ -90,7 +90,7 @@ export const getRestaurantApps = createServerFn({ method: "GET" }).middleware([r
     const apps = await Promise.all(keys.map(async (key) => {
       const latest = (rows ?? []).find((x) => x.app_key === key);
       if (!latest) return { appKey: key, release: null };
-      const { data: s } = await supabaseAdmin.storage.from("app-releases").createSignedUrl(latest.storage_path, 3600, { download: `${key === "caisse" ? "lc-caisse" : `lc-${key}`}-${latest.version}.apk` });
+      const { data: s } = await supabaseAdmin.storage.from("app-releases").createSignedUrl(latest.storage_path, 300, { download: `${key === "caisse" ? "lc-caisse" : `lc-${key}`}-${latest.version}.apk` });
       return { appKey: key, release: { version: latest.version, notes: latest.notes, sizeBytes: Number(latest.size_bytes), publishedAt: latest.created_at, url: s?.signedUrl ?? null } };
     }));
     return { apps };

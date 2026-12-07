@@ -7,8 +7,10 @@ export const issueInvoice = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ orderId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { data: o } = await context.supabase.from("orders").select("id").eq("id", data.orderId).maybeSingle();
+    const { data: o } = await context.supabase.from("orders").select("id, restaurant_id").eq("id", data.orderId).maybeSingle();
     if (!o) throw new Error("Commande introuvable");
+    const { data: manager } = await context.supabase.rpc("is_restaurant_manager", { _user_id: context.userId, _restaurant_id: o.restaurant_id });
+    if (!manager) throw new Error("Accès réservé au gérant");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { issueForOrder } = await import("./invoice.server");
     return issueForOrder(supabaseAdmin, o.id);

@@ -1,0 +1,2 @@
+DROP POLICY "Staff read own restaurant sessions" ON public.cart_sessions;
+CREATE POLICY "Managers read own restaurant sessions" ON public.cart_sessions FOR SELECT TO authenticated USING (public.is_restaurant_manager(auth.uid(), restaurant_id));
