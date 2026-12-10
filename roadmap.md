@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Afficher les viandes liées et leur disponibilité sous chaque plat dans les ruptures, notamment Tacos L, XL et XXL ; 7 tests réussis, affichage vérifié sur Indian Food sur ordinateur et téléphone, sans modifier les stocks réels ni publier.
+
 - [x] Ajouter les viandes aux ruptures cuisine, avec disponibilité par groupe existant ; 11 tests réussis, liste et recherche vérifiées sur Indian Food sur ordinateur et téléphone, sans modification de stock réel ni publication.
 
 - [x] Premier lot Food 360° : KAITO Manager consultatif, chiffres par restaurant/devise et analyse IA à la demande ; contrôles serveur et tests ciblés, bilan réel Miami, filtres et téléphone/tablette vérifiés. Aucun changement aux commandes, paiements, caisse ou campagnes ; non publié.

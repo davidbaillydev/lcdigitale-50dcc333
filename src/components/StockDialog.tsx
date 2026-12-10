@@ -12,12 +12,14 @@ import { getCatalog } from "@/lib/catalogs";
 import { setSoldOut, useSoldOut } from "@/lib/stock";
 import type { Restaurant } from "@/lib/shop";
 import { StockMeats } from "./StockMeats";
+import { useOptionData } from "@/lib/menu-options-live";
 
 /** Ruptures temporaires depuis l'écran cuisine : le plat disparaît aussitôt du site, de la borne et du menu QR. */
 export function StockDialog({ slug, restaurantId }: { slug: string; restaurantId: string }) {
   const fetchR = useServerFn(getRestaurant);
   const { data: r } = useQuery({ queryKey: ["stock-restaurant", slug], queryFn: () => fetchR({ data: { slug } }) });
   const soldOut = useSoldOut(restaurantId);
+  const options = useOptionData(restaurantId);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const cats = useMemo(() => (r ? getCatalog(r as unknown as Restaurant).categories : []), [r]);
@@ -39,7 +41,7 @@ export function StockDialog({ slug, restaurantId }: { slug: string; restaurantId
         <DialogHeader><DialogTitle>Ruptures temporaires</DialogTitle></DialogHeader>
         <p className="text-sm text-muted-foreground">Un plat en rupture est retiré immédiatement du site, de la borne et du menu QR. Les commandes qui le contiennent sont refusées.</p>
         <Input placeholder="Rechercher un plat ou une viande…" aria-label="Rechercher un plat ou une viande" value={q} onChange={(e) => setQ(e.target.value)} />
-        <StockMeats restaurantId={restaurantId} search={needle} />
+        <StockMeats restaurantId={restaurantId} search={needle} {...options} />
         <h3 className="text-base font-semibold">Plats</h3>
         {!r && <p className="py-6 text-center text-muted-foreground">Chargement…</p>}
         {cats.map((c) => {
@@ -52,12 +54,15 @@ export function StockDialog({ slug, restaurantId }: { slug: string; restaurantId
                 {items.map((i) => {
                   const out = soldOut.has(i.id);
                   return (
-                    <li key={i.id} className="flex min-h-12 items-center justify-between gap-3 py-1">
+                    <li key={i.id} className="py-1">
+                      <div className="flex min-h-12 items-center justify-between gap-3">
                       <label htmlFor={`so-${i.id}`} className={out ? "text-muted-foreground line-through" : ""}>{i.name}</label>
                       <span className="flex items-center gap-2 text-xs">
                         {out ? "Épuisé" : "Disponible"}
                         <Switch id={`so-${i.id}`} checked={!out} disabled={busy === i.id} onCheckedChange={(v) => toggle(i.id, i.name, !v)} aria-label={`${i.name} disponible`} />
                       </span>
+                      </div>
+                      <StockMeats restaurantId={restaurantId} search="" productId={i.id} productName={i.name} {...options} />
                     </li>
                   );
                 })}

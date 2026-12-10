@@ -3,14 +3,12 @@ import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { useOptionData } from "@/lib/menu-options-live";
 import { meatStockGroups } from "@/lib/stock-meats";
-import type { OptionItemRow } from "@/lib/menu-options";
+import type { OptionData, OptionItemRow } from "@/lib/menu-options";
 
-export function StockMeats({ restaurantId, search }: { restaurantId: string; search: string }) {
-  const { data, reload, isLoading, error } = useOptionData(restaurantId);
+export function StockMeats({ restaurantId, search, data, reload, isLoading, error, productId, productName }: { restaurantId: string; search: string; data: OptionData; reload: () => void; isLoading: boolean; error: boolean; productId?: string; productName?: string }) {
   const [busy, setBusy] = useState<string | null>(null);
-  const groups = meatStockGroups(data);
+  const groups = meatStockGroups(data, productId);
   const visible = groups.map((group) => ({ ...group, items: group.items.filter((item) => !search || item.name.toLowerCase().includes(search) || group.name.toLowerCase().includes(search)) })).filter((group) => group.items.length);
   const toggle = async (item: OptionItemRow, available: boolean) => {
     setBusy(item.id);
@@ -26,9 +24,10 @@ export function StockMeats({ restaurantId, search }: { restaurantId: string; sea
     }
   };
 
-  return <section aria-label="Ruptures des viandes" className="border-b border-border pb-4">
-    <h3 className="text-base font-semibold">Viandes au choix</h3>
-    <p className="mt-1 text-sm text-muted-foreground">Une viande épuisée ne peut plus être choisie. Les autres viandes restent disponibles. Chaque groupe se règle séparément.</p>
+  if (productId && !isLoading && !error && !groups.length) return null;
+  return <section aria-label={productName ? `Viandes — ${productName}` : "Ruptures des viandes"} className={productId ? "w-full border-l-2 border-border pl-3 pb-2" : "border-b border-border pb-4"}>
+    {!productId && <><h3 className="text-base font-semibold">Viandes au choix</h3>
+    <p className="mt-1 text-sm text-muted-foreground">Une viande épuisée ne peut plus être choisie. Les autres viandes restent disponibles. Chaque groupe se règle séparément.</p></>}
     {isLoading && <p role="status" className="py-3 text-sm text-muted-foreground">Chargement des viandes…</p>}
     {error && <div role="alert" className="py-3 text-sm"><p>Impossible de charger les viandes.</p><Button variant="outline" size="sm" className="mt-2" onClick={reload}>Réessayer</Button></div>}
     {!isLoading && !error && !groups.length && <p className="py-3 text-sm text-muted-foreground">Aucun choix de viande configuré dans les groupes d’options.</p>}
@@ -36,8 +35,8 @@ export function StockMeats({ restaurantId, search }: { restaurantId: string; sea
     {visible.map((group) => <div key={group.id} className="mt-3">
       <h4 className="text-sm font-medium text-muted-foreground">{group.name}</h4>
       <ul className="divide-y divide-border">{group.items.map((item) => <li key={item.id} className="flex min-h-12 items-center justify-between gap-3 py-1">
-        <label htmlFor={`meat-stock-${item.id}`} className={`min-w-0 break-words ${item.is_available ? "" : "text-muted-foreground line-through"}`}>{item.name}</label>
-        <span className="flex shrink-0 items-center gap-2 text-xs">{item.is_available ? "Disponible" : "Épuisé"}<Switch id={`meat-stock-${item.id}`} checked={item.is_available} disabled={busy !== null || isLoading} onCheckedChange={(available) => void toggle(item, available)} aria-label={`${item.name} — ${group.name} disponible`} /></span>
+        <label htmlFor={`meat-stock-${productId ?? "all"}-${item.id}`} className={`min-w-0 break-words ${item.is_available ? "" : "text-muted-foreground line-through"}`}>{item.name}</label>
+        <span className="flex shrink-0 items-center gap-2 text-xs">{item.is_available ? "Disponible" : "Épuisé"}<Switch id={`meat-stock-${productId ?? "all"}-${item.id}`} checked={item.is_available} disabled={busy !== null || isLoading} onCheckedChange={(available) => void toggle(item, available)} aria-label={`${item.name} — ${productName ?? group.name} disponible`} /></span>
       </li>)}</ul>
     </div>)}
   </section>;
