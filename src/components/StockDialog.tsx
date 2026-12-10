@@ -13,11 +13,12 @@ import { setSoldOut, useSoldOut } from "@/lib/stock";
 import type { Restaurant } from "@/lib/shop";
 import { StockMeats } from "./StockMeats";
 import { useOptionData } from "@/lib/menu-options-live";
+import { inlineMeatStockGroups, meatStockGroups } from "@/lib/stock-meats";
 
 /** Ruptures temporaires depuis l'écran cuisine : le plat disparaît aussitôt du site, de la borne et du menu QR. */
 export function StockDialog({ slug, restaurantId }: { slug: string; restaurantId: string }) {
   const fetchR = useServerFn(getRestaurant);
-  const { data: r } = useQuery({ queryKey: ["stock-restaurant", slug], queryFn: () => fetchR({ data: { slug } }) });
+  const { data: r, refetch } = useQuery({ queryKey: ["stock-restaurant", slug], queryFn: () => fetchR({ data: { slug } }) });
   const soldOut = useSoldOut(restaurantId);
   const options = useOptionData(restaurantId);
   const [q, setQ] = useState("");
@@ -41,11 +42,11 @@ export function StockDialog({ slug, restaurantId }: { slug: string; restaurantId
         <DialogHeader><DialogTitle>Ruptures temporaires</DialogTitle></DialogHeader>
         <p className="text-sm text-muted-foreground">Un plat en rupture est retiré immédiatement du site, de la borne et du menu QR. Les commandes qui le contiennent sont refusées.</p>
         <Input placeholder="Rechercher un plat ou une viande…" aria-label="Rechercher un plat ou une viande" value={q} onChange={(e) => setQ(e.target.value)} />
-        <StockMeats restaurantId={restaurantId} search={needle} {...options} />
+        <StockMeats restaurantId={restaurantId} search={needle} categories={cats} reloadCatalog={refetch} {...options} />
         <h3 className="text-base font-semibold">Plats</h3>
         {!r && <p className="py-6 text-center text-muted-foreground">Chargement…</p>}
         {cats.map((c) => {
-          const items = c.items.filter((i) => !needle || i.name.toLowerCase().includes(needle));
+          const items = c.items.filter((i) => !needle || i.name.toLowerCase().includes(needle) || [...inlineMeatStockGroups(cats, i.id), ...meatStockGroups(options.data, i.id)].some((group) => group.items.some((meat) => meat.name.toLowerCase().includes(needle))));
           if (!items.length) return null;
           return (
             <section key={c.id}>
@@ -62,7 +63,7 @@ export function StockDialog({ slug, restaurantId }: { slug: string; restaurantId
                         <Switch id={`so-${i.id}`} checked={!out} disabled={busy === i.id} onCheckedChange={(v) => toggle(i.id, i.name, !v)} aria-label={`${i.name} disponible`} />
                       </span>
                       </div>
-                      <StockMeats restaurantId={restaurantId} search="" productId={i.id} productName={i.name} {...options} />
+                      <StockMeats restaurantId={restaurantId} search="" productId={i.id} productName={i.name} categories={cats} reloadCatalog={refetch} {...options} />
                     </li>
                   );
                 })}

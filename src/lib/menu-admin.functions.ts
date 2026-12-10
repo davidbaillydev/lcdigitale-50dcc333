@@ -7,7 +7,7 @@ import { itemScheduleSchema } from "./menu-schedule";
 import { assertMenuFinancialAccess } from "./financial-permissions";
 
 const id = z.string().trim().min(1).max(80);
-const choice = z.object({ id, label: z.string().max(120), price: z.number().min(0).max(1000000).optional() });
+const choice = z.object({ id, label: z.string().max(120), price: z.number().min(0).max(1000000).optional(), soldOut: z.boolean().optional() });
 const group = z.object({
   id, label: z.string().max(120), min: z.number().int().min(0).max(50), max: z.number().int().min(0).max(50),
   included: z.number().int().min(0).max(50).optional(), extraPrice: z.number().min(0).max(1000000).optional(), choices: z.array(choice).max(100),

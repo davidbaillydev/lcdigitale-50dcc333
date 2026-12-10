@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { meatStockGroups } from "@/lib/stock-meats";
+import { inlineMeatStockGroups, meatStockGroups, setInlineMeatAvailability } from "@/lib/stock-meats";
+import { validateSelections, type Category } from "@/lib/menu";
 import { groupsFor, type OptionData } from "@/lib/menu-options";
 
 const options: OptionData = {
@@ -19,6 +20,25 @@ const options: OptionData = {
 };
 
 describe("Ruptures des viandes", () => {
+  const inline: Category[] = [{ id: "sandwichs", label: "Sandwichs", items: [{ id: "sandwich", name: "Sandwich 2 viandes", price: 8, options: [{ id: "viandes", label: "2 viandes au choix", min: 2, max: 2, choices: [{ id: "kebab", label: "Kebab" }, { id: "poulet", label: "Poulet", price: 1 }] }] }] }];
+  it("finds inline meats even when no separate option groups exist", () => {
+    expect(inlineMeatStockGroups(inline, "sandwich")[0]?.items.map((item) => item.name)).toEqual(["Kebab", "Poulet"]);
+  });
+  it("rejects an exhausted meat but keeps repeated available meats in a two-meat sandwich", () => {
+    const changed = setInlineMeatAvailability(inline, "sandwich", "viandes", "kebab", false);
+    const sandwich = changed[0]?.items[0];
+    if (!sandwich) throw new Error("Missing sandwich");
+    expect(validateSelections(sandwich, { viandes: ["kebab", "poulet"] })).toBe("2 viandes au choix : un choix est épuisé");
+    expect(validateSelections(sandwich, { viandes: ["poulet", "poulet"] })).toBeNull();
+    expect(sandwich.price).toBe(8);
+    expect(sandwich.options?.[0]?.choices[1]).toEqual(inline[0]?.items[0]?.options?.[0]?.choices[1]);
+    expect(inline[0]?.items[0]?.options?.[0]?.choices[0]?.soldOut).toBeUndefined();
+  });
+  it("restores inline meats and refuses unknown IDs or non-meat groups", () => {
+    const changed = setInlineMeatAvailability(inline, "sandwich", "viandes", "kebab", false);
+    expect(inlineMeatStockGroups(setInlineMeatAvailability(changed, "sandwich", "viandes", "kebab", true))[0]?.items[0]?.is_available).toBe(true);
+    expect(() => setInlineMeatAvailability(inline, "sandwich", "sauces", "kebab", false)).toThrow("Choix de viande introuvable.");
+  });
   it.each(["Tacos L", "Tacos XL", "Tacos XXL"])("shows linked meat availability for %s without unrelated proteins", (productId) => {
     const linked = { ...options, links: [{ id: "tacos-link", product_id: productId, group_id: "meat", variant_id: null }] };
     const groups = meatStockGroups(linked, productId);

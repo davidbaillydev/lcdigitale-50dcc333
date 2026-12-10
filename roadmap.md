@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Corriger les ruptures pour les viandes intégrées directement aux sandwichs/tacos, sans bloquer les autres choix ni modifier les prix ; tests des règles et des droits, affichage vérifié sur Best Food sans commande réelle ni stock modifié, non publié.
+
 - [x] Afficher les viandes liées et leur disponibilité sous chaque plat dans les ruptures, notamment Tacos L, XL et XXL ; 7 tests réussis, affichage vérifié sur Indian Food sur ordinateur et téléphone, sans modifier les stocks réels ni publier.
 
 - [x] Ajouter les viandes aux ruptures cuisine, avec disponibilité par groupe existant ; 11 tests réussis, liste et recherche vérifiées sur Indian Food sur ordinateur et téléphone, sans modification de stock réel ni publication.
