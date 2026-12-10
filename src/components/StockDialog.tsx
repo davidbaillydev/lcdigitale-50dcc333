@@ -11,6 +11,7 @@ import { getRestaurant } from "@/lib/restaurants.functions";
 import { getCatalog } from "@/lib/catalogs";
 import { setSoldOut, useSoldOut } from "@/lib/stock";
 import type { Restaurant } from "@/lib/shop";
+import { StockMeats } from "./StockMeats";
 
 /** Ruptures temporaires depuis l'écran cuisine : le plat disparaît aussitôt du site, de la borne et du menu QR. */
 export function StockDialog({ slug, restaurantId }: { slug: string; restaurantId: string }) {
@@ -37,7 +38,9 @@ export function StockDialog({ slug, restaurantId }: { slug: string; restaurantId
       <DialogContent className="max-h-[100dvh] max-w-lg overflow-y-auto">
         <DialogHeader><DialogTitle>Ruptures temporaires</DialogTitle></DialogHeader>
         <p className="text-sm text-muted-foreground">Un plat en rupture est retiré immédiatement du site, de la borne et du menu QR. Les commandes qui le contiennent sont refusées.</p>
-        <Input placeholder="Rechercher un plat…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Input placeholder="Rechercher un plat ou une viande…" aria-label="Rechercher un plat ou une viande" value={q} onChange={(e) => setQ(e.target.value)} />
+        <StockMeats restaurantId={restaurantId} search={needle} />
+        <h3 className="text-base font-semibold">Plats</h3>
         {!r && <p className="py-6 text-center text-muted-foreground">Chargement…</p>}
         {cats.map((c) => {
           const items = c.items.filter((i) => !needle || i.name.toLowerCase().includes(needle));

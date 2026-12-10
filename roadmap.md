@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Ajouter les viandes aux ruptures cuisine, avec disponibilité par groupe existant ; 11 tests réussis, liste et recherche vérifiées sur Indian Food sur ordinateur et téléphone, sans modification de stock réel ni publication.
+
 - [x] Premier lot Food 360° : KAITO Manager consultatif, chiffres par restaurant/devise et analyse IA à la demande ; contrôles serveur et tests ciblés, bilan réel Miami, filtres et téléphone/tablette vérifiés. Aucun changement aux commandes, paiements, caisse ou campagnes ; non publié.
 
 - [x] Sécurité ciblée : PIN cuisine vérifié côté serveur et accès direct bloqué sans preuve ; tarifs/structures et remises réservés à l’agence ; montants enregistrés protégés. Tests serveur et parcours cuisine/gérant/agence vérifiés, sans vente fiscale ni clôture Miami. Restaurant de vérification désactivé, accès retirés, traces techniques conservées. Aucune publication.
