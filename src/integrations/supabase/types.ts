@@ -271,6 +271,92 @@ export type Database = {
           },
         ]
       }
+      customer_announcement_waves: {
+        Row: {
+          announcement_id: string
+          error: string | null
+          pending_emails: string[]
+          restaurant_id: string
+          sent: number
+          sent_emails: string[]
+          state: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          announcement_id: string
+          error?: string | null
+          pending_emails?: string[]
+          restaurant_id: string
+          sent?: number
+          sent_emails?: string[]
+          state?: string
+          updated_at?: string
+        }
+        Update: {
+          announcement_id?: string
+          error?: string | null
+          pending_emails?: string[]
+          restaurant_id?: string
+          sent?: number
+          sent_emails?: string[]
+          state?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_announcement_waves_announcement_id_fkey"
+            columns: ["announcement_id"]
+            isOneToOne: false
+            referencedRelation: "customer_announcements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_announcement_waves_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customer_announcements: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          published_at: string | null
+          published_by: string | null
+          required_feature: string | null
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          published_at?: string | null
+          published_by?: string | null
+          required_feature?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          published_at?: string | null
+          published_by?: string | null
+          required_feature?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       display_screens: {
         Row: {
           created_at: string

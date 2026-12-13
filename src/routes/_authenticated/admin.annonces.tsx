@@ -1,10 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { Check, Loader2, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Crumbs } from "@/components/Crumbs";
+import { CustomerAnnouncementsPanel } from "@/components/CustomerAnnouncementsPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,12 +20,13 @@ const options = queryOptions({ queryKey: ["agency-announcements"], queryFn: () =
 
 export const Route = createFileRoute("/_authenticated/admin/annonces")({
   head: () => ({ meta: [
-    { title: "Annonces aux restaurants — LC Digitale" },
-    { name: "description", content: "Brouillons Kaito, publication des nouveautés aux restaurants et suivi de lecture." },
-    { property: "og:title", content: "Annonces aux restaurants — LC Digitale" },
+    { title: "Annonces Kaito — LC Digitale" },
+    { name: "description", content: "Brouillons Kaito, publication des nouveautés aux restaurants et aux clients, suivi de lecture et des envois." },
+    { property: "og:title", content: "Annonces Kaito — LC Digitale" },
     { property: "og:description", content: "Validez chaque annonce avant diffusion et suivez qui l'a lue." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" },
   ] }),
+  validateSearch: (s: Record<string, unknown>): { vue?: "clients" } => (s["vue"] === "clients" ? { vue: "clients" } : {}),
   loader: ({ context }) => context.queryClient.ensureQueryData(options),
   errorComponent: ({ error }) => <main className="p-6" role="alert">Chargement impossible : {error instanceof Error ? error.message : "réessayez."}</main>,
   notFoundComponent: () => <main className="p-6">Page introuvable.</main>,
@@ -37,6 +39,7 @@ const moment = (s: string) => new Date(s).toLocaleString("fr-FR", { day: "numeri
 
 function Page() {
   const { data } = useSuspenseQuery(options);
+  const clients = Route.useSearch().vue === "clients";
   const qc = useQueryClient();
   const refresh = () => qc.invalidateQueries({ queryKey: ["agency-announcements"] });
   const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : "Action impossible");
@@ -68,13 +71,20 @@ function Page() {
       <div className="flex items-center gap-3"><Crumbs page="Annonces" /><span className="mr-auto" /><ThemeToggle /></div>
       <header className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
         <div className="space-y-2">
-          <h1 className="font-display text-3xl font-semibold">Annonces aux restaurants</h1>
-          <p className="max-w-2xl text-muted-foreground">Kaito dépose un brouillon à chaque évolution livrée. Rien n'est montré ni envoyé aux restaurants tant que vous n'avez pas publié.</p>
+          <h1 className="font-display text-3xl font-semibold">Annonces Kaito</h1>
+          {!clients && <p className="max-w-2xl text-muted-foreground">Kaito dépose un brouillon à chaque évolution livrée. Rien n'est montré ni envoyé aux restaurants tant que vous n'avez pas publié.</p>}
         </div>
-        <Button className="min-h-12" onClick={() => setDraft({ title: "", body: "", action: "" })}><Plus />Nouvelle annonce</Button>
+        {!clients && <Button className="min-h-12" onClick={() => setDraft({ title: "", body: "", action: "" })}><Plus />Nouvelle annonce</Button>}
       </header>
+      <nav aria-label="Destinataires des annonces" className="inline-grid grid-cols-2 gap-1 rounded-xl border border-border bg-muted p-1">
+        {([["Aux restaurants", false], ["Aux clients", true]] as const).map(([label, isClients]) => (
+          <Link key={label} to="/admin/annonces" search={isClients ? { vue: "clients" } : {}} aria-current={clients === isClients ? "page" : undefined}
+            className={`flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${clients === isClients ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}>{label}</Link>
+        ))}
+      </nav>
+      {clients && <CustomerAnnouncementsPanel />}
 
-      <section aria-labelledby="brouillons" className="space-y-4">
+      {!clients && <><section aria-labelledby="brouillons" className="space-y-4">
         <h2 id="brouillons" className="font-display text-xl font-semibold">À valider <span className="text-muted-foreground">({drafts.length})</span></h2>
         {drafts.length === 0 ? <p className="rounded-xl border border-dashed border-border p-6 text-muted-foreground">Aucun brouillon en attente. Le prochain arrivera avec la prochaine évolution.</p> : (
           <ul className="space-y-4">
@@ -137,7 +147,7 @@ function Page() {
             })}
           </ul>
         )}
-      </section>
+      </section></>}
 
       <Dialog open={!!draft} onOpenChange={(o) => { if (!o) setDraft(null); }}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">

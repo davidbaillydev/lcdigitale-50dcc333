@@ -152,7 +152,7 @@ function Console() {
             <DropdownMenuItem asChild><Link to="/admin/gains"><Wallet />Gains agence</Link></DropdownMenuItem>
           </AgencyMenu>
           <AgencyMenu label="Outils & Agence" icon={<Settings />}>
-            <DropdownMenuItem asChild><Link to="/admin/annonces"><Megaphone />Annonces aux restaurants</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to="/admin/annonces"><Megaphone />Annonces Kaito</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/admin/licences"><Tablet />Licences bornes</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/admin/applications"><Tablet />Applications</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/admin/inalterabilite"><ShieldCheck />Inaltérabilité caisse</Link></DropdownMenuItem>

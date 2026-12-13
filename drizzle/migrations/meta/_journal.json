@@ -568,6 +568,13 @@
       "when": 1797198801494,
       "tag": "0080_agency_announcements",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1797199802047,
+      "tag": "0081_customer_announcements",
+      "breakpoints": true
     }
   ]
 }

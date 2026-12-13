@@ -24,3 +24,4 @@
 - [x] Écran « Avant de payer » (borne + site) : une question selon ce qui manque, format supérieur au prix carte, interrupteur par restaurant éteint par défaut ; publication demandée.
 - [x] Activer « Avant de payer » sur French Poulet Braisé, republier et vérifier la proposition sur borne et site sans créer de commande : format supérieur 15 € → 17 €, accompagnement 15 € → 17,50 €, proposition unique sur borne et site mobile sans débordement.
 - [x] Annonces Kaito aux restaurants : brouillons dans la console agence, publication explicite, fenêtre « J'ai compris », bandeau cuisine, e-mail gérants et suivi de lecture. Affichage non vérifié à l'écran (pas de compte de test) ; aucun envoi réel effectué.
+- [x] Annonces Kaito aux clients : brouillon client, bandeau refermable sur le site de commande, e-mails par vagues aux clients consentants (rien publié ni envoyé).

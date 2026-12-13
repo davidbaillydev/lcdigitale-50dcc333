@@ -9,6 +9,7 @@ import { type MenuItem , fromPrice } from "@/lib/menu";
 import { ItemDialog } from "@/components/ItemDialog";
 import { SiteHeader } from "@/components/SiteHeader";
 import { LoyaltyBanner } from "@/components/LoyaltyBanner";
+import { CustomerAnnouncementBanner } from "@/components/CustomerAnnouncementBanner";
 import { VapiVoiceWidget } from "@/components/VapiVoiceWidget";
 import { LegalFooter } from "@/components/LegalFooter";
 import { useConsent } from "@/lib/consent";
@@ -91,6 +92,7 @@ function MenuPage() {
         </div>
       </section>
 
+      <CustomerAnnouncementBanner enabledFeatures={restaurant.enabled_features} />
       <LoyaltyBanner enabledFeatures={restaurant.enabled_features} name={restaurant.name} label={restaurant.config.loyalty?.label} />
 
       <nav className="sticky top-[61px] z-30 border-b-2 border-primary/40 bg-background/95 shadow-md backdrop-blur">
