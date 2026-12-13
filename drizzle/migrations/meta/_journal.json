@@ -561,6 +561,13 @@
       "when": 1796675673882,
       "tag": "0079_cart_sessions_managers_only",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1797198801494,
+      "tag": "0080_agency_announcements",
+      "breakpoints": true
     }
   ]
 }

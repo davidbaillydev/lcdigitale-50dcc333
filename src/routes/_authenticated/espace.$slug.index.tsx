@@ -1,3 +1,4 @@
+import { AnnouncementBanner } from "@/components/AnnouncementNotice";
 import { startOfTodayIso } from "@/lib/kitchen-overview";
 import { posEnabled } from "@/lib/pos-register";
 import { canSeeDisplayScreens, canSeeLoyalty } from "@/lib/restaurant-sections";
@@ -497,6 +498,7 @@ function Kitchen({ onLock, pinEnabled }: { onLock: () => void; pinEnabled: boole
           {online && queued > 0 && <Button size="sm" variant="outline" className="ml-auto min-h-10" onClick={() => void sync()}>Synchroniser</Button>}
         </div>
       )}
+      <AnnouncementBanner restaurantId={restaurant?.id} enabled={!!restaurant && restaurant.role !== "agency"} />
       <header className="kds-header border-b border-border">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
         <div className="kds-identity col-span-2 flex min-w-0 items-center gap-3 sm:col-span-4 lg:col-span-1">

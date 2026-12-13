@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, BarChart3, BookOpen, ChefHat, ChevronDown, Contact, Copy, Globe, GripVertical, ExternalLink, FileText, Landmark, LogOut, Mail, MessageSquare, MoreHorizontal, Pencil, Plus, QrCode, Search, Settings, ShieldCheck, ShoppingBag, Tablet, Trash2, Users, Wallet, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BarChart3, BookOpen, ChefHat, ChevronDown, Contact, Copy, Globe, GripVertical, ExternalLink, FileText, Landmark, LogOut, Mail, Megaphone, MessageSquare, MoreHorizontal, Pencil, Plus, QrCode, Search, Settings, ShieldCheck, ShoppingBag, Tablet, Trash2, Users, Wallet, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { toast } from "sonner";
@@ -152,6 +152,7 @@ function Console() {
             <DropdownMenuItem asChild><Link to="/admin/gains"><Wallet />Gains agence</Link></DropdownMenuItem>
           </AgencyMenu>
           <AgencyMenu label="Outils & Agence" icon={<Settings />}>
+            <DropdownMenuItem asChild><Link to="/admin/annonces"><Megaphone />Annonces aux restaurants</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/admin/licences"><Tablet />Licences bornes</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/admin/applications"><Tablet />Applications</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/admin/inalterabilite"><ShieldCheck />Inaltérabilité caisse</Link></DropdownMenuItem>

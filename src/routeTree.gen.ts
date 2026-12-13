@@ -40,6 +40,7 @@ import { Route as SlugSuiviIdRouteImport } from './routes/$slug.suivi.$id'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
 import { Route as AuthenticatedAdminSlugRouteImport } from './routes/_authenticated/admin.$slug'
 import { Route as AuthenticatedAdminAdministrateursRouteImport } from './routes/_authenticated/admin.administrateurs'
+import { Route as AuthenticatedAdminAnnoncesRouteImport } from './routes/_authenticated/admin.annonces'
 import { Route as AuthenticatedAdminApplicationsRouteImport } from './routes/_authenticated/admin.applications'
 import { Route as AuthenticatedAdminCampagnesEmailRouteImport } from './routes/_authenticated/admin.campagnes-email'
 import { Route as AuthenticatedAdminClientsRouteImport } from './routes/_authenticated/admin.clients'
@@ -239,6 +240,12 @@ const AuthenticatedAdminAdministrateursRoute =
   AuthenticatedAdminAdministrateursRouteImport.update({
     id: '/administrateurs',
     path: '/administrateurs',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminAnnoncesRoute =
+  AuthenticatedAdminAnnoncesRouteImport.update({
+    id: '/annonces',
+    path: '/annonces',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
 const AuthenticatedAdminApplicationsRoute =
@@ -535,6 +542,7 @@ export interface FileRoutesByFullPath {
   '/$slug/suivi/$id': typeof SlugSuiviIdRoute
   '/admin/$slug': typeof AuthenticatedAdminSlugRoute
   '/admin/administrateurs': typeof AuthenticatedAdminAdministrateursRoute
+  '/admin/annonces': typeof AuthenticatedAdminAnnoncesRoute
   '/admin/applications': typeof AuthenticatedAdminApplicationsRoute
   '/admin/campagnes-email': typeof AuthenticatedAdminCampagnesEmailRoute
   '/admin/clients': typeof AuthenticatedAdminClientsRoute
@@ -610,6 +618,7 @@ export interface FileRoutesByTo {
   '/$slug/suivi/$id': typeof SlugSuiviIdRoute
   '/admin/$slug': typeof AuthenticatedAdminSlugRoute
   '/admin/administrateurs': typeof AuthenticatedAdminAdministrateursRoute
+  '/admin/annonces': typeof AuthenticatedAdminAnnoncesRoute
   '/admin/applications': typeof AuthenticatedAdminApplicationsRoute
   '/admin/campagnes-email': typeof AuthenticatedAdminCampagnesEmailRoute
   '/admin/clients': typeof AuthenticatedAdminClientsRoute
@@ -689,6 +698,7 @@ export interface FileRoutesById {
   '/$slug/suivi/$id': typeof SlugSuiviIdRoute
   '/_authenticated/admin/$slug': typeof AuthenticatedAdminSlugRoute
   '/_authenticated/admin/administrateurs': typeof AuthenticatedAdminAdministrateursRoute
+  '/_authenticated/admin/annonces': typeof AuthenticatedAdminAnnoncesRoute
   '/_authenticated/admin/applications': typeof AuthenticatedAdminApplicationsRoute
   '/_authenticated/admin/campagnes-email': typeof AuthenticatedAdminCampagnesEmailRoute
   '/_authenticated/admin/clients': typeof AuthenticatedAdminClientsRoute
@@ -768,6 +778,7 @@ export interface FileRouteTypes {
     | '/$slug/suivi/$id'
     | '/admin/$slug'
     | '/admin/administrateurs'
+    | '/admin/annonces'
     | '/admin/applications'
     | '/admin/campagnes-email'
     | '/admin/clients'
@@ -843,6 +854,7 @@ export interface FileRouteTypes {
     | '/$slug/suivi/$id'
     | '/admin/$slug'
     | '/admin/administrateurs'
+    | '/admin/annonces'
     | '/admin/applications'
     | '/admin/campagnes-email'
     | '/admin/clients'
@@ -921,6 +933,7 @@ export interface FileRouteTypes {
     | '/$slug/suivi/$id'
     | '/_authenticated/admin/$slug'
     | '/_authenticated/admin/administrateurs'
+    | '/_authenticated/admin/annonces'
     | '/_authenticated/admin/applications'
     | '/_authenticated/admin/campagnes-email'
     | '/_authenticated/admin/clients'
@@ -1220,6 +1233,13 @@ declare module '@tanstack/react-router' {
       path: '/administrateurs'
       fullPath: '/admin/administrateurs'
       preLoaderRoute: typeof AuthenticatedAdminAdministrateursRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/annonces': {
+      id: '/_authenticated/admin/annonces'
+      path: '/annonces'
+      fullPath: '/admin/annonces'
+      preLoaderRoute: typeof AuthenticatedAdminAnnoncesRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/applications': {
@@ -1543,6 +1563,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminSlugRoute: typeof AuthenticatedAdminSlugRoute
   AuthenticatedAdminAdministrateursRoute: typeof AuthenticatedAdminAdministrateursRoute
+  AuthenticatedAdminAnnoncesRoute: typeof AuthenticatedAdminAnnoncesRoute
   AuthenticatedAdminApplicationsRoute: typeof AuthenticatedAdminApplicationsRoute
   AuthenticatedAdminCampagnesEmailRoute: typeof AuthenticatedAdminCampagnesEmailRoute
   AuthenticatedAdminClientsRoute: typeof AuthenticatedAdminClientsRoute
@@ -1561,6 +1582,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminSlugRoute: AuthenticatedAdminSlugRoute,
   AuthenticatedAdminAdministrateursRoute:
     AuthenticatedAdminAdministrateursRoute,
+  AuthenticatedAdminAnnoncesRoute: AuthenticatedAdminAnnoncesRoute,
   AuthenticatedAdminApplicationsRoute: AuthenticatedAdminApplicationsRoute,
   AuthenticatedAdminCampagnesEmailRoute: AuthenticatedAdminCampagnesEmailRoute,
   AuthenticatedAdminClientsRoute: AuthenticatedAdminClientsRoute,

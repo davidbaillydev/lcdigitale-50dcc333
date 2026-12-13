@@ -12,6 +12,7 @@ import { posEnabled } from "@/lib/pos-register";
 import { canSeeDisplayScreens, canSeeLoyalty } from "@/lib/restaurant-sections";
 import { CountryFlag } from "@/components/CountryFlag";
 import { countryOf } from "@/lib/country";
+import { AnnouncementModal } from "@/components/AnnouncementNotice";
 
 type Level = RestaurantLevel;
 
@@ -43,7 +44,7 @@ export function RestaurantGuard({ level, children }: { level: Level; children: R
   if (!allowsRestaurantLevel(r.role, level)) return r.role === "cashier"
     ? <Navigate to="/espace/$slug/caisse" params={{ slug }} replace />
     : <Navigate to="/espace/$slug" params={{ slug }} replace />;
-  return <MoneyProvider currency={currencyOf({ config: r.config as { currency?: string } | null })}>{children}</MoneyProvider>;
+  return <MoneyProvider currency={currencyOf({ config: r.config as { currency?: string } | null })}>{children}{level === "manager" && r.role === "manager" && <AnnouncementModal restaurantIds={[r.id]} enabled />}</MoneyProvider>;
 }
 
 /** Garde des pages multi-restaurants (factures, tableau de bord) : interdites aux comptes Cuisine seuls. */
@@ -55,7 +56,7 @@ export function ManagerOnlyGuard({ children }: { children: ReactNode }) {
     const only = restaurants.length === 1 ? restaurants[0] : undefined;
     return only ? <Navigate to={only.role === "cashier" ? "/espace/$slug/caisse" : "/espace/$slug"} params={{ slug: only.slug }} replace /> : <Navigate to="/espace" replace />;
   }
-  return <>{children}</>;
+  return <>{children}<AnnouncementModal restaurantIds={restaurants.filter((r) => r.role === "manager").map((r) => r.id)} enabled /></>;
 }
 
 /** Barre de navigation entre les pages du restaurant, filtrée selon le rôle et les modules. */

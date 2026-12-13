@@ -14,6 +14,49 @@ export type Database = {
   }
   public: {
     Tables: {
+      agency_announcements: {
+        Row: {
+          action: string
+          body: string
+          created_at: string
+          email_report: Json | null
+          email_started_at: string | null
+          id: string
+          published_at: string | null
+          published_by: string | null
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          action?: string
+          body: string
+          created_at?: string
+          email_report?: Json | null
+          email_started_at?: string | null
+          id?: string
+          published_at?: string | null
+          published_by?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          action?: string
+          body?: string
+          created_at?: string
+          email_report?: Json | null
+          email_started_at?: string | null
+          id?: string
+          published_at?: string | null
+          published_by?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       agency_menu_ai_credentials: {
         Row: {
           api_key: string
@@ -57,6 +100,43 @@ export type Database = {
           value?: NonNullable<Json>
         }
         Relationships: []
+      }
+      announcement_reads: {
+        Row: {
+          announcement_id: string
+          read_at: string
+          restaurant_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          announcement_id: string
+          read_at?: string
+          restaurant_id: string
+          user_id: string
+        }
+        Update: {
+          announcement_id?: string
+          read_at?: string
+          restaurant_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "announcement_reads_announcement_id_fkey"
+            columns: ["announcement_id"]
+            isOneToOne: false
+            referencedRelation: "agency_announcements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "announcement_reads_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       app_releases: {
         Row: {
