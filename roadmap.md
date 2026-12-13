@@ -22,4 +22,4 @@
 - [ ] Versions Android de LC Livreur et LC Display ; avis « nouvelle version » dans les apps ; clé de signature définitive.
 - (ancien plan) Rubrique « Applications » (APK hors Play Store) : console agence pour déposer les versions, activation par restaurant, bouton d'installation et QR code dans l'espace restaurant, mise à jour depuis l'app, liens privés. Chaque app (Caisse, Cuisine, Borne, Livreur) a sa propre identité soignée : icône, couleur et carte de présentation. En attente de la validation du plan.
 - [x] Écran « Avant de payer » (borne + site) : une question selon ce qui manque, format supérieur au prix carte, interrupteur par restaurant éteint par défaut ; publication demandée.
-- [ ] Activer « Avant de payer » sur French Poulet Braisé, republier et vérifier la proposition sur borne et site sans créer de commande.
+- [x] Activer « Avant de payer » sur French Poulet Braisé, republier et vérifier la proposition sur borne et site sans créer de commande : format supérieur 15 € → 17 €, accompagnement 15 € → 17,50 €, proposition unique sur borne et site mobile sans débordement.
