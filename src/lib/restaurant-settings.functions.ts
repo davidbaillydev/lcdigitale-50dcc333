@@ -200,7 +200,7 @@ export const saveUpsell = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({
     restaurantId: z.string().uuid(),
-    upsell: z.object({ mode: z.enum(["auto", "manual"]), itemIds: z.array(z.string().min(1).max(100)).max(12), categoryIds: z.array(z.string().min(1).max(100)).max(12) }),
+    upsell: z.object({ mode: z.enum(["auto", "manual"]), itemIds: z.array(z.string().min(1).max(100)).max(12), categoryIds: z.array(z.string().min(1).max(100)).max(12), prompt: z.boolean().optional() }),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: ok } = await context.supabase.rpc("is_restaurant_manager", { _user_id: context.userId, _restaurant_id: data.restaurantId });

@@ -32,6 +32,8 @@ import { useLoyaltyCard } from "@/hooks/use-loyalty-card";
 import { loyaltyRedemption } from "@/lib/loyalty";
 import { announcementText, promoLines } from "@/lib/promo";
 import { isSimple, useSuggestions } from "@/components/CartSuggestions";
+import { UpsellPrompt, upsellTitle, useUpsellOffer } from "@/components/UpsellPrompt";
+import type { UpsellOffer } from "@/lib/upsell";
 import { assertItemAvailable, isItemAvailable, itemScheduleLabel } from "@/lib/shop";
 import { useMenuClock } from "@/hooks/use-menu-clock";
 import { Button } from "@/components/ui/button";
@@ -56,7 +58,7 @@ export const Route = createFileRoute("/$slug/borne")({
   component: PublicGate,
 });
 
-type Step = "welcome" | "menu" | "cart" | "pay" | "terminal" | "qr" | "done";
+type Step = "welcome" | "menu" | "cart" | "upsell" | "pay" | "terminal" | "qr" | "done";
 type Mode = "dine_in" | "pickup";
 
 function Kiosk() {
@@ -67,6 +69,17 @@ function Kiosk() {
   const kioskPaused = useOrdersPaused(restaurant);
   const send = useServerFn(createKioskOrder);
   const [step, setStep] = useState<Step>("welcome");
+  // Écran « Avant de payer » : une seule question par commande, figée à l'ouverture.
+  const liveOffer = useUpsellOffer();
+  const [offer, setOffer] = useState<UpsellOffer | null>(null);
+  const upsellAsked = useRef(false);
+  const upsellCount = useRef(0);
+  useEffect(() => { if (step === "welcome") { upsellAsked.current = false; setOffer(null); } }, [step]);
+  useEffect(() => { if (step === "upsell" && count > upsellCount.current) setStep("pay"); }, [count, step]);
+  const toPayment = () => {
+    if (liveOffer && !upsellAsked.current && !kioskPaused) { upsellAsked.current = true; upsellCount.current = count; setOffer(liveOffer); setStep("upsell"); }
+    else setStep("pay");
+  };
   // Commandes créées sur cette borne, conservées jusqu'au choix du client sur l'écran final.
   const tickets = useRef(new Map<number, TicketOrder>());
   const queue = useRef<KioskPrintQueue | null>(null);
@@ -415,10 +428,23 @@ function Kiosk() {
               </div>
             </div>
           )}
-          <button disabled={!count} onClick={() => setStep("pay")}
+          <button disabled={!count} onClick={toPayment}
             className="mt-6 rounded-2xl bg-accent py-8 font-display text-5xl short:mt-3 short:py-4 short:text-4xl text-accent-foreground disabled:opacity-40">
             Payer · {euro(subtotal)}
           </button>
+        </div>
+      )}
+
+      {step === "upsell" && offer && (
+        <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col justify-center gap-8 p-10 short:gap-4 short:p-6">
+          <div>
+            <p className="text-xl font-semibold text-muted-foreground">Avant de payer</p>
+            <h2 className="font-display text-6xl short:text-4xl">{upsellTitle(offer)}</h2>
+          </div>
+          <UpsellPrompt offer={offer} variant="kiosk" skipLabel={`Non merci, je paie · ${euro(subtotal)}`}
+            onPick={(s) => (isSimple(s) ? add(s.id, {}) : setItem(s))}
+            onUpgrade={(u) => { setQty(u.key, 0); add(u.itemId, u.sel, u.qty); setStep("pay"); }}
+            onSkip={() => setStep("pay")} />
         </div>
       )}
 

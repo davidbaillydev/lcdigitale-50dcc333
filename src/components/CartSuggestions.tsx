@@ -10,15 +10,9 @@ import { cn } from "@/lib/utils";
 import { isItemAvailable } from "@/lib/shop";
 import { useMenuClock } from "@/hooks/use-menu-clock";
 
-const KINDS: [string, RegExp][] = [
-  ["drink", /boisson|drink|soda|bi[eè]re|vin|jus|eau|th[eé]|caf[eé]/i],
-  ["dessert", /dessert|douceur|sucr|glace|mochi|p[aâ]tisserie/i],
-  ["sauce", /sauce/i],
-  ["side", /accompagnement|side|riz|frite|entr[eé]e|nem|gyoza|salade|soupe/i],
-];
+import { isSimple, KINDS } from "@/lib/upsell";
 
-/** Plat simple = aucun choix obligatoire. */
-export const isSimple = (i: MenuItem) => !i.builder && !(i.options ?? []).some((g) => g.min > 0);
+export { isSimple };
 
 /** Suggestions : boissons, desserts, sauces, accompagnements absents du panier (1 par famille puis complément). */
 export function useSuggestions(max = 4): MenuItem[] {

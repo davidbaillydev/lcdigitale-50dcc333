@@ -9,6 +9,11 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { LoyaltyBanner } from "@/components/LoyaltyBanner";
 import { CartLines } from "@/components/CartSheet";
 import { CartSuggestions } from "@/components/CartSuggestions";
+import { UpsellPrompt, upsellTitle, useUpsellOffer } from "@/components/UpsellPrompt";
+import { isSimple, type UpsellOffer } from "@/lib/upsell";
+import { ItemDialog } from "@/components/ItemDialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import type { MenuItem } from "@/lib/menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -56,7 +61,7 @@ export const Route = createFileRoute("/$slug/commande")({
 
 function Checkout() {
   const euro = useMoney();
-  const { lines, subtotal, clear, restaurant, qr, track, catalog, campaignOfferId } = useCart();
+  const { lines, subtotal, clear, restaurant, qr, track, catalog, campaignOfferId, add, setQty } = useCart();
   useEffect(() => { if (lines.length) track("checkout_started", "Coordonnées & mode de retrait"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const DELIVERY = restaurant.delivery;
   const navigate = useNavigate();
@@ -181,6 +186,15 @@ function Checkout() {
     [lines, slot, f, belowMin, mode, table, asap, load, timing.scheduled, geo, geoZones.length],
   );
 
+  // Écran « Avant de payer » : proposé une seule fois par commande, au premier clic sur la validation.
+  const liveOffer = useUpsellOffer();
+  const [offer, setOffer] = useState<UpsellOffer | null>(null);
+  const [upsellItem, setUpsellItem] = useState<MenuItem | null>(null);
+  const upsellKey = `upsell-asked-${restaurant.slug}`;
+  const validate = () => {
+    if (liveOffer && !safeSession.get(upsellKey)) { safeSession.set(upsellKey, "1"); setOffer(liveOffer); }
+    else void submit();
+  };
   const submit = async () => {
     if (pay === "on_site" ? !onSiteOk || isDelivery : !onlineOk || !online[pay]) return;
     setBusy(true);
@@ -201,6 +215,7 @@ function Checkout() {
           lines: lines.map((l) => ({ itemId: l.itemId, qty: l.qty, sel: l.sel })),
         },
       });
+      safeSession.remove(upsellKey);
       if (embedded && (res.clientSecret || res.redirectUrl || res.form)) { try { safeSession.set(pendingOrderKey(restaurant.slug), res.id); } catch { /* */ } }
       if (res.clientSecret) { setPayment({ id: res.id, access: res.access, clientSecret: res.clientSecret, back: back?.returnTo }); return; }
       if (res.redirectUrl) {
@@ -446,12 +461,27 @@ function Checkout() {
             </label>
             {paused && <p role="alert" className="mt-3 rounded-lg bg-destructive/10 p-2 text-sm font-semibold text-destructive">{ordering.paused ? "Le restaurant ne prend pas de commandes pour le moment" : ordering.onlineOff ? "Commandes en ligne désactivées pour le moment" : "Restaurant actuellement fermé"}</p>}
             {embed && pay !== "on_site" && <p className="mt-3 rounded-lg bg-muted p-2 text-xs text-muted-foreground">Vous allez être redirigé vers la page de paiement sécurisée.</p>}
-            <Button size="lg" className="mt-4 w-full font-semibold" disabled={paused || !canSubmit || !proOk || !cgv || busy || (pay === "on_site" ? !onSiteOk || isDelivery : !onlineOk || !online[pay])} onClick={submit}>
+            <Button size="lg" className="mt-4 w-full font-semibold" disabled={paused || !canSubmit || !proOk || !cgv || busy || (pay === "on_site" ? !onSiteOk || isDelivery : !onlineOk || !online[pay])} onClick={validate}>
               {busy ? "Envoi…" : pay === "on_site" ? `Valider la commande · ${euro(total)}` : pay === "paypal" ? `Payer avec PayPal · ${euro(total)}` : `Continuer vers le paiement · ${euro(total)}`}
             </Button>
           </>)}
         </aside>
       </div>
+      <Dialog open={!!offer} onOpenChange={(o) => { if (!o) setOffer(null); }}>
+        {offer && (
+          <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="text-2xl">{upsellTitle(offer)}</DialogTitle>
+              <DialogDescription>Une dernière suggestion avant de valider. Les prix sont ceux de la carte.</DialogDescription>
+            </DialogHeader>
+            <UpsellPrompt offer={offer} variant="web" skipLabel="Non merci, valider ma commande"
+              onPick={(i) => { setOffer(null); if (isSimple(i)) { add(i.id, {}); toast.success(`${i.name} ajouté — vérifiez le total puis validez.`); } else setUpsellItem(i); }}
+              onUpgrade={(u) => { setOffer(null); setQty(u.key, 0); add(u.itemId, u.sel, u.qty); toast.success(`${u.itemName} : « ${u.to} » — vérifiez le total puis validez.`); }}
+              onSkip={() => { setOffer(null); void submit(); }} />
+          </DialogContent>
+        )}
+      </Dialog>
+      <ItemDialog item={upsellItem} onClose={() => setUpsellItem(null)} />
     </div>
   );
 }

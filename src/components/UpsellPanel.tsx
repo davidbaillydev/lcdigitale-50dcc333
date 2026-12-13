@@ -6,6 +6,7 @@ import { getCatalog } from "@/lib/catalogs";
 import { euro } from "@/lib/menu";
 import type { Restaurant } from "@/lib/shop";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
 const MAX = 12;
@@ -17,6 +18,7 @@ export function UpsellPanel({ restaurant, onSaved }: { restaurant: Pick<Restaura
   const [mode, setMode] = useState<"auto" | "manual">(init?.mode === "manual" ? "manual" : "auto");
   const [items, setItems] = useState<string[]>(init?.itemIds ?? []);
   const [cats, setCats] = useState<string[]>(init?.categoryIds ?? []);
+  const [prompt, setPrompt] = useState(init?.prompt === true);
   const [busy, setBusy] = useState(false);
   const toggle = (list: string[], set: (v: string[]) => void, id: string) => {
     if (list.includes(id)) set(list.filter((x) => x !== id));
@@ -25,7 +27,7 @@ export function UpsellPanel({ restaurant, onSaved }: { restaurant: Pick<Restaura
   };
   const submit = async () => {
     setBusy(true);
-    try { await save({ data: { restaurantId: restaurant.id, upsell: { mode, itemIds: items, categoryIds: cats } } }); toast.success("Suggestions enregistrées"); onSaved?.(); }
+    try { await save({ data: { restaurantId: restaurant.id, upsell: { mode, itemIds: items, categoryIds: cats, prompt } } }); toast.success("Suggestions enregistrées"); onSaved?.(); }
     catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   };
   const chip = (on: boolean) => cn("min-h-11 rounded-lg border px-3 py-2 text-left text-sm", on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:border-primary");
@@ -67,6 +69,13 @@ export function UpsellPanel({ restaurant, onSaved }: { restaurant: Pick<Restaura
           </div>
         </div>
       )}
+      <label htmlFor={`upsell-prompt-${restaurant.id}`} className="grid min-h-11 cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-border bg-background p-3">
+        <span className="min-w-0">
+          <span className="block font-semibold">Écran « Avant de payer »</span>
+          <span className="block text-sm text-muted-foreground">Une seule question avant le paiement, sur la borne et le site : boisson, accompagnement ou dessert manquant, et taille supérieure au prix de la carte. Le client peut toujours refuser.</span>
+        </span>
+        <Switch id={`upsell-prompt-${restaurant.id}`} checked={prompt} onCheckedChange={setPrompt} />
+      </label>
       <div className="flex justify-end border-t border-border pt-4"><Button onClick={submit} disabled={busy} className="min-h-11 w-full sm:w-auto">{busy ? "Enregistrement…" : "Enregistrer les suggestions"}</Button></div>
     </section>
   );
