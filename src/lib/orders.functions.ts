@@ -252,14 +252,14 @@ async function createCalculatedOrder(supabaseAdmin: Awaited<typeof import("@/int
     if (provider === "paypal" || provider === "lyra" || provider === "mollie") {
       const res = await startOnlinePayment(provider, { id: row.id, order_number: row.order_number, total: Number(row.total), restaurant_id: r.id,
         currency: currencyOf(r), email: data.email || null }, r.name, `${data.origin}/${r.slug}/suivi/${row.id}?access=${encodeURIComponent(access)}`, data.mode,
-        !!promo.code?.startsWith("AUTO-") && r.config.marketing?.autoDiscounts?.find((a) => a.id === promo.code?.slice(5))?.paymentMethod === "card" || (provider === "mollie" && !!loyalty?.loyalty_discount && !!r.config.loyalty?.cardOnly));
+        !!promo.code?.startsWith("AUTO-") && r.config.marketing?.autoDiscounts?.find((a) => a.id === promo.code?.slice(5))?.paymentMethod === "card" || (provider === "mollie" && !!loyalty?.loyalty_discount));
       return { ...base, redirectUrl: "redirectUrl" in res ? res.redirectUrl : null, form: "form" in res ? res.form : null };
     }
     if (!stripe) return base;
     const pi = await stripeCall("/payment_intents", stripe.secret, {
       amount: String(Math.round(Number(row.total) * 100)),
       currency: "eur",
-      ...(loyalty?.loyalty_discount && r.config.loyalty?.cardOnly ? { "payment_method_types[]": "card" } : { "automatic_payment_methods[enabled]": "true" }),
+      ...(loyalty?.loyalty_discount ? { "payment_method_types[]": "card" } : { "automatic_payment_methods[enabled]": "true" }),
       description: `${r.name} — commande n° ${row.order_number}`,
       "metadata[order_id]": row.id,
       ...(data.email ? { receipt_email: data.email } : {}),
@@ -362,7 +362,10 @@ export const createKioskOrder = createServerFn({ method: "POST" })
     const serviceFee = computeServiceFee(r.config.serviceFee, subtotal, "kiosk");
     if (promo.error) throw new Error(promo.error);
     const { resolveLoyalty } = await import("./loyalty.server");
-    const loyalty = await resolveLoyalty(supabaseAdmin, r, data.loyalty_card, subtotal - promo.discount, promo.discount, data.loyalty_use !== false, data.payment_method === "card_terminal");
+    const loyalty = await resolveLoyalty(supabaseAdmin, r, data.loyalty_card, subtotal - promo.discount, promo.discount, data.loyalty_use !== false,
+      data.payment_method === "card_terminal" && (cardOnly || await (await import("./payments.functions")).kioskTerminalReady(r.id)));
+    // Cagnotte utilisée : comme en Voie B, la commande n'est validée qu'après paiement carte confirmé par le terminal.
+    const held = cardOnly || qr || loyalty.loyalty_discount > 0;
     const { data: row, error } = await supabaseAdmin
       .from("orders")
       .insert({
@@ -383,8 +386,8 @@ export const createKioskOrder = createServerFn({ method: "POST" })
         payment_method: qr ? "online" : data.payment_method,
         source: "kiosk",
         // Voie B : rien n'arrive en cuisine tant que la banque n'a pas accepté le paiement.
-        ...(cardOnly || qr ? { payment_status: "pending" } : {}),
-        status: cardOnly || qr ? "awaiting_payment" : r.config.autoAccept ? "accepted" : "new",
+        ...(held ? { payment_status: "pending" } : {}),
+        status: held ? "awaiting_payment" : r.config.autoAccept ? "accepted" : "new",
       })
       .select("id, order_number, total, mode, slot, asap, created_at, items, notes, subtotal, discount, promo_code, delivery_fee, service_fee, payment_method, payment_status, customer_name, currency, table_label, source, is_test")
       .single();
@@ -398,7 +401,7 @@ export const createKioskOrder = createServerFn({ method: "POST" })
     }
     const { grantAccess } = await import("./customer-access.server");
     grantAccess("kiosk", row.id);
-    if (cardOnly || qr) return row;
+    if (held) return row;
     { const { syncOrderToPos } = await import("./pos.server"); await syncOrderToPos(row.id); }
     if (data.payment_method === "counter") { const { sendRestaurantNewOrder } = await import("./order-email.server"); await sendRestaurantNewOrder(supabaseAdmin, row.id).catch((e) => console.error(e)); }
     { const { notifyStaffOrder } = await import("./staff-push.server"); await notifyStaffOrder(supabaseAdmin, row.id).catch((e) => console.error("staff push", e)); }

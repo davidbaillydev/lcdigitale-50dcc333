@@ -122,8 +122,6 @@ function Kiosk() {
   const loyaltyOn = featuresOf(restaurant.enabled_features).loyalty;
   const [loyaltyToken, setLoyaltyToken] = useState<string | null>(null);
   const { card: loyaltyCard } = useLoyaltyCard(restaurant.slug, loyaltyOn, loyaltyToken);
-  const loyaltyRed = loyaltyCard ? loyaltyRedemption(loyaltyCard.points, subtotal - (promo.d?.discount ?? 0), loyaltyCard.settings, promo.d?.discount ?? 0) : null;
-  const toPay = Math.round((subtotal - (promo.d?.discount ?? 0) - (loyaltyRed?.discount ?? 0) + serviceFee) * 100) / 100;
   const announce = announcementText(restaurant.config);
   const last = useRef(Date.now());
   const checkTerminal = useServerFn(kioskTerminalAvailable);
@@ -133,6 +131,8 @@ function Kiosk() {
   const abandon = useServerFn(abandonKioskOrder);
   const cardOnly = restaurant.config.kiosk?.cardOnly === true;
   const [terminal, setTerminal] = useState(false);
+  const loyaltyRed = loyaltyCard ? loyaltyRedemption(loyaltyCard.points, subtotal - (promo.d?.discount ?? 0), loyaltyCard.settings, promo.d?.discount ?? 0, terminal || cardOnly) : null;
+  const toPay = Math.round((subtotal - (promo.d?.discount ?? 0) - (loyaltyRed?.discount ?? 0) + serviceFee) * 100) / 100;
   // Identification de la borne (?borne=2, mémorisée sur l'appareil) pour déclencher son propre TPE
   const [kioskId, setKioskId] = useState<string | null>(null);
   useEffect(() => {
@@ -158,7 +158,7 @@ function Kiosk() {
   const openSwitch = useCallback(() => { held.current = true; setSwitchOpen(true); }, []);
   const pickKiosk = useCallback((id: string | null) => { setKioskId(applyKioskId(restaurant.slug, id)); held.current = false; setSwitchOpen(false); }, [restaurant.slug]);
   const longPress = useLongPress(openSwitch);
-  const [pending, setPending] = useState<{ id: string; n: number; total: number } | null>(null);
+  const [pending, setPending] = useState<{ id: string; n: number; total: number; strict?: boolean } | null>(null);
   const [cardState, setCardState] = useState<"pending" | "failed">("pending");
   const checkQr = useServerFn(kioskQrAvailable);
   const startQr = useServerFn(startKioskQrPayment);
@@ -258,15 +258,17 @@ function Kiosk() {
     try {
       const row = await send({ data: { restaurant: restaurant.slug, mode, payment_method, kiosk_id: kioskId, ...(promo.code ? { promo_code: promo.code } : {}), ...(loyaltyToken ? { loyalty_card: loyaltyToken } : {}), lines: lines.map((l) => ({ itemId: l.itemId, qty: l.qty, sel: l.sel })) } });
       tickets.current.set(row.order_number, row as unknown as TicketOrder);
-      if (payment_method === "card_terminal" && (terminal || cardOnly)) track("payment_pending", "Paiement TPE"); else track("completed", "Commande comptoir validée", row.id);
+      // Commande retenue par le serveur (Voie B ou cagnotte utilisée) : elle n'existe qu'après paiement carte confirmé.
+      const strict = cardOnly || (payment_method === "card_terminal" && row.payment_status === "pending");
+      if (payment_method === "card_terminal" && (terminal || strict)) track("payment_pending", "Paiement TPE"); else track("completed", "Commande comptoir validée", row.id);
       clear(); last.current = Date.now();
-      if (payment_method === "card_terminal" && (terminal || cardOnly)) {
+      if (payment_method === "card_terminal" && (terminal || strict)) {
         try {
           await startCard({ data: { orderId: row.id, kioskId } });
-          setPending({ id: row.id, n: row.order_number, total: Number(row.total) }); setCardState("pending"); setStep("terminal");
+          setPending({ id: row.id, n: row.order_number, total: Number(row.total), strict }); setCardState("pending"); setStep("terminal");
           return;
         } catch {
-          if (cardOnly) { await abandon({ data: { orderId: row.id } }).catch(() => {}); throw new Error("Le terminal de paiement ne répond pas. Votre commande n'a pas été envoyée ; merci de réessayer ou de commander au comptoir."); }
+          if (strict) { await abandon({ data: { orderId: row.id } }).catch(() => {}); throw new Error("Le terminal de paiement ne répond pas. Votre commande n'a pas été envoyée ; merci de réessayer ou de commander au comptoir."); }
           /* terminal indisponible : paiement par carte au comptoir */
         }
       }
@@ -458,13 +460,14 @@ function Kiosk() {
           {promo.d && <p className="text-2xl text-primary">{promo.d.label} : -{euro(promo.d.discount)}</p>}
           {serviceFee > 0 && <p className="text-2xl">{serviceFeeLabel(restaurant.config.serviceFee)} : {euro(serviceFee)}</p>}
           <p className="text-3xl">Total : <span className="font-display text-primary">{euro(toPay)}</span></p>
-          {loyaltyRed && loyaltyCard?.settings.cardOnly && <p className="text-xl text-muted-foreground">Cagnotte fidélité appliquée uniquement avec la carte bancaire.</p>}
+          {loyaltyRed && <p className="text-xl text-muted-foreground">Cagnotte fidélité appliquée uniquement avec la carte bancaire, sur le terminal de la borne.</p>}
+          {loyaltyCard && !loyaltyRed && !(terminal || cardOnly) && <p className="text-xl text-muted-foreground">La cagnotte fidélité s'utilise avec un paiement par carte bancaire en ligne.</p>}
           <div className="grid w-full max-w-4xl grid-cols-2 gap-6">
             {!cardOnly && restaurant.config.payments?.counter !== false && featuresOf(restaurant.enabled_features).borne_cash_payment && <button disabled={busy} onClick={() => pay("counter")} className="flex flex-col items-center gap-4 rounded-2xl border-2 border-border bg-card p-10 short:p-5 active:border-primary disabled:opacity-50">
               <Banknote className="short:h-12 short:w-12 h-20 w-20 text-primary" />
               <span className="font-display text-4xl short:text-3xl">Payer au comptoir</span>
               <span className="text-lg text-muted-foreground">Espèces · Tickets resto</span>
-              {loyaltyRed && loyaltyCard?.settings.cardOnly && <span className="text-base text-muted-foreground">Sans la cagnotte fidélité</span>}
+              {loyaltyRed && <span className="text-base text-muted-foreground">Sans la cagnotte fidélité · {euro(Math.round((toPay + loyaltyRed.discount) * 100) / 100)}</span>}
             </button>}
             {(cardOnly || restaurant.config.payments?.card_terminal !== false) && <button disabled={busy} onClick={() => pay("card_terminal")} className="flex flex-col items-center gap-4 rounded-2xl border-2 border-border bg-card p-10 short:p-5 active:border-primary disabled:opacity-50">
               <CreditCard className="short:h-12 short:w-12 h-20 w-20 text-primary" />
@@ -475,6 +478,7 @@ function Kiosk() {
               <QrCode className="short:h-12 short:w-12 h-20 w-20 text-primary" />
               <span className="font-display text-4xl short:text-3xl">QR code</span>
               <span className="text-lg text-muted-foreground">Payez avec votre téléphone · Carte, Apple Pay, Google Pay</span>
+              {loyaltyRed && <span className="text-base text-muted-foreground">Sans la cagnotte fidélité · {euro(Math.round((toPay + loyaltyRed.discount) * 100) / 100)}</span>}
             </button>}
           </div>
           {cardOnly && <p className="text-xl text-muted-foreground">Paiement par carte bancaire uniquement · Espèces, chèques et tickets restaurant papier non acceptés sur cette borne</p>}
@@ -514,7 +518,7 @@ function Kiosk() {
             <div className="flex flex-wrap justify-center gap-4">
               <button onClick={async () => { try { await startCard({ data: { orderId: pending.id } }); setCardState("pending"); } catch { /* ignore */ } }}
                 className="rounded-xl bg-primary px-8 py-5 text-xl font-semibold text-primary-foreground">Réessayer</button>
-              {cardOnly ? (
+              {cardOnly || pending.strict ? (
                 <button onClick={async () => { await abandon({ data: { orderId: pending.id } }).catch(() => {}); setPending(null); reset(); }}
                   className="rounded-xl bg-muted px-8 py-5 text-xl font-semibold">Abandonner la commande</button>
               ) : (

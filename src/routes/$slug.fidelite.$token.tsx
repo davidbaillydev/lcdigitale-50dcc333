@@ -41,7 +41,7 @@ function CardPage() {
           {qr && <img src={qr} alt="QR code de ma carte fidélité" className="mx-auto mt-6 h-52 w-52 rounded-2xl bg-white p-2" />}
           <p className="mt-2 text-center text-sm opacity-80">À présenter à la borne ou au comptoir</p>
         </section>
-        <p className="rounded-xl border p-3 text-sm text-muted-foreground">Astuce : ajoutez cette page à l'écran d'accueil (Partager → « Sur l'écran d'accueil ») pour retrouver votre carte comme une app. Utilisable dès {data.settings.minPoints} points ; les points expirent après {data.settings.expiryMonths} mois sans commande.</p>
+        <p className="rounded-xl border p-3 text-sm text-muted-foreground">Astuce : ajoutez cette page à l'écran d'accueil (Partager → « Sur l'écran d'accueil ») pour retrouver votre carte comme une app. Utilisable dès {data.settings.minPoints} points, avec un paiement par carte bancaire ; les points expirent après {data.settings.expiryMonths} mois sans commande.</p>
         <section>
           <h2 className="mb-2 text-lg font-semibold">Historique</h2>
           {data.history.length === 0 ? <p className="text-muted-foreground">Aucun mouvement pour le moment.</p> : (

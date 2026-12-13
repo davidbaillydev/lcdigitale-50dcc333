@@ -127,7 +127,7 @@ export const saveLoyaltySettings = createServerFn({ method: "POST" })
     if (!admin) throw new Error("Réservé à l'agence");
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const { data: r } = await db.from("restaurants").select("config").eq("id", data.restaurantId).single();
-    const config = { ...((r?.config as Record<string, unknown>) ?? {}), loyalty: data.settings };
+    const config = { ...((r?.config as Record<string, unknown>) ?? {}), loyalty: { ...data.settings, cardOnly: true } };
     const { error } = await db.from("restaurants").update({ config: config as never }).eq("id", data.restaurantId);
     if (error) throw new Error("Enregistrement impossible");
     return { ok: true };

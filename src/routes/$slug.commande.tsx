@@ -442,7 +442,7 @@ function Checkout() {
                 <span className="flex items-center gap-2"><input type="checkbox" className="h-5 w-5" checked={useLoyalty} onChange={(e) => setUseLoyalty(e.target.checked)} />Utiliser ma cagnotte fidélité ({euro(loyaltyCard.value)})</span>
                 {useLoyalty && <span>-{euro(loyaltyRed.discount)}</span>}
               </label>
-            ) : <p className="text-xs text-muted-foreground">Cagnotte fidélité : {euro(loyaltyCard.value)} ({loyaltyCard.points} pts){discount > 0 && !loyaltyCard.settings.stackWithPromo ? " — non cumulable avec cette remise" : loyaltyCard.settings.cardOnly && pay !== "stripe" && pay !== "mollie" ? " — utilisable avec un paiement par carte bancaire" : ""}</p>)}
+            ) : <p className="text-xs text-muted-foreground">Cagnotte fidélité : {euro(loyaltyCard.value)} ({loyaltyCard.points} pts){discount > 0 && !loyaltyCard.settings.stackWithPromo ? " — non cumulable avec cette remise" : pay !== "stripe" && pay !== "mollie" ? " — utilisable avec un paiement par carte bancaire" : ""}</p>)}
             {serviceFee > 0 && <div className="flex justify-between"><span>{serviceFeeLabel(restaurant.config.serviceFee)}</span><span>{euro(serviceFee)}</span></div>}
             {mode === "delivery" && <div className="flex justify-between"><span>Livraison</span><span>{fee ? euro(fee) : "Offerte"}</span></div>}
             <div className="flex justify-between pt-2 text-lg font-bold"><span>Total</span><span className="text-primary">{euro(total)}</span></div>
