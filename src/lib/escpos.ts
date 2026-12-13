@@ -56,15 +56,19 @@ const lr = (l: string, r: string, cols: number) => { const sp = cols - l.length 
 export function ticketEscpos(o: TicketOrder, kind: TicketKind, width: TicketWidth, shop: TicketShop, fieldsIn?: TicketFieldsIn, kioskContext?: KioskTicketContext): Uint8Array {
   const currency = o.currency ?? "EUR";
   const eur = (n: unknown) => ticketMoney(n, currency);
-  const large = fieldsIn?.textSize === "large";
+  const xlarge = fieldsIn?.textSize === "xlarge";
+  const large = fieldsIn?.textSize === "large" || xlarge;
   const compact = fieldsIn?.textSize === "compact";
   const fontB = compact || fieldsIn?.font === "condensed";
   const cols = fontB ? (width === 80 ? 64 : 42) : (width === 80 ? 48 : 32);
-  const itemCols = cols; // grand format = double hauteur seulement, aucun mot coupé
+  const itemCols = cols;
+  // Double hauteur (largeur normale : aucun mot coupé) pour les lignes de lecture en Grand et Très grand.
+  const tall = () => { if (large) e.size(1, 2); };
+  const flat = () => { if (large) e.size(1, 1); };
   const f = ticketFields(kind, fieldsIn);
   const totals = ticketTotals(o, shop);
   const timing = ticketTiming(o);
-  const spacing = compact ? 26 : large ? 36 : 32; // échelle aérée et harmonieuse
+  const spacing = compact ? 26 : xlarge ? 40 : large ? 36 : 32; // échelle aérée et harmonieuse
   const e = new Enc(spacing).raw(0x1b, 0x40, 0x1b, 0x74, 19).font(fontB);
   e.raw(0x1b, 0x33, spacing);
   const hr = "-".repeat(cols);
@@ -95,25 +99,43 @@ export function ticketEscpos(o: TicketOrder, kind: TicketKind, width: TicketWidt
   e.bold(false).line();
   if (f.customer && ticketCustomer(o).length) {
     e.bold(true).line("Informations clients:").bold(false);
+    tall();
     for (const [label, value] of ticketCustomer(o)) {
       const lines = wrap(value, cols - 12);
       lines.forEach((v, i) => e.bold(true).line(lr(i === 0 ? label : "", v, cols)).bold(false));
     }
+    flat();
   }
   for (const l of ticketDeliveryLines(o, shop)) {
     const lines = wrap(l, itemCols);
+    tall();
     if (l.startsWith("Adresse:")) { e.bold(true); lines.forEach((x) => e.line(x)); e.bold(false); }
     else lines.forEach((x) => e.line(x));
     e.size(1, 1);
   }
   e.align(0).line().bold(true).line("Articles:").bold(false);
   for (const it of o.items) {
-    e.bold(true); if (large) e.size(1, 2);
+    e.bold(true);
     const right = f.prices && it.total != null ? eur(it.total) : "";
-    const names = wrap(`${it.qty}x ${itemTitle(it)}`, Math.max(1, itemCols - right.length - 1));
-    names.forEach((name, i) => e.line(i === 0 ? lr(name, right, itemCols) : name));
-    e.size(1, 1).bold(large);
+    const title = `${it.qty}x ${itemTitle(it)}`;
+    if (xlarge) {
+      // Double largeur + hauteur : moitié de colonnes, prix sur la dernière ligne s'il tient, sinon dessous.
+      const half = Math.floor(itemCols / 2);
+      const names = wrap(title, half);
+      const last = names[names.length - 1] ?? "";
+      const fits = !right || last.length + 1 + right.length <= half;
+      e.size(2, 2);
+      names.forEach((name, i) => e.line(right && fits && i === names.length - 1 ? lr(name, right, half) : name));
+      if (right && !fits) e.line(right.padStart(half));
+    } else {
+      if (!compact) e.size(1, 2);
+      const names = wrap(title, Math.max(1, itemCols - right.length - 1));
+      names.forEach((name, i) => e.line(i === 0 ? lr(name, right, itemCols) : name));
+    }
+    e.size(1, 1).bold(!compact);
+    tall();
     if (f.options) for (const d of ticketOptions(it, { ...shop, currency })) wrap(d, itemCols - 2).forEach((l) => e.line(`  ${l}`));
+    flat();
     e.bold(false);
     if (f.allergens && it.allergens?.length) { e.bold(true); wrap(`  ! ALLERGENES : ${it.allergens.map((a) => allergenLabel(a).toUpperCase()).join(", ")}`, cols).forEach((l) => e.line(l)); e.bold(false); }
     e.raw(0x1b, 0x4a, compact ? 14 : 24); // respiration entre articles
@@ -123,16 +145,19 @@ export function ticketEscpos(o: TicketOrder, kind: TicketKind, width: TicketWidt
   if (f.notes && o.notes) {
     const border = "=".repeat(itemCols);
     e.line(hr).bold(true).size(1, 1).line(border);
+    tall();
     wrap(`! REMARQUE CLIENT : ${o.notes}`, itemCols).forEach((l) => e.line(l));
-    e.line(border).size(1, 1).bold(false);
+    e.size(1, 1).line(border).bold(false);
   }
   e.line(hr);
+  tall();
   if (f.prices) e.line(lr("Sous total", eur(totals.subtotal), cols));
   if (f.prices && Number(o.delivery_fee) > 0) e.line(lr("Livraison", eur(o.delivery_fee), cols));
   if (f.prices && Number(o.service_fee) > 0) e.line(lr("Frais de service", eur(o.service_fee), cols));
   if (f.prices && Number(o.discount) > 0) e.line(lr(`Remise${o.promo_code ? ` ${o.promo_code}` : ""}`, `-${eur(o.discount)}`, cols));
   const vatRows = ticketVat(o, shop);
   if (f.prices) for (const v of vatRows) e.line(lr(`TVA (${vatRateLabel(v.rate)} incluse)`, eur(v.vat), cols));
+  flat();
   if (f.prices) e.bold(true).size(1, 2).line(lr("TOTAL", eur(totals.total), itemCols)).size(1, 1).bold(false);
   if (kind === "receipt") receiptTenderLines(o).forEach((l) => e.line(l));
   if (kind === "receipt") receiptIntegrityLines(o).forEach((l) => wrap(l, cols).forEach((line) => e.line(line)));

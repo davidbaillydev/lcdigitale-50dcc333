@@ -100,7 +100,7 @@ describe("ticket formatting", () => {
         }
         expect(html).not.toMatch(/Choix inclus|Supplément|ALLERGÈNES/);
         expect(text).not.toMatch(/Choix inclus|Supplement|ALLERGENES/);
-        expect(html).toContain(order.email);
+        expect(html.replaceAll("<wbr>", "")).toContain(order.email); // coupures douces autorisées, texte intact
         expect(text).toContain(order.email);
         expect(text).toContain("! REMARQUE CLIENT : L'oeuf");
         expect(text).toContain(String.fromCharCode(0x85)); // à in CP858
@@ -173,13 +173,18 @@ describe("ticket text size and font", () => {
   it("scales HTML text: compact < normal < large", () => {
     expect(ticketFontSize(80, "compact")).toBeLessThan(ticketFontSize(80, "normal"));
     expect(ticketFontSize(80, "large")).toBeGreaterThan(ticketFontSize(80, "normal"));
+    expect(ticketFontSize(80, "normal")).toBeGreaterThanOrEqual(19);
+    expect(ticketFontSize(80, "large")).toBeGreaterThanOrEqual(21);
+    expect(ticketFontSize(80, "xlarge")).toBeGreaterThanOrEqual(22);
+    expect(ticketFontSize(58, "xlarge")).toBeGreaterThan(ticketFontSize(58, "large"));
+    expect(printingDefaults({ textSize: "xlarge" }).textSize).toBe("xlarge");
     expect(ticketHtml(order, "kitchen", 80, "W", { textSize: "large" })).toContain(`${ticketFontSize(80, "large")}px`);
   });
   it("applies the chosen font family in HTML", () => {
     expect(ticketHtml(order, "kitchen", 80, "W", { font: "mono" })).toContain(TICKET_FONTS.mono);
     expect(ticketHtml(order, "kitchen", 80, "W", { font: "condensed" })).toContain(TICKET_FONTS.condensed);
   });
-  it("enlarges item titles on ESC/POS only in large mode", () => {
+  it("prints more double-height lines on ESC/POS in large mode", () => {
     const dbl = [0x1d, 0x21, 0x01].join(",");
     const count = (b: Uint8Array) => Array.from(b).join(",").split(dbl).length;
     expect(count(ticketEscpos(order, "kitchen", 80, { name: "W" }, { textSize: "large" }))).toBeGreaterThan(count(ticketEscpos(order, "kitchen", 80, { name: "W" })));
@@ -190,7 +195,7 @@ describe("receipt aligned with kitchen format", () => {
   const full = { ...order, delivery_fee: 3, service_fee: 1, discount: 2, promo_code: "BIENVENUE", total: 16.8 };
   const shop = { name: "Wok & Sushi", address: "1 rue Test", phone: "05 00 00 00 00", slug: "woknsushi" };
   it("always shows prices, fees, discount, VAT, total, status, shop block and the settlement note", () => {
-    for (const html of [ticketHtml(full, "receipt", 80, shop, { prices: false }), ticketHtml(full, "receipt", 58, shop, { textSize: "compact", font: "mono" })]) {
+    for (const html of [ticketHtml(full, "receipt", 80, shop, { prices: false }), ticketHtml(full, "receipt", 58, shop, { textSize: "compact", font: "mono" })].map((h) => h.replaceAll("<wbr>", ""))) {
       for (const s of ["14,80 €", "Livraison", "Frais de service", "Remise BIENVENUE", "TVA (10 % incluse)", "TOTAL", "16,80 €", "Payé", "WOK &amp; SUSHI", "1 rue Test", "05 00 00 00 00", "restaurant.lcdigitale.fr/woknsushi", "Payé en ligne — Facture envoyée par email et accessible sur votre lien de suivi"]) expect(html).toContain(s);
       expect(html).toContain("+ Cordon bleu (+1,50 €)");
     }

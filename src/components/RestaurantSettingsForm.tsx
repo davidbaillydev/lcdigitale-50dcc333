@@ -193,14 +193,14 @@ export function RestaurantSettingsForm({ restaurant, onSaved, agency = true }: {
         </div>
         <div className="mb-3 grid gap-3 sm:grid-cols-2">
           <label className="text-sm font-medium">Taille du texte du ticket
-            <select className="mt-1 h-12 w-full rounded-md border border-input bg-background px-3" value={s.config.printing.textSize} onChange={(e) => cfg({ printing: { ...s.config.printing, textSize: e.target.value as "compact" | "normal" | "large" } })}>
-              <option value="compact">Compact (économise le papier)</option><option value="normal">Normal</option><option value="large">Grand (lecture en cuisine)</option>
+            <select className="mt-1 h-12 w-full rounded-md border border-input bg-background px-3" value={s.config.printing.textSize} onChange={(e) => cfg({ printing: { ...s.config.printing, textSize: e.target.value as "compact" | "normal" | "large" | "xlarge" } })}>
+              <option value="compact">Compact (économise le papier)</option><option value="normal">Normal</option><option value="large">Grand (lecture en cuisine)</option><option value="xlarge">Très grand (lecture à distance)</option>
             </select></label>
           <label className="text-sm font-medium">Police du ticket
             <select className="mt-1 h-12 w-full rounded-md border border-input bg-background px-3" value={s.config.printing.font} onChange={(e) => cfg({ printing: { ...s.config.printing, font: e.target.value as "sans" | "mono" | "condensed" } })}>
               <option value="sans">Moderne sans-serif</option><option value="mono">Classique caisse</option><option value="condensed">Condensée</option>
             </select></label>
-          <p className="text-xs text-muted-foreground sm:col-span-2">Thermique : police standard A, ou B pour Condensée et Compact. Grand : double largeur et hauteur pour les informations de préparation.</p>
+          <p className="text-xs text-muted-foreground sm:col-span-2">Thermique : police standard A, ou B pour Condensée et Compact. Normal : plats en double hauteur. Grand : plats, choix, client et totaux en double hauteur. Très grand : plats en double largeur et hauteur, le reste comme Grand. Plus le texte est grand, plus le ticket est long.</p>
         </div>
         <label className="mb-3 block text-sm font-medium">Déclencheur d'impression automatique
           <select className="mt-1 h-12 w-full rounded-md border border-input bg-background px-3" value={s.config.printing.trigger} onChange={(e) => cfg({ printing: { ...s.config.printing, trigger: e.target.value === "acceptance" ? "acceptance" : "arrival" } })}>

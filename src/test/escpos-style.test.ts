@@ -48,10 +48,26 @@ describe("ESC/POS hardware style", () => {
         expect(line?.text.length, token).toBeLessThanOrEqual(width === 80 ? 48 : 32);
       }
     });
-    it(`large doubles only item titles, without overflow, at ${width}mm`, () => {
+    it(`normal doubles item titles only, choices stay single height, at ${width}mm`, () => {
+      const printed = lines(ticketEscpos(order, "kitchen", width, { name: "Test" }, printingFields(printingDefaults({}))));
+      expect(printed.find((l) => l.text.includes("Poulet"))?.size).toBe(0x01);
+      expect(printed.find((l) => l.text.includes("Ketchup"))?.size).toBe(0x00);
+    });
+    it(`xlarge prints items double width and height, choices, customer and totals double height, no cut word, at ${width}mm`, () => {
+      const cols = width === 80 ? 48 : 32;
+      const o = { ...order, first_name: "Alexia", phone: "0600000000", items: [{ name: "Christmas Burger Signature", qty: 2, total: 17, details: ["Fromage: Raclette"] }] };
+      const printed = lines(ticketEscpos(o, "receipt", width, { name: "Test" }, printingFields(printingDefaults({ textSize: "xlarge" }))));
+      const wide = printed.filter((l) => l.size === 0x11);
+      expect(wide.map((l) => l.text.trim()).join(" ").replace(/\s+/g, " ")).toContain("2x Christmas Burger Signature");
+      for (const l of printed.filter((x) => x.size === 0x11)) expect(l.text.length).toBeLessThanOrEqual(cols / 2);
+      for (const token of ["Raclette", "Alexia", "Sous total"]) expect(printed.find((l) => l.text.includes(token))?.size, token).toBe(0x01);
+      for (const l of printed.filter((x) => x.size === 0x01)) expect(l.text.length).toBeLessThanOrEqual(cols);
+      expect(printed.find((l) => l.text.includes("Taux"))?.size).toBe(0x00);
+    });
+    it(`large doubles items, choices and notes, without overflow, at ${width}mm`, () => {
       const b = ticketEscpos(order, "kitchen", width, { name: "Test" }, printingFields(printingDefaults({ textSize: "large" })));
       const printed = lines(b);
-      for (const token of ["Poulet"]) {
+      for (const token of ["Poulet", "Ketchup", "Cheddar", "Sans sauce"]) {
         const line = printed.find((l) => l.text.includes(token));
         expect(line, token).toBeDefined();
         expect(line?.size, token).toBe(0x01);

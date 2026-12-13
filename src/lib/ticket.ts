@@ -60,7 +60,8 @@ export const settlementNote = (o: { payment_method: string; payment_status?: str
     : "Bon de commande — À régler au comptoir avant remise";
 
 export type KitchenFields = { allergens: boolean; options: boolean; notes: boolean; customer: boolean; contact: boolean; prices: boolean; paid: boolean; qc: boolean };
-export type TicketTextSize = "compact" | "normal" | "large";
+export type TicketTextSize = "compact" | "normal" | "large" | "xlarge";
+export const TICKET_TEXT_SIZES: readonly TicketTextSize[] = ["compact", "normal", "large", "xlarge"];
 export type TicketFont = "sans" | "mono" | "condensed";
 export type TicketStyle = { textSize?: TicketTextSize; font?: TicketFont };
 /** Réglages d'affichage passés aux rendus : champs cuisine + style du texte. */
@@ -72,10 +73,13 @@ export const TICKET_FONTS: Record<TicketFont, string> = {
   mono: "'Courier New', Courier, monospace",
   condensed: "'Arial Narrow', 'Roboto Condensed', 'Helvetica Neue Condensed', sans-serif-condensed, Arial, sans-serif",
 };
+const HTML_SIZES: Record<TicketWidth, Record<TicketTextSize, number>> = {
+  80: { compact: 17, normal: 19, large: 21, xlarge: 23 },
+  58: { compact: 14, normal: 16, large: 17, xlarge: 19 },
+};
 /** Taille de base du texte HTML (px) selon le rouleau et la taille choisie. */
 export function ticketFontSize(width: TicketWidth, size: TicketTextSize = "normal") {
-  const base = width === 80 ? 17 : 14;
-  return size === "large" ? base + 2 : size === "compact" ? base - 1 : base;
+  return HTML_SIZES[width][size];
 }
 /** Tickets à imprimer automatiquement au déclencheur configuré. */
 export function autoPrintKinds(p: Pick<PrintingConfig, "autoKitchen" | "autoReceipt">): TicketKind[] {
@@ -118,7 +122,7 @@ export function printingDefaults(p?: Partial<PrintingConfig> | null): PrintingCo
     autoKitchen: p?.autoKitchen ?? p?.auto ?? false, autoReceipt: p?.autoReceipt ?? p?.auto ?? false,
     // Preserve existing restaurants' arrival behaviour until explicitly changed.
     trigger: p?.trigger === "acceptance" ? "acceptance" : "arrival",
-    textSize: p?.textSize === "large" || p?.textSize === "compact" ? p.textSize : "normal",
+    textSize: p?.textSize && TICKET_TEXT_SIZES.includes(p.textSize) ? p.textSize : "normal",
     font: p?.font === "mono" || p?.font === "condensed" ? p.font : "sans",
     kitchen: { allergens: false, options: true, notes: true, customer: true, contact: false, prices: false, paid: true, qc: false, ...(p?.kitchen ?? {}) },
   };
@@ -234,6 +238,9 @@ export function useTicketWidth(fallback: TicketWidth): [TicketWidth, (w: TicketW
   return [w, setTicketWidth];
 }
 
+/** Coupures préférées dans les adresses web et e-mails : avant « . » et « @ », après « / ». */
+const soft = (escaped: string) => /[@/]|\.[a-z]{2,}/i.test(escaped) && !/\s/.test(escaped) ? escaped.replace(/([.@])/g, "<wbr>$1").replace(/\//g, "/<wbr>") : escaped;
+
 export function ticketHtml(o: TicketOrder, kind: TicketKind, width: TicketWidth, shopIn: TicketShop | string, fieldsIn?: TicketFieldsIn, kioskContext?: KioskTicketContext) {
   const shop = typeof shopIn === "string" ? { name: shopIn } : shopIn;
   const currency = o.currency ?? "EUR";
@@ -264,10 +271,10 @@ export function ticketHtml(o: TicketOrder, kind: TicketKind, width: TicketWidth,
     .row > :first-child { min-width: 0; } .row > span:last-child { flex-shrink: 0; white-space: nowrap; }
     .item { font-size: ${big + 2}px; font-weight: bold; margin-top: 10px; }
     .cat { margin-top: 8px; font-size: ${big - 3}px; }
-    .det { padding-left: 10px; font-size: ${big}px; font-weight: ${fieldsIn?.textSize === "large" ? 600 : 400}; line-height: 1.4; }
+    .det { padding-left: 10px; font-size: ${big}px; font-weight: ${fieldsIn?.textSize === "large" || fieldsIn?.textSize === "xlarge" ? 600 : 400}; line-height: 1.4; }
     .addr { border: 2px solid var(--ticket-ink); padding: 4px 6px; margin-top: 6px; font-weight: bold; font-size: ${big + 1}px; }
-    .customer { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; }
-    .customer .value { text-align: right; font-weight: bold; } .section { margin: 12px 0 4px; font-weight: bold; }
+    .customer .cr { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; margin-top: 2px; }
+    .customer .value { margin-left: auto; max-width: 100%; text-align: right; font-weight: bold; } .section { margin: 12px 0 4px; font-weight: bold; }
     .promo { border: 1px solid var(--ticket-ink); padding: 10px 5px; margin: 12px 0; text-align: center; font-weight: bold; }
     hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
     .alg { padding-left: 10px; font-size: ${big - 2}px; font-weight: bold; }
@@ -276,7 +283,7 @@ export function ticketHtml(o: TicketOrder, kind: TicketKind, width: TicketWidth,
     .ck { display: inline-block; width: 1em; height: 1em; border: 2px solid #000; vertical-align: -2px; margin-right: 4px; text-align: center; line-height: .9em; }
     .band { background: var(--ticket-ink); color: var(--ticket-paper); padding: 7px 10px; margin: 8px 0; border-radius: 2px; font-size: ${big + 2}px; line-height: 1.3; font-weight: 700; letter-spacing: .03em; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     .band.row { align-items: start; }
-    .vat { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: ${big - 2}px; } .vat th, .vat td { text-align: right; padding: 1px 2px; } .vat th:first-child, .vat td:first-child { text-align: left; } .vat th { border-bottom: 1px solid #000; } .vat .tot td { border-top: 1px solid #000; font-weight: bold; }
+    .vat { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: ${Math.min(big - 2, width === 80 ? 16 : 12)}px; } .vat th, .vat td { text-align: right; padding: 1px 2px; white-space: nowrap; overflow-wrap: normal; } .vat th:first-child, .vat td:first-child { text-align: left; } .vat th { border-bottom: 1px solid #000; } .vat .tot td { border-top: 1px solid #000; font-weight: bold; }
     .sig { margin-top: 14px; border-bottom: 1px dotted #000; height: 1.4em; }
   </style></head><body>
     <div class="c">${kind === "kitchen" ? "TICKET CUISINE" : isPreorder(kind, o) ? "BON DE PRÉ-COMMANDE - À RÉGLER EN CAISSE" : "TICKET CLIENT"}</div>
@@ -287,7 +294,7 @@ export function ticketHtml(o: TicketOrder, kind: TicketKind, width: TicketWidth,
     <div class="band">${payLabel(o.payment_method, isPaid(o), o.is_test)}</div>
     <div class="band row"><span>${esc(timing.label)}</span><span>${esc(timing.value)}</span></div>
     <div class="band">${modeLabel(o.mode)}${o.source === "kiosk" ? " · BORNE" : o.source === "phone" ? " · TÉL IA" : ""}${o.table_label ? ` · TABLE ${esc(o.table_label)}` : ""}${o.room_label ? ` · CHAMBRE ${esc(o.room_label)}` : ""}</div>
-    ${f.customer && ticketCustomer(o).length ? `<div class="section">Informations clients:</div><div class="customer">${ticketCustomer(o).map(([label, value]) => `<span>${label}</span><span class="value">${esc(value)}</span>`).join("")}</div>` : ""}
+    ${f.customer && ticketCustomer(o).length ? `<div class="section">Informations clients:</div><div class="customer">${ticketCustomer(o).map(([label, value]) => `<div class="cr"><span>${label}</span><span class="value">${soft(esc(value))}</span></div>`).join("")}</div>` : ""}
     ${deliveryHtml}
     <div class="section">Articles:</div>${items}
     ${f.allergens && kind === "kitchen" && allAlg.length ? `<div class="note">ALLERGÈNES COMMANDE : ${allAlg.map((a) => esc(allergenLabel(a))).join(", ")}</div>` : ""}
@@ -305,7 +312,7 @@ export function ticketHtml(o: TicketOrder, kind: TicketKind, width: TicketWidth,
     ${f.paid ? `<div class="box"><span><span class="ck">${isPaid(o) ? "✓" : ""}</span>Payé</span><span><span class="ck">${isPaid(o) ? "" : "✓"}</span>Impayé</span></div>` : ""}
     ${f.qc && kind === "kitchen" ? `<hr><div class="l">Contrôle emballage</div><div><span class="ck"></span>Articles conformes</div><div><span class="ck"></span>Tous les articles</div><div><span class="ck"></span>Couverts / sauces</div><div>Visa :</div><div class="sig"></div>` : ""}
     ${kind === "receipt" ? `<hr><div class="c"><b>${settlementNote(o)}</b></div><div class="c">Merci de votre commande !</div>` : ""}
-    <div class="promo">Commande en ligne:<br>${esc(ticketWebsite(shop))}</div>
+    <div class="promo">Commande en ligne:<br>${soft(esc(ticketWebsite(shop)))}</div>
     <div class="c l">${esc(restaurant.toUpperCase())}</div>
     ${shop.address ? `<div class="c">${esc(shop.address)}</div>` : ""}
     ${shop.phone ? `<div class="c">${esc(shop.phone)}</div>` : ""}
