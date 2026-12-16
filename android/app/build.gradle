@@ -2,6 +2,10 @@ apply plugin: 'com.android.application'
 
 def lcBorneApp = project.findProperty('lcBorneApp') == 'true'
 def lcCaisseApp = project.findProperty('lcCaisseApp') == 'true'
+def lcLivreurApp = project.findProperty('lcLivreurApp') == 'true'
+// Play Store refuse deux paquets portant le même numéro : l'atelier de compilation en fournit un nouveau à chaque paquet.
+def lcVersionCode = (project.findProperty('lcVersionCode') ?: '1') as Integer
+def lcVersionName = project.findProperty('lcVersionName') ?: '1.0'
 
 // Signature de publication (Play Store). Absente = signature debug, comme avant.
 def keystorePropertiesFile = rootProject.file('keystore.properties')
@@ -16,11 +20,13 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId lcBorneApp ? "fr.lcdigitale.borne" : (lcCaisseApp ? "fr.lcdigitale.caisse" : "fr.lcdigitale.cuisine")
+        if (lcLivreurApp) applicationId "fr.lcdigitale.livreur"
         buildConfigField "boolean", "IS_KIOSK", lcBorneApp.toString()
+        buildConfigField "boolean", "IS_PHONE", lcLivreurApp.toString()
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode lcVersionCode
+        versionName lcVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

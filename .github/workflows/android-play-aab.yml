@@ -1,0 +1,75 @@
+name: Paquets Play Store (Cuisine, Borne, Livreur)
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "Application à empaqueter"
+        type: choice
+        default: toutes
+        options: [toutes, cuisine, borne, livreur]
+permissions:
+  contents: read
+concurrency:
+  group: android-play-aab-${{ inputs.app }}
+  cancel-in-progress: false
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(inputs.app == 'toutes' && '["cuisine","borne","livreur"]' || format('["{0}"]', inputs.app)) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - run: bun install
+      # LC Cuisine est la configuration par défaut du dépôt : rien à préparer pour elle.
+      - name: Configuration Android de l'application
+        if: matrix.app != 'cuisine'
+        run: bun scripts/prepare-android-${{ matrix.app }}.mjs
+      - name: Dossier web minimal (le site publié fournit l'écran)
+        run: mkdir -p dist/client && echo '<!doctype html><title>LC Digitale</title>' > dist/client/index.html
+      - run: bunx cap sync android
+      # Une seule clef de publication pour toutes les applications ; les anciens noms de secrets LC Caisse restent acceptés.
+      - name: Installer la clef de signature de publication
+        env:
+          KEYSTORE_BASE64: ${{ secrets.LC_UPLOAD_KEYSTORE_BASE64 || secrets.LC_CAISSE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.LC_UPLOAD_KEYSTORE_PASSWORD || secrets.LC_CAISSE_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "Secrets manquants : LC_CAISSE_KEYSTORE_BASE64 et LC_CAISSE_KEYSTORE_PASSWORD (ou LC_UPLOAD_KEYSTORE_BASE64 et LC_UPLOAD_KEYSTORE_PASSWORD)." >&2
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/lc-upload.jks
+          {
+            echo "storeFile=lc-upload.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=upload"
+            echo "keyPassword=$KEYSTORE_PASSWORD"
+          } > android/keystore.properties
+      - name: Build Gradle bundleRelease
+        working-directory: android
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          chmod +x gradlew
+          case "${{ matrix.app }}" in
+            borne) FLAG="-PlcBorneApp=true" ;;
+            livreur) FLAG="-PlcLivreurApp=true" ;;
+            *) FLAG="" ;;
+          esac
+          ./gradlew bundleRelease $FLAG -PlcVersionCode=$((100 + GITHUB_RUN_NUMBER)) --no-daemon
+      - name: Vérifier la signature de publication
+        run: |
+          cp android/app/build/outputs/bundle/release/app-release.aab lc-${{ matrix.app }}.aab
+          jarsigner -verify lc-${{ matrix.app }}.aab > verification.txt && grep "jar verified" verification.txt
+          keytool -printcert -jarfile lc-${{ matrix.app }}.aab > certificat.txt
+          if grep "CN=Android Debug" certificat.txt; then
+            echo "Le paquet est signé avec la clef de test : Play Store le refuserait." >&2
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lc-${{ matrix.app }}-aab
+          path: lc-${{ matrix.app }}.aab

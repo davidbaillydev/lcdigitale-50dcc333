@@ -27,7 +27,7 @@ const PACKAGE: Record<AppKey, string | null> = {
   caisse: "fr.lcdigitale.caisse",
   cuisine: "fr.lcdigitale.cuisine",
   borne: "fr.lcdigitale.borne",
-  livreur: null,
+  livreur: "fr.lcdigitale.livreur",
   display: null,
 };
 

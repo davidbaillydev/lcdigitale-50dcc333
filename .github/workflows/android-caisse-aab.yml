@@ -41,7 +41,7 @@ jobs:
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           chmod +x gradlew
-          ./gradlew bundleRelease -PlcCaisseApp=true --no-daemon
+          ./gradlew bundleRelease -PlcCaisseApp=true -PlcVersionCode=$((100 + GITHUB_RUN_NUMBER)) --no-daemon
       - name: Nommer le paquet
         run: cp android/app/build/outputs/bundle/release/app-release.aab lc-caisse.aab
       - uses: actions/upload-artifact@v4

@@ -19,9 +19,13 @@
 - [ ] Archiver une clé de signature d'éditeur et signer l'APK avec elle, puis produire un paquet de publication pour le Play Store. Clé définitive générée et archivée ; il reste à enregistrer les deux secrets dans l'atelier de compilation pour que le paquet de publication se génère.
 - [x] Onglet « Applications » (console agence + espace restaurant) avec logos, dépôt APK et activation par restaurant.
 - [ ] Assistant vocal Kaito éteint sur les 15 sites : rallumer chez Miami Crousty Léguevin et/ou Wok & Sushi (identifiants encore enregistrés), puis redéfinir le numéro de téléphone de l'assistant. En attente du choix.
-- [ ] Versions Android de LC Livreur et LC Display ; avis « nouvelle version » dans les apps ; clé de signature définitive.
+- [ ] Avis « nouvelle version » dans les apps (LC Display reste dans le navigateur, décision du 16/12).
 - (ancien plan) Rubrique « Applications » (APK hors Play Store) : console agence pour déposer les versions, activation par restaurant, bouton d'installation et QR code dans l'espace restaurant, mise à jour depuis l'app, liens privés. Chaque app (Caisse, Cuisine, Borne, Livreur) a sa propre identité soignée : icône, couleur et carte de présentation. En attente de la validation du plan.
 - [x] Écran « Avant de payer » (borne + site) : une question selon ce qui manque, format supérieur au prix carte, interrupteur par restaurant éteint par défaut ; publication demandée.
 - [x] Activer « Avant de payer » sur French Poulet Braisé, republier et vérifier la proposition sur borne et site sans créer de commande : format supérieur 15 € → 17 €, accompagnement 15 € → 17,50 €, proposition unique sur borne et site mobile sans débordement.
 - [x] Annonces Kaito aux restaurants : brouillons dans la console agence, publication explicite, fenêtre « J'ai compris », bandeau cuisine, e-mail gérants et suivi de lecture. Affichage non vérifié à l'écran (pas de compte de test) ; aucun envoi réel effectué.
 - [x] Annonces Kaito aux clients : brouillon client, bandeau refermable sur le site de commande, e-mails par vagues aux clients consentants (rien publié ni envoyé).
+- [x] Play Store : paquets signés pour LC Cuisine, LC Borne et LC Livreur (atelier unique), numéro de version automatique, icônes d'installation propres à chaque appli ; application Android LC Livreur créée. Compilation Android non exécutée ici : à valider au premier lancement de l'atelier.
+- [x] Dossier Play Store dans les fichiers : guide de publication, textes des 4 applis, icônes, bannières, captures LC Borne et écran de connexion LC Livreur.
+- [ ] Play Store, en attente de l'agence : enregistrer les deux secrets de signature dans GitHub, lancer les ateliers, créer les 4 applications dans la Play Console, test fermé 12 testeurs / 14 jours (compte personnel).
+- [ ] Restaurant de démonstration (données fictives) pour les captures LC Caisse, LC Cuisine, LC Livreur et l'accès d'essai exigé par Google — en attente de l'accord de l'agence.

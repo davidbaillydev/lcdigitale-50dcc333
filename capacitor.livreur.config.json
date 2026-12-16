@@ -1,0 +1,13 @@
+{
+  "appId": "fr.lcdigitale.livreur",
+  "appName": "LC Livreur",
+  "webDir": "dist/client",
+  "server": {
+    "url": "https://restaurant.lcdigitale.fr/livreur",
+    "cleartext": false,
+    "allowNavigation": ["restaurant.lcdigitale.fr", "*.lcdigitale.fr"]
+  },
+  "android": {
+    "backgroundColor": "#141210"
+  }
+}

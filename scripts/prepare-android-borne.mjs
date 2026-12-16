@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { applyBranding } from "./android-branding.mjs";
 
 /** Used only in the isolated Borne build job; Cuisine source configuration stays the default. */
 export function borneStrings(source) {
@@ -14,6 +15,7 @@ export function prepareBorne(root = process.cwd()) {
   writeFileSync(resolve(root, "capacitor.config.json"), JSON.stringify(config, null, 2) + "\n");
   const stringsPath = resolve(root, "android/app/src/main/res/values/strings.xml");
   writeFileSync(stringsPath, borneStrings(readFileSync(stringsPath, "utf8")));
+  applyBranding(root, "borne");
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

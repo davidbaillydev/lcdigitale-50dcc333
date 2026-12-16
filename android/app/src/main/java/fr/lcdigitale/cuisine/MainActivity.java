@@ -18,7 +18,8 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
-        LcKitchenPlugin.immersive(this, true);
+        // Téléphone du livreur : la barre d'état (heure, batterie, réseau) reste visible.
+        if (!BuildConfig.IS_PHONE) LcKitchenPlugin.immersive(this, true);
         checkWebView();
     }
 

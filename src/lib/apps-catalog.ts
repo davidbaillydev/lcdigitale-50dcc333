@@ -11,7 +11,7 @@ export const APPS: readonly AppMeta[] = [
   { key: "caisse", name: "LC Caisse", tagline: "Encaissez au comptoir et imprimez vos tickets en direct, en Wi-Fi ou Bluetooth.", audience: "Caissiers et gérant", native: true },
   { key: "cuisine", name: "LC Cuisine", tagline: "Recevez chaque commande avec un signal sonore et imprimez les bons de préparation.", audience: "Équipe cuisine", native: true },
   { key: "borne", name: "LC Borne", tagline: "Laissez vos clients commander et payer seuls, en plein écran.", audience: "Clients sur place", native: true },
-  { key: "livreur", name: "LC Livreur", tagline: "Les courses du jour, l'itinéraire et la remise en un geste.", audience: "Livreurs", native: false },
+  { key: "livreur", name: "LC Livreur", tagline: "Les courses du jour, l'itinéraire et la remise en un geste.", audience: "Livreurs", native: true },
   { key: "display", name: "LC Display", tagline: "Affichez en salle les numéros en préparation et prêts à retirer.", audience: "Écran en salle", native: false },
 ];
 
