@@ -575,6 +575,13 @@
       "when": 1797199802047,
       "tag": "0081_customer_announcements",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1797518432150,
+      "tag": "0082_allow_manager_existing_menu_prices",
+      "breakpoints": true
     }
   ]
 }

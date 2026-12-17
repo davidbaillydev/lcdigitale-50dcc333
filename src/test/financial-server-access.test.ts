@@ -36,8 +36,12 @@ describe('server financial authorization', () => {
     await expect(run(deletePromo, { restaurantId: id, id })).rejects.toThrow(/agence/);
     expect(state.writes).toBe(0);
   });
-  it('rejects a manager changing the saved menu price from 10 to 1', async () => {
-    await expect(run(saveMenu, { restaurantId: id, menu: [{ id: 'c', label: 'Test', items: [{ id: 'i', name: 'Plat', price: 1 }] }] })).rejects.toThrow(/tarifs/);
+  it('allows a manager changing an existing menu price from 10 to 1', async () => {
+    await expect(run(saveMenu, { restaurantId: id, menu: [{ id: 'c', label: 'Test', items: [{ id: 'i', name: 'Plat', price: 1 }] }] })).resolves.toEqual({ ok: true });
+    expect(state.writes).toBe(1);
+  });
+  it('rejects a manager creating a dish before writes', async () => {
+    await expect(run(saveMenu, { restaurantId: id, menu: [{ id: 'c', label: 'Test', items: [{ id: 'new', name: 'Plat', price: 1 }] }] })).rejects.toThrow(/agence/);
     expect(state.writes).toBe(0);
   });
   it('rejects a manager applying a counter discount before any sale', async () => {

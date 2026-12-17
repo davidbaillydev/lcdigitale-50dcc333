@@ -234,7 +234,7 @@ function MenuEditor() {
           </details>;
         })()}
 
-        {r && <OptionGroupsPanel agency={agency} restaurantId={r.id} data={opt.data} reload={opt.reload} />}
+        {r && <OptionGroupsPanel agency={agency} canEditPrices={canManage} restaurantId={r.id} data={opt.data} reload={opt.reload} />}
 
         {menu.length > 1 && <p className="mt-6 flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-sm font-semibold text-primary"><GripVertical className="h-5 w-5 shrink-0" /> Astuce : attrapez la poignée ⋮⋮ d'une catégorie et glissez-la pour changer son ordre.</p>}
         <div className="mt-3 space-y-3">
@@ -289,8 +289,8 @@ function MenuEditor() {
                           {it.removable === undefined && <p className="text-xs text-muted-foreground">Les ingrédients de la description seront proposés au retrait ; tout le reste du plat n'est pas modifiable.</p>}
                         </div>
                         <label className="flex items-center gap-2 text-xs font-semibold">TVA <select disabled={!agency} className="min-h-10 rounded-md border border-input bg-background px-2 text-sm" value={it.vatRate ?? ""} onChange={(e) => setItem(ci, ii, { vatRate: e.target.value ? (Number(e.target.value) as 5.5 | 10 | 20) : undefined })}><option value="">Taux par défaut</option><option value="5.5">5,5 % (vente à emporter différée)</option><option value="10">10 % (restauration)</option><option value="20">20 % (alcools)</option></select></label>
-                        <ItemOptionsEditor agency={agency} restaurantId={r!.id} productId={it.id} data={opt.data} reload={opt.reload} />
-                        {agency && !!it.options?.length && <TemplateOptionsEditor options={it.options} onChange={(options) => setItem(ci, ii, { options })} />}
+                        <ItemOptionsEditor agency={agency} canEditPrices={canManage} restaurantId={r!.id} productId={it.id} data={opt.data} reload={opt.reload} />
+                        {canManage && !!it.options?.length && <TemplateOptionsEditor agency={agency} options={it.options} onChange={(options) => setItem(ci, ii, { options })} />}
                         {!!it.options?.length && <p className="text-xs text-muted-foreground">Options conservées : {it.options.map((o) => o.label).join(" · ")}</p>}
                         <div className="space-y-2 rounded-md border border-dashed border-border p-2">
                           <p className="text-xs font-semibold text-muted-foreground">Détails du plat · allergènes et langues, dépliez pour modifier</p>
@@ -305,7 +305,7 @@ function MenuEditor() {
                         </div>
                       </div>
                       <div>
-                        <Input disabled={!agency} type="number" step={moneyDecimals(currency) ? "0.1" : "50"} min="0" value={it.price} onChange={(e) => setItem(ci, ii, { price: Math.max(0, Number(e.target.value)) })} aria-label="Prix" />
+                        <Input disabled={!canManage} type="number" step={moneyDecimals(currency) ? "0.1" : "50"} min="0" value={it.price} onChange={(e) => setItem(ci, ii, { price: Math.max(0, Number(e.target.value)) })} aria-label="Prix" />
                         <span className="text-xs text-muted-foreground">Prix {currencyUnit(currency)}</span>
                       </div>
                       <div className="col-span-2 flex flex-wrap items-start justify-end gap-1 lg:col-span-1">

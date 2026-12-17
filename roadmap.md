@@ -29,3 +29,5 @@
 - [x] Dossier Play Store dans les fichiers : guide de publication, textes des 4 applis, icônes, bannières, captures LC Borne et écran de connexion LC Livreur.
 - [ ] Play Store, en attente de l'agence : enregistrer les deux secrets de signature dans GitHub, lancer les ateliers, créer les 4 applications dans la Play Console, test fermé 12 testeurs / 14 jours (compte personnel).
 - [ ] Restaurant de démonstration (données fictives) pour les captures LC Caisse, LC Cuisine, LC Livreur et l'accès d'essai exigé par Google — en attente de l'accord de l'agence.
+
+- [x] Tarifs existants des plats, formats et suppléments modifiables par le gérant ; structures, TVA, remises et commandes enregistrées protégées. 25 tests ciblés réussis, droits vérifiés en transaction annulée et écran ordinateur/téléphone contrôlé avec rôle gérant simulé, sans enregistrer de prix réel. Brouillon Kaito restaurant déposé, non publié ni envoyé ; application non publiée.

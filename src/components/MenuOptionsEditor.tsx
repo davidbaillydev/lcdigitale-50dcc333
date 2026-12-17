@@ -29,7 +29,7 @@ async function reorder(table: "option_groups" | "option_items" | "product_varian
 }
 
 /** Section « Groupes de suppléments & options » de la page Carte. */
-export function OptionGroupsPanel({ restaurantId, data, reload, agency = false }: { restaurantId: string; data: OptionData; reload: () => void; agency?: boolean }) {
+export function OptionGroupsPanel({ restaurantId, data, reload, agency = false, canEditPrices = false }: { restaurantId: string; data: OptionData; reload: () => void; agency?: boolean; canEditPrices?: boolean }) {
   const currency = useCurrency();
   const [name, setName] = useState("");
   const [toggled, setToggled] = useState<boolean | null>(null);
@@ -52,7 +52,7 @@ export function OptionGroupsPanel({ restaurantId, data, reload, agency = false }
       </form></fieldset>
       <div className="mt-4 space-y-3">
         <OptionSortableList items={data.groups} label="Ordre des groupes de suppléments" onReorder={(rows) => reorder("option_groups", rows, restaurantId, reload)}>
-          {(g) => <GroupCard agency={agency} g={g} items={data.items.filter((i) => i.group_id === g.id)} uses={new Set(data.links.filter((l) => l.group_id === g.id).map((l) => l.product_id)).size} restaurantId={restaurantId} act={act} reload={reload} />}
+          {(g) => <GroupCard canEditPrices={canEditPrices || agency} agency={agency} g={g} items={data.items.filter((i) => i.group_id === g.id)} uses={new Set(data.links.filter((l) => l.group_id === g.id).map((l) => l.product_id)).size} restaurantId={restaurantId} act={act} reload={reload} />}
         </OptionSortableList>
         {!data.groups.length && <p className="text-sm text-muted-foreground">Aucun groupe pour l'instant.</p>}
       </div>
@@ -60,7 +60,7 @@ export function OptionGroupsPanel({ restaurantId, data, reload, agency = false }
   );
 }
 
-function GroupCard({ g, items, uses, restaurantId, act, reload, agency }: { agency: boolean; g: OptionData["groups"][number]; items: OptionData["items"]; uses: number; restaurantId: string; reload: () => void; act: (p: PromiseLike<{ error: { message: string } | null }>, ok?: string) => Promise<void> }) {
+function GroupCard({ g, items, uses, restaurantId, act, reload, agency, canEditPrices }: { canEditPrices: boolean; agency: boolean; g: OptionData["groups"][number]; items: OptionData["items"]; uses: number; restaurantId: string; reload: () => void; act: (p: PromiseLike<{ error: { message: string } | null }>, ok?: string) => Promise<void> }) {
   const currency = useCurrency();
   const [label, setLabel] = useState(""); const [price, setPrice] = useState("");
   const upd = (patch: { name?: string; is_required?: boolean; min_selection?: number; max_selection?: number }) => act(supabase.from("option_groups").update(patch).eq("id", g.id));
@@ -96,7 +96,7 @@ function GroupCard({ g, items, uses, restaurantId, act, reload, agency }: { agen
         <OptionSortableList items={items} label={`Suppléments de ${g.name}`} onReorder={(rows) => reorder("option_items", rows, restaurantId, reload, { column: "group_id", id: g.id })}>
           {(i) => <div className={`grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_6rem_auto_auto] ${i.is_available ? "" : "opacity-60"}`}>
             <Input defaultValue={i.name} onBlur={(e) => e.target.value.trim() && e.target.value !== i.name && act(supabase.from("option_items").update({ name: e.target.value.trim() }).eq("id", i.id))} aria-label="Nom du supplément" />
-            <Input disabled={!agency} inputMode="decimal" defaultValue={i.price} onBlur={(e) => num(e.target.value) !== i.price && act(supabase.from("option_items").update({ price: num(e.target.value) }).eq("id", i.id))} aria-label="Prix du supplément en euros" />
+            <Input disabled={!canEditPrices} inputMode="decimal" defaultValue={i.price} onBlur={(e) => num(e.target.value) !== i.price && act(supabase.from("option_items").update({ price: num(e.target.value) }).eq("id", i.id))} aria-label="Prix du supplément en euros" />
             <Button size="sm" variant={i.is_available ? "outline" : "destructive"} className="min-h-11" onClick={() => act(supabase.from("option_items").update({ is_available: !i.is_available }).eq("id", i.id), i.is_available ? `${i.name} : épuisé` : `${i.name} : disponible`)}><PackageX /> {i.is_available ? "Épuiser" : "Épuisé"}</Button>
             <Button size="icon" variant="ghost" className="h-11 w-11" disabled={!agency} onClick={() => act(supabase.from("option_items").delete().eq("id", i.id))} aria-label={`Supprimer ${i.name}`}><Trash2 /></Button>
           </div>}
@@ -113,7 +113,7 @@ function GroupCard({ g, items, uses, restaurantId, act, reload, agency }: { agen
 }
 
 /** Bloc « Tailles / formats & suppléments » dans la fiche d'un plat. */
-export function ItemOptionsEditor({ restaurantId, productId, data, reload, agency = false }: { restaurantId: string; productId: string; data: OptionData; reload: () => void; agency?: boolean }) {
+export function ItemOptionsEditor({ restaurantId, productId, data, reload, agency = false, canEditPrices = false }: { restaurantId: string; productId: string; data: OptionData; reload: () => void; agency?: boolean; canEditPrices?: boolean }) {
   const currency = useCurrency();
   const sizes = data.variants.filter((v) => v.product_id === productId);
   const links = data.links.filter((l) => l.product_id === productId);
@@ -137,7 +137,7 @@ export function ItemOptionsEditor({ restaurantId, productId, data, reload, agenc
             <OptionSortableList items={sizes} label="Ordre des tailles et formats" onReorder={(rows) => reorder("product_variants", rows, restaurantId, reload, { column: "product_id", id: productId })}>
               {(s) => <div className={`grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_6rem_auto_auto] ${s.is_available ? "" : "opacity-60"}`}>
                 <Input defaultValue={s.name} onBlur={(e) => e.target.value.trim() && e.target.value !== s.name && act(supabase.from("product_variants").update({ name: e.target.value.trim() }).eq("id", s.id))} aria-label="Nom de la taille" />
-                <Input disabled={!agency} inputMode="decimal" defaultValue={s.price} onBlur={(e) => num(e.target.value) !== s.price && act(supabase.from("product_variants").update({ price: num(e.target.value) }).eq("id", s.id))} aria-label="Prix de la taille en euros" />
+                <Input disabled={!(canEditPrices || agency)} inputMode="decimal" defaultValue={s.price} onBlur={(e) => num(e.target.value) !== s.price && act(supabase.from("product_variants").update({ price: num(e.target.value) }).eq("id", s.id))} aria-label="Prix de la taille en euros" />
                 <Button size="sm" variant={s.is_available ? "outline" : "destructive"} className="min-h-11" onClick={() => act(supabase.from("product_variants").update({ is_available: !s.is_available }).eq("id", s.id))}><PackageX /> {s.is_available ? "Épuiser" : "Épuisé"}</Button>
                 <Button size="icon" variant="ghost" className="h-11 w-11" disabled={!agency} onClick={() => act(supabase.from("product_variants").delete().eq("id", s.id))} aria-label={`Supprimer la taille ${s.name}`}><Trash2 /></Button>
               </div>}
