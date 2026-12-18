@@ -31,3 +31,10 @@
 - [ ] Restaurant de démonstration (données fictives) pour les captures LC Caisse, LC Cuisine, LC Livreur et l'accès d'essai exigé par Google — en attente de l'accord de l'agence.
 
 - [x] Tarifs existants des plats, formats et suppléments modifiables par le gérant ; structures, TVA, remises et commandes enregistrées protégées. 25 tests ciblés réussis, droits vérifiés en transaction annulée et écran ordinateur/téléphone contrôlé avec rôle gérant simulé, sans enregistrer de prix réel. Brouillon Kaito restaurant déposé, non publié ni envoyé ; application non publiée.
+
+## Factures automatiques (18 décembre 2026)
+- [x] Volet 1 : QR code « Ma facture » sur les tickets borne et caisse, page « Retrouver ma facture », société renseignée par le client, ligne « Besoin d'une facture ? » dans les e-mails. Pages vérifiées sur ordinateur et téléphone ; QR non essayé sur une imprimante réelle.
+- [x] Facture accessible quel que soit le moyen de paiement dès que la commande est réglée ; moyen de paiement réel imprimé pour les ventes en caisse.
+- [x] Volet 2 : agent de réponse aux e-mails (arrêté par défaut), page « Factures automatiques » dans la console agence, anti-doublon, passage toutes les 15 minutes. Règles testées ; aucun e-mail réel traité.
+- [ ] Relier la boîte contact@lcdigitale.fr à l'application (validation de l'agence), rattacher les adresses des restaurants dans « Boîtes surveillées », puis allumer l'agent.
+- [ ] Publier l'application : en attente de l'accord de l'agence.

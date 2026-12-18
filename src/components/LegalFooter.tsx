@@ -9,6 +9,7 @@ export function LegalFooter({ slug }: { slug: string }) {
       <Link to="/$slug/confidentialite" params={{ slug }} className={cls}>Confidentialité</Link>
       <Link to="/$slug/cgv" params={{ slug }} className={cls}>CGV</Link>
       <Link to="/$slug/cookies" params={{ slug }} className={cls}>Cookies</Link>
+      <Link to="/$slug/facture" params={{ slug }} className={cls}>Retrouver ma facture</Link>
       <button type="button" onClick={openCookieSettings} className={cls}>Gérer les cookies</button>
     </nav>
   );

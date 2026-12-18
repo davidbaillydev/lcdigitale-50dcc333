@@ -582,6 +582,13 @@
       "when": 1797518432150,
       "tag": "0082_allow_manager_existing_menu_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1797626576431,
+      "tag": "0083_invoice_self_service_and_agent",
+      "breakpoints": true
     }
   ]
 }

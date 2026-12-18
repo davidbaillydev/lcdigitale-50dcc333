@@ -8,6 +8,7 @@ import { ticketLegalLines, vatBreakdown, vatRateLabel, type TicketLegal, type Va
 import { shortReceiptHash, POS_SOFTWARE_VERSION } from "./pos-integrity";
 import { formatDeliveryKm, kitchenDeliveryInfo } from "./kitchen-delivery";
 import type { LatLng } from "./geo";
+import { INVOICE_QR_HINT, INVOICE_QR_TITLE, qrSvg, ticketInvoiceUrl } from "./invoice-link";
 
 /** Nom commercial inchangé ; la taille choisie reste visible. */
 export const itemTitle = (it: { name: string; size?: { name: string } | null }) => (it.size ? `${it.name} [${it.size.name}]` : it.name);
@@ -33,6 +34,8 @@ export type TicketOrder = {
   pos_payments?: import("./pos-register").PosPayment[] | null;
   pos_discount?: import("./pos-register").PosDiscount | null;
   is_test?: boolean;
+  /** Code secret de la facture (QR « Ma facture » des tickets borne et caisse). */
+  invoice_code?: string | null;
   order_number: number; customer_name?: string | null; phone?: string | null; email?: string | null; mode: string;
   address?: string | null; city?: string | null; postal_code?: string | null; delivery_lat?: number | null; delivery_lng?: number | null; zone_name?: string | null;
   slot: string; created_at?: string; asap?: boolean; first_name?: string | null; last_name?: string | null;
@@ -258,6 +261,7 @@ export function ticketHtml(o: TicketOrder, kind: TicketKind, width: TicketWidth,
     ${(f.options ? ticketOptions(it, { ...shop, currency }) : []).map((d) => `<div class="det">${esc(d)}</div>`).join("")}
     ${f.allergens && it.allergens?.length ? `<div class="alg">⚠ ALLERGÈNES : ${it.allergens.map((a) => esc(allergenLabel(a)).toUpperCase()).join(", ")}</div>` : ""}`).join("");
   const allAlg = [...new Set(o.items.flatMap((i) => i.allergens ?? []))];
+  const invoiceQr = ticketInvoiceUrl(o, kind, shop);
   const deliveryLines = ticketDeliveryLines(o, shop);
   const deliveryHtml = deliveryLines.map((l, i) => `<div class="${i === 0 ? "addr" : "det"}">${esc(l)}</div>`).join("");
   return `<!doctype html><html><head><meta charset="utf-8"><title>Ticket ${o.order_number}</title><style>
@@ -284,6 +288,7 @@ export function ticketHtml(o: TicketOrder, kind: TicketKind, width: TicketWidth,
     .band { background: var(--ticket-ink); color: var(--ticket-paper); padding: 7px 10px; margin: 8px 0; border-radius: 2px; font-size: ${big + 2}px; line-height: 1.3; font-weight: 700; letter-spacing: .03em; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     .band.row { align-items: start; }
     .vat { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: ${Math.min(big - 2, width === 80 ? 16 : 12)}px; } .vat th, .vat td { text-align: right; padding: 1px 2px; white-space: nowrap; overflow-wrap: normal; } .vat th:first-child, .vat td:first-child { text-align: left; } .vat th { border-bottom: 1px solid #000; } .vat .tot td { border-top: 1px solid #000; font-weight: bold; }
+    .qr { border: 2px solid var(--ticket-ink); padding: 6px; margin: 10px 0; text-align: center; } .qr svg { display: block; margin: 4px auto; }
     .sig { margin-top: 14px; border-bottom: 1px dotted #000; height: 1.4em; }
   </style></head><body>
     <div class="c">${kind === "kitchen" ? "TICKET CUISINE" : isPreorder(kind, o) ? "BON DE PRÉ-COMMANDE - À RÉGLER EN CAISSE" : "TICKET CLIENT"}</div>
@@ -312,6 +317,7 @@ export function ticketHtml(o: TicketOrder, kind: TicketKind, width: TicketWidth,
     ${f.paid ? `<div class="box"><span><span class="ck">${isPaid(o) ? "✓" : ""}</span>Payé</span><span><span class="ck">${isPaid(o) ? "" : "✓"}</span>Impayé</span></div>` : ""}
     ${f.qc && kind === "kitchen" ? `<hr><div class="l">Contrôle emballage</div><div><span class="ck"></span>Articles conformes</div><div><span class="ck"></span>Tous les articles</div><div><span class="ck"></span>Couverts / sauces</div><div>Visa :</div><div class="sig"></div>` : ""}
     ${kind === "receipt" ? `<hr><div class="c"><b>${settlementNote(o)}</b></div><div class="c">Merci de votre commande !</div>` : ""}
+    ${invoiceQr ? `<div class="qr"><div class="l">${INVOICE_QR_TITLE}</div>${qrSvg(invoiceQr, width === 80 ? 34 : 28)}<div>${esc(INVOICE_QR_HINT)}</div></div>` : ""}
     <div class="promo">Commande en ligne:<br>${soft(esc(ticketWebsite(shop)))}</div>
     <div class="c l">${esc(restaurant.toUpperCase())}</div>
     ${shop.address ? `<div class="c">${esc(shop.address)}</div>` : ""}

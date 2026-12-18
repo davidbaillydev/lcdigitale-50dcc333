@@ -3,6 +3,7 @@ import { moneyDecimals } from "./money";
 import { ticketMoney, kioskTicketLines, type KioskTicketContext } from "./ticket";
 import { allergenLabel } from "./allergens";
 import { ticketLegalLines, vatRateLabel } from "./ticket-vat";
+import { INVOICE_QR_HINT, INVOICE_QR_TITLE, ticketInvoiceUrl } from "./invoice-link";
 import { receiptIntegrityLines, receiptTenderLines, ticketVat, isPaid, isPreorder, itemTitle, modeLabel, payLabel, settlementNote, ticketCustomer, ticketDeliveryLines, ticketFields, ticketOptions, ticketTiming, ticketTotals, ticketWebsite, type TicketFieldsIn, type TicketKind, type TicketOrder, type TicketShop, type TicketWidth } from "./ticket";
 
 const CP858: Record<string, number> = {
@@ -34,6 +35,16 @@ class Enc {
   }
   inverse(on: boolean) { return this.raw(0x1d, 0x42, on ? 1 : 0); }
   font(b: boolean) { return this.raw(0x1b, 0x4d, b ? 1 : 0); }
+  /** QR natif (GS ( k, modèle 2, correction M) : le contenu reste en ASCII. */
+  qr(data: string, module: number) {
+    const bytes = [...data].map((c) => c.charCodeAt(0) & 0x7f);
+    const len = bytes.length + 3;
+    return this.raw(0x1d, 0x28, 0x6b, 4, 0, 0x31, 0x41, 0x32, 0)
+      .raw(0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x43, module)
+      .raw(0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x45, 0x31)
+      .raw(0x1d, 0x28, 0x6b, len & 0xff, len >> 8, 0x31, 0x50, 0x30, ...bytes)
+      .raw(0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x51, 0x30);
+  }
 }
 
 
@@ -172,6 +183,12 @@ export function ticketEscpos(o: TicketOrder, kind: TicketKind, width: TicketWidt
   if (f.paid) { const p = isPaid(o); e.line(hr).align(1).bold(true).line(`[${p ? "X" : " "}] PAYE    [${p ? " " : "X"}] IMPAYE`).bold(false).line(hr).align(0); }
   if (f.qc && kind === "kitchen") { e.line(hr).bold(true).line("CONTROLE EMBALLAGE").bold(false).line("[ ] Articles conformes").line("[ ] Tous les articles").line("[ ] Couverts / sauces").line("").line("Visa : " + ".".repeat(Math.max(4, cols - 7))); }
   if (kind === "receipt") { e.line(hr).align(1).bold(true); wrap(settlementNote(o).replace(/—/g, "-"), cols).forEach((l) => e.line(l)); e.bold(false).line("Merci de votre commande !"); }
+  const invoiceQr = ticketInvoiceUrl(o, kind, shop);
+  if (invoiceQr) {
+    e.line(hr).align(1).bold(true).size(1, 2).line(INVOICE_QR_TITLE).size(1, 1).bold(false);
+    e.qr(invoiceQr, width === 80 ? 6 : 4).line();
+    wrap(INVOICE_QR_HINT, cols).forEach((l) => e.line(l));
+  }
   e.line(hr).align(1).bold(true).line("Commande en ligne:");
   wrap(ticketWebsite(shop), cols).forEach((l) => e.line(l));
   e.line(hr).line().size(1, 2);

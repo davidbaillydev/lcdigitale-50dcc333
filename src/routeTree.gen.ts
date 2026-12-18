@@ -35,6 +35,8 @@ import { Route as ApiMenuPhotoGenerateRouteImport } from './routes/api/menu-phot
 import { Route as CuisineIndexRouteImport } from './routes/cuisine.index'
 import { Route as CuisineSplatRouteImport } from './routes/cuisine.$'
 import { Route as SuiviIdRouteImport } from './routes/suivi.$id'
+import { Route as SlugFactureIndexRouteImport } from './routes/$slug.facture.index'
+import { Route as SlugFactureCodeRouteImport } from './routes/$slug.facture.$code'
 import { Route as SlugFideliteTokenRouteImport } from './routes/$slug.fidelite.$token'
 import { Route as SlugSuiviIdRouteImport } from './routes/$slug.suivi.$id'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
@@ -46,6 +48,7 @@ import { Route as AuthenticatedAdminCampagnesEmailRouteImport } from './routes/_
 import { Route as AuthenticatedAdminClientsRouteImport } from './routes/_authenticated/admin.clients'
 import { Route as AuthenticatedAdminCommandeTestRouteImport } from './routes/_authenticated/admin.commande-test'
 import { Route as AuthenticatedAdminEmailsRouteImport } from './routes/_authenticated/admin.emails'
+import { Route as AuthenticatedAdminFacturesAutomatiquesRouteImport } from './routes/_authenticated/admin.factures-automatiques'
 import { Route as AuthenticatedAdminGainsRouteImport } from './routes/_authenticated/admin.gains'
 import { Route as AuthenticatedAdminInalterabiliteRouteImport } from './routes/_authenticated/admin.inalterabilite'
 import { Route as AuthenticatedAdminLicencesRouteImport } from './routes/_authenticated/admin.licences'
@@ -79,6 +82,7 @@ import { Route as AuthenticatedEspaceSlugStatistiquesRouteImport } from './route
 import { Route as ApiPublicEmbedStatusSlugRouteImport } from './routes/api/public/embed-status/$slug'
 import { Route as ApiPublicJobsExpireOrderRouteImport } from './routes/api/public/jobs/expire-order'
 import { Route as ApiPublicJobsExpireOrdersRouteImport } from './routes/api/public/jobs/expire-orders'
+import { Route as ApiPublicJobsInvoiceAgentRouteImport } from './routes/api/public/jobs/invoice-agent'
 import { Route as ApiPublicJobsPosArchivesRouteImport } from './routes/api/public/jobs/pos-archives'
 import { Route as ApiPublicPushMessageRouteImport } from './routes/api/public/push/message'
 import { Route as ApiPublicPushStaffMessagesRouteImport } from './routes/api/public/push/staff-messages'
@@ -216,6 +220,16 @@ const SuiviIdRoute = SuiviIdRouteImport.update({
   path: '/suivi/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SlugFactureIndexRoute = SlugFactureIndexRouteImport.update({
+  id: '/facture/',
+  path: '/facture/',
+  getParentRoute: () => SlugRoute,
+} as any)
+const SlugFactureCodeRoute = SlugFactureCodeRouteImport.update({
+  id: '/facture/$code',
+  path: '/facture/$code',
+  getParentRoute: () => SlugRoute,
+} as any)
 const SlugFideliteTokenRoute = SlugFideliteTokenRouteImport.update({
   id: '/fidelite/$token',
   path: '/fidelite/$token',
@@ -276,6 +290,12 @@ const AuthenticatedAdminEmailsRoute =
   AuthenticatedAdminEmailsRouteImport.update({
     id: '/emails',
     path: '/emails',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminFacturesAutomatiquesRoute =
+  AuthenticatedAdminFacturesAutomatiquesRouteImport.update({
+    id: '/factures-automatiques',
+    path: '/factures-automatiques',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
 const AuthenticatedAdminGainsRoute = AuthenticatedAdminGainsRouteImport.update({
@@ -470,6 +490,12 @@ const ApiPublicJobsExpireOrdersRoute =
     path: '/api/public/jobs/expire-orders',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicJobsInvoiceAgentRoute =
+  ApiPublicJobsInvoiceAgentRouteImport.update({
+    id: '/api/public/jobs/invoice-agent',
+    path: '/api/public/jobs/invoice-agent',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicJobsPosArchivesRoute =
   ApiPublicJobsPosArchivesRouteImport.update({
     id: '/api/public/jobs/pos-archives',
@@ -538,6 +564,7 @@ export interface FileRoutesByFullPath {
   '/suivi/$id': typeof SuiviIdRoute
   '/$slug/': typeof SlugIndexRoute
   '/cuisine/': typeof CuisineIndexRoute
+  '/$slug/facture/$code': typeof SlugFactureCodeRoute
   '/$slug/fidelite/$token': typeof SlugFideliteTokenRoute
   '/$slug/suivi/$id': typeof SlugSuiviIdRoute
   '/admin/$slug': typeof AuthenticatedAdminSlugRoute
@@ -548,6 +575,7 @@ export interface FileRoutesByFullPath {
   '/admin/clients': typeof AuthenticatedAdminClientsRoute
   '/admin/commande-test': typeof AuthenticatedAdminCommandeTestRoute
   '/admin/emails': typeof AuthenticatedAdminEmailsRoute
+  '/admin/factures-automatiques': typeof AuthenticatedAdminFacturesAutomatiquesRoute
   '/admin/gains': typeof AuthenticatedAdminGainsRoute
   '/admin/inalterabilite': typeof AuthenticatedAdminInalterabiliteRoute
   '/admin/licences': typeof AuthenticatedAdminLicencesRoute
@@ -563,6 +591,7 @@ export interface FileRoutesByFullPath {
   '/api/public/version': typeof ApiPublicVersionRoute
   '/applications/$app/conditions': typeof ApplicationsAppConditionsRoute
   '/applications/$app/confidentialite': typeof ApplicationsAppConfidentialiteRoute
+  '/$slug/facture/': typeof SlugFactureIndexRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/espace/': typeof AuthenticatedEspaceIndexRoute
   '/espace/$slug/applications': typeof AuthenticatedEspaceSlugApplicationsRoute
@@ -581,6 +610,7 @@ export interface FileRoutesByFullPath {
   '/api/public/embed-status/$slug': typeof ApiPublicEmbedStatusSlugRoute
   '/api/public/jobs/expire-order': typeof ApiPublicJobsExpireOrderRoute
   '/api/public/jobs/expire-orders': typeof ApiPublicJobsExpireOrdersRoute
+  '/api/public/jobs/invoice-agent': typeof ApiPublicJobsInvoiceAgentRoute
   '/api/public/jobs/pos-archives': typeof ApiPublicJobsPosArchivesRoute
   '/api/public/push/message': typeof ApiPublicPushMessageRoute
   '/api/public/push/staff-messages': typeof ApiPublicPushStaffMessagesRoute
@@ -614,6 +644,7 @@ export interface FileRoutesByTo {
   '/suivi/$id': typeof SuiviIdRoute
   '/$slug': typeof SlugIndexRoute
   '/cuisine': typeof CuisineIndexRoute
+  '/$slug/facture/$code': typeof SlugFactureCodeRoute
   '/$slug/fidelite/$token': typeof SlugFideliteTokenRoute
   '/$slug/suivi/$id': typeof SlugSuiviIdRoute
   '/admin/$slug': typeof AuthenticatedAdminSlugRoute
@@ -624,6 +655,7 @@ export interface FileRoutesByTo {
   '/admin/clients': typeof AuthenticatedAdminClientsRoute
   '/admin/commande-test': typeof AuthenticatedAdminCommandeTestRoute
   '/admin/emails': typeof AuthenticatedAdminEmailsRoute
+  '/admin/factures-automatiques': typeof AuthenticatedAdminFacturesAutomatiquesRoute
   '/admin/gains': typeof AuthenticatedAdminGainsRoute
   '/admin/inalterabilite': typeof AuthenticatedAdminInalterabiliteRoute
   '/admin/licences': typeof AuthenticatedAdminLicencesRoute
@@ -639,6 +671,7 @@ export interface FileRoutesByTo {
   '/api/public/version': typeof ApiPublicVersionRoute
   '/applications/$app/conditions': typeof ApplicationsAppConditionsRoute
   '/applications/$app/confidentialite': typeof ApplicationsAppConfidentialiteRoute
+  '/$slug/facture': typeof SlugFactureIndexRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/espace': typeof AuthenticatedEspaceIndexRoute
   '/espace/$slug/applications': typeof AuthenticatedEspaceSlugApplicationsRoute
@@ -657,6 +690,7 @@ export interface FileRoutesByTo {
   '/api/public/embed-status/$slug': typeof ApiPublicEmbedStatusSlugRoute
   '/api/public/jobs/expire-order': typeof ApiPublicJobsExpireOrderRoute
   '/api/public/jobs/expire-orders': typeof ApiPublicJobsExpireOrdersRoute
+  '/api/public/jobs/invoice-agent': typeof ApiPublicJobsInvoiceAgentRoute
   '/api/public/jobs/pos-archives': typeof ApiPublicJobsPosArchivesRoute
   '/api/public/push/message': typeof ApiPublicPushMessageRoute
   '/api/public/push/staff-messages': typeof ApiPublicPushStaffMessagesRoute
@@ -694,6 +728,7 @@ export interface FileRoutesById {
   '/suivi/$id': typeof SuiviIdRoute
   '/$slug/': typeof SlugIndexRoute
   '/cuisine/': typeof CuisineIndexRoute
+  '/$slug/facture/$code': typeof SlugFactureCodeRoute
   '/$slug/fidelite/$token': typeof SlugFideliteTokenRoute
   '/$slug/suivi/$id': typeof SlugSuiviIdRoute
   '/_authenticated/admin/$slug': typeof AuthenticatedAdminSlugRoute
@@ -704,6 +739,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/clients': typeof AuthenticatedAdminClientsRoute
   '/_authenticated/admin/commande-test': typeof AuthenticatedAdminCommandeTestRoute
   '/_authenticated/admin/emails': typeof AuthenticatedAdminEmailsRoute
+  '/_authenticated/admin/factures-automatiques': typeof AuthenticatedAdminFacturesAutomatiquesRoute
   '/_authenticated/admin/gains': typeof AuthenticatedAdminGainsRoute
   '/_authenticated/admin/inalterabilite': typeof AuthenticatedAdminInalterabiliteRoute
   '/_authenticated/admin/licences': typeof AuthenticatedAdminLicencesRoute
@@ -719,6 +755,7 @@ export interface FileRoutesById {
   '/api/public/version': typeof ApiPublicVersionRoute
   '/applications/$app/conditions': typeof ApplicationsAppConditionsRoute
   '/applications/$app/confidentialite': typeof ApplicationsAppConfidentialiteRoute
+  '/$slug/facture/': typeof SlugFactureIndexRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/espace/': typeof AuthenticatedEspaceIndexRoute
   '/_authenticated/espace/$slug/applications': typeof AuthenticatedEspaceSlugApplicationsRoute
@@ -737,6 +774,7 @@ export interface FileRoutesById {
   '/api/public/embed-status/$slug': typeof ApiPublicEmbedStatusSlugRoute
   '/api/public/jobs/expire-order': typeof ApiPublicJobsExpireOrderRoute
   '/api/public/jobs/expire-orders': typeof ApiPublicJobsExpireOrdersRoute
+  '/api/public/jobs/invoice-agent': typeof ApiPublicJobsInvoiceAgentRoute
   '/api/public/jobs/pos-archives': typeof ApiPublicJobsPosArchivesRoute
   '/api/public/push/message': typeof ApiPublicPushMessageRoute
   '/api/public/push/staff-messages': typeof ApiPublicPushStaffMessagesRoute
@@ -774,6 +812,7 @@ export interface FileRouteTypes {
     | '/suivi/$id'
     | '/$slug/'
     | '/cuisine/'
+    | '/$slug/facture/$code'
     | '/$slug/fidelite/$token'
     | '/$slug/suivi/$id'
     | '/admin/$slug'
@@ -784,6 +823,7 @@ export interface FileRouteTypes {
     | '/admin/clients'
     | '/admin/commande-test'
     | '/admin/emails'
+    | '/admin/factures-automatiques'
     | '/admin/gains'
     | '/admin/inalterabilite'
     | '/admin/licences'
@@ -799,6 +839,7 @@ export interface FileRouteTypes {
     | '/api/public/version'
     | '/applications/$app/conditions'
     | '/applications/$app/confidentialite'
+    | '/$slug/facture/'
     | '/admin/'
     | '/espace/'
     | '/espace/$slug/applications'
@@ -817,6 +858,7 @@ export interface FileRouteTypes {
     | '/api/public/embed-status/$slug'
     | '/api/public/jobs/expire-order'
     | '/api/public/jobs/expire-orders'
+    | '/api/public/jobs/invoice-agent'
     | '/api/public/jobs/pos-archives'
     | '/api/public/push/message'
     | '/api/public/push/staff-messages'
@@ -850,6 +892,7 @@ export interface FileRouteTypes {
     | '/suivi/$id'
     | '/$slug'
     | '/cuisine'
+    | '/$slug/facture/$code'
     | '/$slug/fidelite/$token'
     | '/$slug/suivi/$id'
     | '/admin/$slug'
@@ -860,6 +903,7 @@ export interface FileRouteTypes {
     | '/admin/clients'
     | '/admin/commande-test'
     | '/admin/emails'
+    | '/admin/factures-automatiques'
     | '/admin/gains'
     | '/admin/inalterabilite'
     | '/admin/licences'
@@ -875,6 +919,7 @@ export interface FileRouteTypes {
     | '/api/public/version'
     | '/applications/$app/conditions'
     | '/applications/$app/confidentialite'
+    | '/$slug/facture'
     | '/admin'
     | '/espace'
     | '/espace/$slug/applications'
@@ -893,6 +938,7 @@ export interface FileRouteTypes {
     | '/api/public/embed-status/$slug'
     | '/api/public/jobs/expire-order'
     | '/api/public/jobs/expire-orders'
+    | '/api/public/jobs/invoice-agent'
     | '/api/public/jobs/pos-archives'
     | '/api/public/push/message'
     | '/api/public/push/staff-messages'
@@ -929,6 +975,7 @@ export interface FileRouteTypes {
     | '/suivi/$id'
     | '/$slug/'
     | '/cuisine/'
+    | '/$slug/facture/$code'
     | '/$slug/fidelite/$token'
     | '/$slug/suivi/$id'
     | '/_authenticated/admin/$slug'
@@ -939,6 +986,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/clients'
     | '/_authenticated/admin/commande-test'
     | '/_authenticated/admin/emails'
+    | '/_authenticated/admin/factures-automatiques'
     | '/_authenticated/admin/gains'
     | '/_authenticated/admin/inalterabilite'
     | '/_authenticated/admin/licences'
@@ -954,6 +1002,7 @@ export interface FileRouteTypes {
     | '/api/public/version'
     | '/applications/$app/conditions'
     | '/applications/$app/confidentialite'
+    | '/$slug/facture/'
     | '/_authenticated/admin/'
     | '/_authenticated/espace/'
     | '/_authenticated/espace/$slug/applications'
@@ -972,6 +1021,7 @@ export interface FileRouteTypes {
     | '/api/public/embed-status/$slug'
     | '/api/public/jobs/expire-order'
     | '/api/public/jobs/expire-orders'
+    | '/api/public/jobs/invoice-agent'
     | '/api/public/jobs/pos-archives'
     | '/api/public/push/message'
     | '/api/public/push/staff-messages'
@@ -1008,6 +1058,7 @@ export interface RootRouteChildren {
   ApiPublicEmbedStatusSlugRoute: typeof ApiPublicEmbedStatusSlugRoute
   ApiPublicJobsExpireOrderRoute: typeof ApiPublicJobsExpireOrderRoute
   ApiPublicJobsExpireOrdersRoute: typeof ApiPublicJobsExpireOrdersRoute
+  ApiPublicJobsInvoiceAgentRoute: typeof ApiPublicJobsInvoiceAgentRoute
   ApiPublicJobsPosArchivesRoute: typeof ApiPublicJobsPosArchivesRoute
   ApiPublicPushMessageRoute: typeof ApiPublicPushMessageRoute
   ApiPublicPushStaffMessagesRoute: typeof ApiPublicPushStaffMessagesRoute
@@ -1200,6 +1251,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SuiviIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$slug/facture/': {
+      id: '/$slug/facture/'
+      path: '/facture'
+      fullPath: '/$slug/facture/'
+      preLoaderRoute: typeof SlugFactureIndexRouteImport
+      parentRoute: typeof SlugRoute
+    }
+    '/$slug/facture/$code': {
+      id: '/$slug/facture/$code'
+      path: '/facture/$code'
+      fullPath: '/$slug/facture/$code'
+      preLoaderRoute: typeof SlugFactureCodeRouteImport
+      parentRoute: typeof SlugRoute
+    }
     '/$slug/fidelite/$token': {
       id: '/$slug/fidelite/$token'
       path: '/fidelite/$token'
@@ -1275,6 +1340,13 @@ declare module '@tanstack/react-router' {
       path: '/emails'
       fullPath: '/admin/emails'
       preLoaderRoute: typeof AuthenticatedAdminEmailsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/factures-automatiques': {
+      id: '/_authenticated/admin/factures-automatiques'
+      path: '/factures-automatiques'
+      fullPath: '/admin/factures-automatiques'
+      preLoaderRoute: typeof AuthenticatedAdminFacturesAutomatiquesRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/gains': {
@@ -1508,6 +1580,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsExpireOrdersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/invoice-agent': {
+      id: '/api/public/jobs/invoice-agent'
+      path: '/api/public/jobs/invoice-agent'
+      fullPath: '/api/public/jobs/invoice-agent'
+      preLoaderRoute: typeof ApiPublicJobsInvoiceAgentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/pos-archives': {
       id: '/api/public/jobs/pos-archives'
       path: '/api/public/jobs/pos-archives'
@@ -1569,6 +1648,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminClientsRoute: typeof AuthenticatedAdminClientsRoute
   AuthenticatedAdminCommandeTestRoute: typeof AuthenticatedAdminCommandeTestRoute
   AuthenticatedAdminEmailsRoute: typeof AuthenticatedAdminEmailsRoute
+  AuthenticatedAdminFacturesAutomatiquesRoute: typeof AuthenticatedAdminFacturesAutomatiquesRoute
   AuthenticatedAdminGainsRoute: typeof AuthenticatedAdminGainsRoute
   AuthenticatedAdminInalterabiliteRoute: typeof AuthenticatedAdminInalterabiliteRoute
   AuthenticatedAdminLicencesRoute: typeof AuthenticatedAdminLicencesRoute
@@ -1588,6 +1668,8 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminClientsRoute: AuthenticatedAdminClientsRoute,
   AuthenticatedAdminCommandeTestRoute: AuthenticatedAdminCommandeTestRoute,
   AuthenticatedAdminEmailsRoute: AuthenticatedAdminEmailsRoute,
+  AuthenticatedAdminFacturesAutomatiquesRoute:
+    AuthenticatedAdminFacturesAutomatiquesRoute,
   AuthenticatedAdminGainsRoute: AuthenticatedAdminGainsRoute,
   AuthenticatedAdminInalterabiliteRoute: AuthenticatedAdminInalterabiliteRoute,
   AuthenticatedAdminLicencesRoute: AuthenticatedAdminLicencesRoute,
@@ -1662,8 +1744,10 @@ interface SlugRouteChildren {
   SlugMentionsLegalesRoute: typeof SlugMentionsLegalesRoute
   SlugReserverRoute: typeof SlugReserverRoute
   SlugIndexRoute: typeof SlugIndexRoute
+  SlugFactureCodeRoute: typeof SlugFactureCodeRoute
   SlugFideliteTokenRoute: typeof SlugFideliteTokenRoute
   SlugSuiviIdRoute: typeof SlugSuiviIdRoute
+  SlugFactureIndexRoute: typeof SlugFactureIndexRoute
 }
 
 const SlugRouteChildren: SlugRouteChildren = {
@@ -1677,8 +1761,10 @@ const SlugRouteChildren: SlugRouteChildren = {
   SlugMentionsLegalesRoute: SlugMentionsLegalesRoute,
   SlugReserverRoute: SlugReserverRoute,
   SlugIndexRoute: SlugIndexRoute,
+  SlugFactureCodeRoute: SlugFactureCodeRoute,
   SlugFideliteTokenRoute: SlugFideliteTokenRoute,
   SlugSuiviIdRoute: SlugSuiviIdRoute,
+  SlugFactureIndexRoute: SlugFactureIndexRoute,
 }
 
 const SlugRouteWithChildren = SlugRoute._addFileChildren(SlugRouteChildren)
@@ -1709,6 +1795,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicEmbedStatusSlugRoute: ApiPublicEmbedStatusSlugRoute,
   ApiPublicJobsExpireOrderRoute: ApiPublicJobsExpireOrderRoute,
   ApiPublicJobsExpireOrdersRoute: ApiPublicJobsExpireOrdersRoute,
+  ApiPublicJobsInvoiceAgentRoute: ApiPublicJobsInvoiceAgentRoute,
   ApiPublicJobsPosArchivesRoute: ApiPublicJobsPosArchivesRoute,
   ApiPublicPushMessageRoute: ApiPublicPushMessageRoute,
   ApiPublicPushStaffMessagesRoute: ApiPublicPushStaffMessagesRoute,

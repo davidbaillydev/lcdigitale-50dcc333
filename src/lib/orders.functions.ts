@@ -389,7 +389,7 @@ export const createKioskOrder = createServerFn({ method: "POST" })
         ...(held ? { payment_status: "pending" } : {}),
         status: held ? "awaiting_payment" : r.config.autoAccept ? "accepted" : "new",
       })
-      .select("id, order_number, total, mode, slot, asap, created_at, items, notes, subtotal, discount, promo_code, delivery_fee, service_fee, payment_method, payment_status, customer_name, currency, table_label, source, is_test")
+      .select("id, order_number, total, mode, slot, asap, created_at, items, notes, subtotal, discount, promo_code, delivery_fee, service_fee, payment_method, payment_status, customer_name, currency, table_label, source, is_test, invoice_code")
       .single();
     if (error) {
       console.error(error);

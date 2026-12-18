@@ -102,7 +102,7 @@ function Kiosk() {
     if (!q || !orderId) { setQueueError("Impossible de conserver ce ticket sur la tablette. Merci de prévenir le personnel."); return false; }
     const cfg = restaurant.config as { customDomains?: string[] } | null;
     try {
-      const key = q.enqueue({ orderId, kiosk: { id: kioskId, label: kiosk?.label ?? "" }, order: o, shop: { name: restaurant.name, address: restaurant.address ?? null, phone: restaurant.phone ?? null, slug: restaurant.slug, customDomains: cfg?.customDomains }, paid });
+      const key = q.enqueue({ orderId, kiosk: { id: kioskId, label: kiosk?.label ?? "" }, order: o, shop: { name: restaurant.name, address: restaurant.address ?? null, phone: restaurant.phone ?? null, slug: restaurant.slug, customDomains: cfg?.customDomains, legal: restaurant.legal }, paid });
       setQueueError(null);
       return await q.retry(key);
     } catch { setQueueError("Ticket non enregistré : le stockage de cette tablette est indisponible. Aucune nouvelle impression lancée."); return false; }

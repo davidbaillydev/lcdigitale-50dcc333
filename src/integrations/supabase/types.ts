@@ -399,6 +399,133 @@ export type Database = {
           },
         ]
       }
+      invoice_agent_mailboxes: {
+        Row: {
+          address: string
+          created_at: string
+          restaurant_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address: string
+          created_at?: string
+          restaurant_id?: string | null
+        }
+        Update: {
+          address?: string
+          created_at?: string
+          restaurant_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_agent_mailboxes_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invoice_agent_messages: {
+        Row: {
+          category: string
+          created_at: string
+          from_email: string
+          from_name: string
+          gmail_message_id: string
+          id: string
+          mailbox: string
+          order_ids: string[]
+          reason: string
+          received_at: string | null
+          replied_at: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+          restaurant_id: string | null
+          snippet: string
+          status: string
+          subject: string
+          thread_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string
+          created_at?: string
+          from_email?: string
+          from_name?: string
+          gmail_message_id: string
+          id?: string
+          mailbox?: string
+          order_ids?: string[]
+          reason?: string
+          received_at?: string | null
+          replied_at?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          restaurant_id?: string | null
+          snippet?: string
+          status?: string
+          subject?: string
+          thread_id: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          from_email?: string
+          from_name?: string
+          gmail_message_id?: string
+          id?: string
+          mailbox?: string
+          order_ids?: string[]
+          reason?: string
+          received_at?: string | null
+          replied_at?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          restaurant_id?: string | null
+          snippet?: string
+          status?: string
+          subject?: string
+          thread_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_agent_messages_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invoice_agent_settings: {
+        Row: {
+          enabled: boolean
+          id: boolean
+          last_run_at: string | null
+          last_run_report: Json | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          id?: boolean
+          last_run_at?: string | null
+          last_run_report?: Json | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          enabled?: boolean
+          id?: boolean
+          last_run_at?: string | null
+          last_run_report?: Json | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       kiosk_activation_audit: {
         Row: {
           active: boolean
@@ -1095,6 +1222,8 @@ export type Database = {
           email: string | null
           first_name: string | null
           id: string
+          invoice_code: string
+          invoice_link_email_at: string | null
           is_test: boolean
           items: NonNullable<Json>
           last_name: string | null
@@ -1170,6 +1299,8 @@ export type Database = {
           email?: string | null
           first_name?: string | null
           id?: string
+          invoice_code?: string
+          invoice_link_email_at?: string | null
           is_test?: boolean
           items: NonNullable<Json>
           last_name?: string | null
@@ -1244,6 +1375,8 @@ export type Database = {
           email?: string | null
           first_name?: string | null
           id?: string
+          invoice_code?: string
+          invoice_link_email_at?: string | null
           is_test?: boolean
           items?: NonNullable<Json>
           last_name?: string | null

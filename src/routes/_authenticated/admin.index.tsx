@@ -153,6 +153,7 @@ function Console() {
           </AgencyMenu>
           <AgencyMenu label="Outils & Agence" icon={<Settings />}>
             <DropdownMenuItem asChild><Link to="/admin/annonces"><Megaphone />Annonces Kaito</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to="/admin/factures-automatiques"><FileText />Factures automatiques</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/admin/licences"><Tablet />Licences bornes</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/admin/applications"><Tablet />Applications</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link to="/admin/inalterabilite"><ShieldCheck />Inaltérabilité caisse</Link></DropdownMenuItem>

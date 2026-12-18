@@ -28,6 +28,9 @@ const slotText = (o: { slot: string; asap: boolean }) => o.asap ? "Dès que poss
 const items = (o: EmailOrder) => itemsTable((o.items as EmailLine[]) ?? [], Number(o.total), o.currency ?? "EUR");
 const trackUrl = (base: string, r: EmailRestaurant, o: { id: string; accessToken?: string }) => `${base}/${r.slug}/suivi/${o.id}${o.accessToken ? `?access=${encodeURIComponent(o.accessToken)}` : ""}`;
 
+/** Dernière ligne des e-mails clients : la facture se retrouve seule, sans écrire au restaurant. */
+export const invoiceHelp = (base: string, r: EmailRestaurant) => `Besoin d'une facture ? <a href="${base}/${r.slug}/facture" style="color:#6b7280">Retrouvez-la ici</a> avec votre e-mail et votre numéro de commande.`;
+
 export function orderReceivedHtml(o: EmailOrder, r: EmailRestaurant, base: string) {
   const paid = o.payment_status === "paid";
   return emailLayout(brandOf(r), {
@@ -38,7 +41,7 @@ export function orderReceivedHtml(o: EmailOrder, r: EmailRestaurant, base: strin
 ${infoBox([["Commande", `n° ${o.order_number}`], ["Mode", MODE[o.mode] ?? o.mode], ...(o.mode !== "dine_in" ? [["Heure", esc(slotText(o))] as [string, string]] : []), ["Règlement", paid ? "Payé en ligne" : "À régler sur place"]])}
 ${items(o)}
 ${emailButton(trackUrl(base, r, o), "Suivre ma commande", colorOf(r))}`,
-    footer: "Une question ? Répondez simplement à cet e-mail.",
+    footer: `Une question ? Répondez simplement à cet e-mail.<br>${invoiceHelp(base, r)}`,
   });
 }
 
@@ -76,7 +79,7 @@ ${infoBox([["Commande", `n° ${o.order_number}`], ["Mode", MODE[o.mode] ?? o.mod
 ${items(o)}
 ${emailButton(track, "Suivre ma commande", color)}
 <p style="text-align:center;font-size:13px;margin:4px 0 0"><a href="${track}${track.includes("?") ? "&" : "?"}facture=1" style="color:${color}">Télécharger ma facture (PDF)</a></p>`,
-    footer: "Conservez cet e-mail : il donne accès à votre facture. Une question ? Répondez simplement à ce message.",
+    footer: `Conservez cet e-mail : il donne accès à votre facture. Une question ? Répondez simplement à ce message.<br>${invoiceHelp(base, r)}`,
   });
 }
 
@@ -88,7 +91,7 @@ export function refundHtml(o: { accessToken?: string; id: string; order_number: 
 <p style="margin:0 0 12px">Nous avons remboursé votre commande <b>n° ${o.order_number}</b> sur le moyen de paiement utilisé.</p>
 ${infoBox([["Montant remboursé", eur(amount)], ["Avoir", esc(creditNote)], ["Délai bancaire", "5 à 10 jours ouvrés"]])}
 ${emailButton(trackUrl(base, r, o), "Télécharger mon avoir", colorOf(r))}`,
-    footer: "Une question ? Répondez simplement à cet e-mail.",
+    footer: `Une question ? Répondez simplement à cet e-mail.<br>${invoiceHelp(base, r)}`,
   });
 }
 
@@ -112,5 +115,18 @@ export function loyaltyLinkHtml(name: string | null, r: EmailRestaurant, url: st
 <p style="margin:0 0 12px">Voici le lien vers votre carte fidélité et votre cagnotte. Ouvrez-le sur l'appareil de votre choix.</p>
 ${emailButton(url, "Ouvrir ma carte fidélité", colorOf(r))}`,
     footer: "Vous n'avez rien demandé ? Ignorez simplement cet e-mail : votre cagnotte reste intacte.",
+  });
+}
+
+
+/** Lien direct vers la facture d'une commande (page « Retrouver ma facture » et réponse automatique aux demandes par e-mail). */
+export function invoiceLinkHtml(o: { order_number: number | string; first_name: string | null; customer_name: string }, r: EmailRestaurant, url: string) {
+  return emailLayout(brandOf(r), {
+    preheader: `Votre facture, commande n° ${o.order_number}`,
+    title: "Votre facture est prête",
+    body: `<p style="margin:0 0 12px">${greetingText(firstName(o))}</p>
+<p style="margin:0 0 12px">Voici le lien vers la facture de votre commande <b>n° ${o.order_number}</b>. Vous pouvez la télécharger en PDF et, si besoin, y ajouter le nom et le SIREN de votre société.</p>
+${emailButton(url, "Ouvrir ma facture", colorOf(r))}`,
+    footer: "Vous n'avez rien demandé ? Ignorez simplement cet e-mail.",
   });
 }

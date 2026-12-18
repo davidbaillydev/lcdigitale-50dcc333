@@ -27,9 +27,7 @@ export const getCustomerInvoice = createServerFn({ method: "POST" })
     return issueForOrder(supabaseAdmin, data.orderId);
   });
 
-const b2bSchema = z.object({
-  invoiceId: z.string().uuid(),
-  buyer: z.object({
+const buyerSchema = z.object({
     company: z.string().trim().min(2).max(120),
     siren: z.string().trim().regex(/^\d{9}$/, "SIREN : 9 chiffres"),
     vatNumber: z.string().trim().regex(/^[A-Z]{2}[0-9A-Z]{2,13}$/, "N° TVA invalide").optional().or(z.literal("")),
@@ -37,8 +35,42 @@ const b2bSchema = z.object({
     postalCode: z.string().trim().regex(/^\d{5}$/, "Code postal : 5 chiffres"),
     city: z.string().trim().min(1).max(80),
     email: z.string().trim().email().max(255).optional().or(z.literal("")),
-  }),
 });
+const b2bSchema = z.object({ invoiceId: z.string().uuid(), buyer: buyerSchema });
+const codeSchema = z.object({ slug: z.string().trim().min(1).max(80), code: z.string().regex(/^[A-Za-z0-9_-]{16}$/) });
+
+/** Client : facture ouverte par le code secret du ticket (QR), de l'e-mail « Retrouver ma facture » ou de la réponse automatique. */
+export const getInvoiceByCode = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => codeSchema.parse(d))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { invoiceByCode } = await import("./invoice.server");
+    const { setResponseHeader } = await import("@tanstack/react-start/server");
+    setResponseHeader("Cache-Control", "no-store");
+    return invoiceByCode(supabaseAdmin, data.slug, data.code);
+  });
+
+/** Client : renseigne sa société sur sa propre facture, une seule fois. */
+export const setInvoiceBuyerByCode = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => codeSchema.extend({ buyer: buyerSchema.omit({ email: true }) }).parse(d))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { setBuyerByCode } = await import("./invoice.server");
+    const { vatNumber, ...rest } = data.buyer;
+    return setBuyerByCode(supabaseAdmin, data.slug, data.code, { ...rest, ...(vatNumber ? { vatNumber } : {}) });
+  });
+
+/** « Retrouver ma facture » : réponse identique que la commande existe ou non ; le lien ne part qu'à l'adresse de la commande. */
+export const requestInvoiceLink = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ slug: z.string().trim().min(1).max(80), email: z.string().trim().email().max(255), orderNumber: z.coerce.number().int().min(1).max(99_999_999), website: z.string().max(200).optional() }).parse(d))
+  .handler(async ({ data }) => {
+    if (data.website) return { ok: true }; // champ piège : rempli uniquement par les robots
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { sendInvoiceLinks } = await import("./invoice.server");
+    const { getRequestHeader } = await import("@tanstack/react-start/server");
+    await sendInvoiceLinks(supabaseAdmin, data, getRequestHeader("origin")).catch((e) => console.error("invoice link", e instanceof Error ? e.message : e));
+    return { ok: true };
+  });
 
 /** Personnel : complète l'identité B2B du client après émission (données figées intactes, complément daté et attribué). */
 export const updateInvoiceBuyer = createServerFn({ method: "POST" })
