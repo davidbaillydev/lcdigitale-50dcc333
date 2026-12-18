@@ -135,6 +135,7 @@ export async function runInvoiceAgent(admin: Admin): Promise<AgentRunReport> {
         await gmail(`/messages/${id}/modify`, { method: "POST", body: { addLabelIds: ["STARRED"] } }).catch(() => null);
       };
 
+      try {
       if (!box || automatedSender(from.email, h)) { await set("ignored", { reason: !box ? "Boîte non surveillée" : "Message automatique" }); report.ignored++; continue; }
       const x = await classify(subject, body, (restaurants ?? []).map((r) => r.name), today);
       if (!x) { await flag("Analyse impossible : à lire."); continue; }
@@ -160,11 +161,14 @@ export async function runInvoiceAgent(admin: Admin): Promise<AgentRunReport> {
       const orderIds = orders.map((o) => o.id);
       const found = { ...base, restaurant_id: r.id, order_ids: orderIds };
 
-      const { data: prior } = await admin.from("invoice_agent_messages").select("id").eq("from_email", from.email).in("status", ["replied", "replying", "uncertain"]).overlaps("order_ids", orderIds).gte("created_at", new Date(Date.now() - 30 * 86_400_000).toISOString()).limit(1);
-      if (prior?.length) { await set("duplicate", { ...found, reason: "Lien déjà envoyé pour cette commande." }); report.ignored++; continue; }
+      // Une seule réponse automatique par commande, quel que soit l'expéditeur : la suivante se traite à la main.
+      const { data: prior } = await admin.from("invoice_agent_messages").select("id").in("status", ["replied", "replying", "uncertain"]).overlaps("order_ids", orderIds).neq("gmail_message_id", id).limit(1);
+      if (prior?.length) { await flag("Lien déjà envoyé automatiquement pour cette commande : nouvelle demande à lire.", found); continue; }
       const thread = await gmail(`/threads/${threadId}?format=minimal`);
       const later = ((thread["messages"] as { id: string; labelIds?: string[]; internalDate?: string }[] | undefined) ?? []).some((m) => m.labelIds?.includes("SENT") && Number(m.internalDate) >= Number(msg["internalDate"]));
       if (later) { await set("ignored", { ...found, reason: "Une réponse a déjà été envoyée à la main." }); report.ignored++; continue; }
+      const { data: still } = await admin.from("invoice_agent_settings").select("enabled").eq("id", true).maybeSingle();
+      if (!still?.enabled) { await flag("Agent arrêté avant l'envoi : réponse à faire à la main.", found); break; }
       // Réservation atomique : l'index unique n'admet qu'une réponse automatique par conversation.
       if (!(await set("replying", found))) { await flag("Déjà répondu dans cette conversation : nouvelle demande à lire.", found); continue; }
 
@@ -181,6 +185,12 @@ export async function runInvoiceAgent(admin: Admin): Promise<AgentRunReport> {
         // Refus net de la messagerie : rien n'est parti. Toute autre panne laisse un doute : jamais de second envoi.
         if (status && status >= 400 && status < 500) await flag("Envoi refusé par la messagerie : réponse à faire à la main.", { status: "pending" });
         else { await set("uncertain", { reason: "Envoi incertain : vérifiez les messages envoyés avant de répondre." }); report.pending++; }
+      }
+      } catch (e) {
+        // Panne en cours de traitement : le message reste visible dans « À reprendre », jamais rejoué tout seul.
+        console.error("invoice-agent message", e instanceof Error ? e.message : "unknown");
+        const { data: stuck } = await admin.from("invoice_agent_messages").update({ status: "pending", reason: "Erreur technique pendant le traitement : à lire." }).eq("gmail_message_id", id).eq("status", "processing").select("id");
+        if (stuck?.length) report.pending++;
       }
     }
     return finish(report);

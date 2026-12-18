@@ -25,7 +25,7 @@ export const getInvoiceAgent = createServerFn({ method: "GET" })
     const [s, boxes, pending, history, rs] = await Promise.all([
       context.supabase.from("invoice_agent_settings").select("enabled, updated_at, last_run_at, last_run_report").eq("id", true).maybeSingle(),
       context.supabase.from("invoice_agent_mailboxes").select("address, restaurant_id").order("address"),
-      context.supabase.from("invoice_agent_messages").select(COLS).in("status", ["pending", "uncertain"]).order("created_at", { ascending: false }).limit(100),
+      context.supabase.from("invoice_agent_messages").select(COLS).in("status", ["pending", "uncertain", "processing", "replying"]).order("created_at", { ascending: false }).limit(100),
       context.supabase.from("invoice_agent_messages").select(COLS).in("status", ["replied", "duplicate", "resolved"]).order("created_at", { ascending: false }).limit(100),
       context.supabase.from("restaurants").select("id, name, active").order("name"),
     ]);
@@ -74,7 +74,7 @@ export const resolveInvoiceAgentMessage = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAgency(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows, error } = await supabaseAdmin.from("invoice_agent_messages").update({ status: "resolved", resolved_at: new Date().toISOString(), resolved_by: context.userId }).eq("id", data.id).in("status", ["pending", "uncertain"]).select("id");
+    const { data: rows, error } = await supabaseAdmin.from("invoice_agent_messages").update({ status: "resolved", resolved_at: new Date().toISOString(), resolved_by: context.userId }).eq("id", data.id).in("status", ["pending", "uncertain", "processing", "replying"]).select("id");
     if (error || !rows?.length) throw new Error("Ce cas n'est plus en attente");
     return { ok: true };
   });

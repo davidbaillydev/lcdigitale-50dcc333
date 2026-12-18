@@ -107,3 +107,10 @@ describe("identité ticket et confirmation directe", () => {
     expect(sendToPrinter).toHaveBeenLastCalledWith(expect.anything(), expect.any(Uint8Array), true);
   });
 });
+describe("QR « Ma facture » dans la file de la borne", () => {
+  it("conserve le code de facture jusqu'à l'impression", () => {
+    const q = new KioskPrintQueue("r", localStorage, vi.fn().mockResolvedValue(true));
+    q.enqueue({ ...input(), order: { ...sampleOrder(), source: "kiosk", invoice_code: "AbCdEfGh12345-_x" } });
+    expect(q.getSnapshot()[0]?.order.invoice_code).toBe("AbCdEfGh12345-_x");
+  });
+});

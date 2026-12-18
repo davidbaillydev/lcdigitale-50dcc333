@@ -35,7 +35,8 @@ export class KioskPrintQueue {
     const { catalog: _catalog, optionData: _options, ...shop } = input.shop;
     // Explicit printable fields only: createKioskOrder also returns access capabilities.
     const o = input.order;
-    const order: TicketOrder = { order_number: o.order_number, currency: o.currency ?? "EUR", mode: o.mode, slot: o.slot, created_at: o.created_at ?? new Date().toISOString(), asap: o.asap ?? false, items: o.items, notes: o.notes ?? null, total: o.total, subtotal: o.subtotal ?? null, service_fee: o.service_fee ?? null, delivery_fee: o.delivery_fee ?? null, discount: o.discount ?? null, promo_code: o.promo_code ?? null, payment_method: o.payment_method, payment_status: o.payment_status ?? null, source: "kiosk", is_test: o.is_test ?? false };
+    // invoice_code : contenu imprimé (QR « Ma facture »), limité à la facture de cette commande.
+    const order: TicketOrder = { invoice_code: o.invoice_code ?? null, order_number: o.order_number, currency: o.currency ?? "EUR", mode: o.mode, slot: o.slot, created_at: o.created_at ?? new Date().toISOString(), asap: o.asap ?? false, items: o.items, notes: o.notes ?? null, total: o.total, subtotal: o.subtotal ?? null, service_fee: o.service_fee ?? null, delivery_fee: o.delivery_fee ?? null, discount: o.discount ?? null, promo_code: o.promo_code ?? null, payment_method: o.payment_method, payment_status: o.payment_status ?? null, source: "kiosk", is_test: o.is_test ?? false };
     const next = [...this.jobs, { ...input, order, shop, key, state: "waiting" as const, createdAt: Date.now() }];
     this.persist(next); this.jobs = next; this.listeners.forEach((fn) => fn());
     return key;

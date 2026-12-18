@@ -31,7 +31,7 @@ export const Route = createFileRoute("/_authenticated/admin/factures-automatique
 
 const moment = (s: string | null) => s ? new Date(s).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
 const GENERAL = "general";
-const STATUS: Record<string, string> = { replied: "Répondu", duplicate: "Doublon ignoré", resolved: "Repris à la main", pending: "À reprendre", uncertain: "Envoi à vérifier" };
+const STATUS: Record<string, string> = { replied: "Répondu", duplicate: "Doublon ignoré", resolved: "Repris à la main", pending: "À reprendre", uncertain: "Envoi à vérifier", processing: "Traitement interrompu : à lire", replying: "Envoi interrompu : vérifiez les messages envoyés" };
 
 function Page() {
   const { data } = useSuspenseQuery(options);

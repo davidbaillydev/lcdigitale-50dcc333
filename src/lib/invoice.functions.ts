@@ -68,7 +68,11 @@ export const requestInvoiceLink = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { sendInvoiceLinks } = await import("./invoice.server");
     const { getRequestHeader } = await import("@tanstack/react-start/server");
-    await sendInvoiceLinks(supabaseAdmin, data, getRequestHeader("origin")).catch((e) => console.error("invoice link", e instanceof Error ? e.message : e));
+    // Durée de réponse identique qu'une commande corresponde ou non.
+    await Promise.all([
+      sendInvoiceLinks(supabaseAdmin, data, getRequestHeader("origin")).catch((e) => console.error("invoice link", e instanceof Error ? e.message : e)),
+      new Promise((done) => setTimeout(done, 1500)),
+    ]);
     return { ok: true };
   });
 
