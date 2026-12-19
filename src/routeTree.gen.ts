@@ -84,6 +84,7 @@ import { Route as ApiPublicEmbedStatusSlugRouteImport } from './routes/api/publi
 import { Route as ApiPublicJobsExpireOrderRouteImport } from './routes/api/public/jobs/expire-order'
 import { Route as ApiPublicJobsExpireOrdersRouteImport } from './routes/api/public/jobs/expire-orders'
 import { Route as ApiPublicJobsInvoiceAgentRouteImport } from './routes/api/public/jobs/invoice-agent'
+import { Route as ApiPublicJobsPaylivPendingRouteImport } from './routes/api/public/jobs/payliv-pending'
 import { Route as ApiPublicJobsPosArchivesRouteImport } from './routes/api/public/jobs/pos-archives'
 import { Route as ApiPublicPushMessageRouteImport } from './routes/api/public/push/message'
 import { Route as ApiPublicPushStaffMessagesRouteImport } from './routes/api/public/push/staff-messages'
@@ -502,6 +503,12 @@ const ApiPublicJobsInvoiceAgentRoute =
     path: '/api/public/jobs/invoice-agent',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicJobsPaylivPendingRoute =
+  ApiPublicJobsPaylivPendingRouteImport.update({
+    id: '/api/public/jobs/payliv-pending',
+    path: '/api/public/jobs/payliv-pending',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicJobsPosArchivesRoute =
   ApiPublicJobsPosArchivesRouteImport.update({
     id: '/api/public/jobs/pos-archives',
@@ -618,6 +625,7 @@ export interface FileRoutesByFullPath {
   '/api/public/jobs/expire-order': typeof ApiPublicJobsExpireOrderRoute
   '/api/public/jobs/expire-orders': typeof ApiPublicJobsExpireOrdersRoute
   '/api/public/jobs/invoice-agent': typeof ApiPublicJobsInvoiceAgentRoute
+  '/api/public/jobs/payliv-pending': typeof ApiPublicJobsPaylivPendingRoute
   '/api/public/jobs/pos-archives': typeof ApiPublicJobsPosArchivesRoute
   '/api/public/push/message': typeof ApiPublicPushMessageRoute
   '/api/public/push/staff-messages': typeof ApiPublicPushStaffMessagesRoute
@@ -699,6 +707,7 @@ export interface FileRoutesByTo {
   '/api/public/jobs/expire-order': typeof ApiPublicJobsExpireOrderRoute
   '/api/public/jobs/expire-orders': typeof ApiPublicJobsExpireOrdersRoute
   '/api/public/jobs/invoice-agent': typeof ApiPublicJobsInvoiceAgentRoute
+  '/api/public/jobs/payliv-pending': typeof ApiPublicJobsPaylivPendingRoute
   '/api/public/jobs/pos-archives': typeof ApiPublicJobsPosArchivesRoute
   '/api/public/push/message': typeof ApiPublicPushMessageRoute
   '/api/public/push/staff-messages': typeof ApiPublicPushStaffMessagesRoute
@@ -784,6 +793,7 @@ export interface FileRoutesById {
   '/api/public/jobs/expire-order': typeof ApiPublicJobsExpireOrderRoute
   '/api/public/jobs/expire-orders': typeof ApiPublicJobsExpireOrdersRoute
   '/api/public/jobs/invoice-agent': typeof ApiPublicJobsInvoiceAgentRoute
+  '/api/public/jobs/payliv-pending': typeof ApiPublicJobsPaylivPendingRoute
   '/api/public/jobs/pos-archives': typeof ApiPublicJobsPosArchivesRoute
   '/api/public/push/message': typeof ApiPublicPushMessageRoute
   '/api/public/push/staff-messages': typeof ApiPublicPushStaffMessagesRoute
@@ -869,6 +879,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/expire-order'
     | '/api/public/jobs/expire-orders'
     | '/api/public/jobs/invoice-agent'
+    | '/api/public/jobs/payliv-pending'
     | '/api/public/jobs/pos-archives'
     | '/api/public/push/message'
     | '/api/public/push/staff-messages'
@@ -950,6 +961,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/expire-order'
     | '/api/public/jobs/expire-orders'
     | '/api/public/jobs/invoice-agent'
+    | '/api/public/jobs/payliv-pending'
     | '/api/public/jobs/pos-archives'
     | '/api/public/push/message'
     | '/api/public/push/staff-messages'
@@ -1034,6 +1046,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/expire-order'
     | '/api/public/jobs/expire-orders'
     | '/api/public/jobs/invoice-agent'
+    | '/api/public/jobs/payliv-pending'
     | '/api/public/jobs/pos-archives'
     | '/api/public/push/message'
     | '/api/public/push/staff-messages'
@@ -1072,6 +1085,7 @@ export interface RootRouteChildren {
   ApiPublicJobsExpireOrderRoute: typeof ApiPublicJobsExpireOrderRoute
   ApiPublicJobsExpireOrdersRoute: typeof ApiPublicJobsExpireOrdersRoute
   ApiPublicJobsInvoiceAgentRoute: typeof ApiPublicJobsInvoiceAgentRoute
+  ApiPublicJobsPaylivPendingRoute: typeof ApiPublicJobsPaylivPendingRoute
   ApiPublicJobsPosArchivesRoute: typeof ApiPublicJobsPosArchivesRoute
   ApiPublicPushMessageRoute: typeof ApiPublicPushMessageRoute
   ApiPublicPushStaffMessagesRoute: typeof ApiPublicPushStaffMessagesRoute
@@ -1607,6 +1621,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsInvoiceAgentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/payliv-pending': {
+      id: '/api/public/jobs/payliv-pending'
+      path: '/api/public/jobs/payliv-pending'
+      fullPath: '/api/public/jobs/payliv-pending'
+      preLoaderRoute: typeof ApiPublicJobsPaylivPendingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/pos-archives': {
       id: '/api/public/jobs/pos-archives'
       path: '/api/public/jobs/pos-archives'
@@ -1817,6 +1838,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicJobsExpireOrderRoute: ApiPublicJobsExpireOrderRoute,
   ApiPublicJobsExpireOrdersRoute: ApiPublicJobsExpireOrdersRoute,
   ApiPublicJobsInvoiceAgentRoute: ApiPublicJobsInvoiceAgentRoute,
+  ApiPublicJobsPaylivPendingRoute: ApiPublicJobsPaylivPendingRoute,
   ApiPublicJobsPosArchivesRoute: ApiPublicJobsPosArchivesRoute,
   ApiPublicPushMessageRoute: ApiPublicPushMessageRoute,
   ApiPublicPushStaffMessagesRoute: ApiPublicPushStaffMessagesRoute,
