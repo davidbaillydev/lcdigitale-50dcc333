@@ -48,3 +48,6 @@ Choix de l'agence : un compte PayLiv par restaurant, paiement intégré au site,
 - [ ] En attente de l'agence : activer PayLiv sur Express Saveur après publication, puis faire une commande d'essai en mode Test (valide la forme réelle des réponses PayLiv).
 - [ ] Borne et caisse (QR code), remboursements Mobile Money.
 - [ ] Publier l'application : en attente de l'accord de l'agence.
+- [x] Afrique : Mobile Money proposé pour tous les modes (à emporter, sur place, livraison), livraison adossée au Mobile Money ; Europe inchangée (carte).
+- [x] Réglages de paiement distincts Europe (carte) / Afrique (Mobile Money) ; Express Saveur configuré : Mobile Money autorisé, PayLiv activé en mode Test.
+- [ ] En attente de l'agence : zones et frais de livraison en FCFA (Express Saveur, Le panier de M'Béto), clé PayLiv du Panier de M'Béto, passage en clé de production avant de vrais clients.

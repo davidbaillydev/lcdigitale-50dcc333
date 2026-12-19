@@ -1,3 +1,4 @@
+import { currencyOf } from "./money";
 // Règles d'un restaurant : horaires, créneaux, livraison (config stockée par restaurant)
 export type Zone = { cp: string; city: string };
 export type DeliveryConfig = { minOrder: number; fee: number; freeFrom: number; zones: Zone[]; geoZones?: import("./geo").GeoZone[]; origin?: import("./geo").LatLng };
@@ -165,9 +166,14 @@ export const fmtTime = (iso: string) =>
 export const modeEnabled = (r: Restaurant, m: "pickup" | "delivery" | "dine_in") => r.config.modes?.[m] !== false && (m !== "delivery" || r.config.payments?.online !== false);
 /** Borne en paiement exclusif par carte bancaire (dispense de logiciel de caisse sécurisé). */
 export const kioskCardOnly = (r: Restaurant) => r.config.kiosk?.cardOnly === true;
-/** Paiement en ligne par carte sur le site (absent = actif). Désactivé, il coupe aussi la livraison. */
+/** Hors zone euro, le paiement en ligne du site est le Mobile Money : il est le moyen courant, pas une option réservée à la livraison. */
+export const mobileMoneyMarket = (r: { config?: { currency?: string } | null }) => currencyOf(r) !== "EUR";
+/**
+ * Paiement en ligne sur le site (absent = actif). Désactivé, il coupe aussi la livraison.
+ * En euros (carte), il peut être réservé à la livraison ; hors zone euro (Mobile Money), il vaut toujours pour tous les modes.
+ */
 export const onlinePaymentEnabled = (r: Restaurant, mode?: "pickup" | "delivery" | "dine_in") =>
-  r.config.payments?.online !== false && (!mode || mode === "delivery" || r.config.payments?.onlineDeliveryOnly !== true);
+  r.config.payments?.online !== false && (!mode || mode === "delivery" || mobileMoneyMarket(r) || r.config.payments?.onlineDeliveryOnly !== true);
 /** Réactivation du paiement en ligne : si la livraison est coupée (désactivée ensemble), demander une confirmation explicite. */
 export const onlineReactivateChoices = (r: Pick<Restaurant, "config">) =>
   r.config.modes?.delivery === false

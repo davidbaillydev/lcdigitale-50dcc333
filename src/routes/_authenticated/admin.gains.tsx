@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/lib/theme";
 import { getAgencyGains } from "@/lib/agency-gains.functions";
 import { dailyGains, periodRange, monthRange, recentMonths, monthLabel, INVOICE_ITEM_NAME, invoiceItemDescription, invoiceNotes } from "@/lib/agency-gains";
-import { modeEnabled, onlinePaymentEnabled, paymentEnabled, type Restaurant } from "@/lib/shop";
+import { mobileMoneyMarket, modeEnabled, onlinePaymentEnabled, paymentEnabled, type Restaurant } from "@/lib/shop";
 import { serviceFeeDefaults } from "@/lib/service-fee";
 import { platformFeeDefaults, PLATFORM_FEE_CHANNELS } from "@/lib/platform-fee";
 
@@ -34,7 +34,7 @@ function Rules({ config }: { config: Restaurant["config"] & { platformFee?: unkn
   const r = { config } as Restaurant, service = serviceFeeDefaults(config.serviceFee), commission = platformFeeDefaults(config.platformFee);
   return <div className="grid gap-6 py-5 lg:grid-cols-2">
     <div><h3 className="mb-3 font-semibold">Modes et paiements · réglages actuels</h3><dl className="space-y-3 text-sm">
-      {(["pickup", "delivery", "dine_in"] as const).map((mode) => <div key={mode} className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-3"><dt className="text-muted-foreground">{channelLabel(mode)}</dt><dd>{!modeEnabled(r, mode) ? "Désactivé" : [onlinePaymentEnabled(r, mode) ? "En ligne" : "", mode !== "delivery" && paymentEnabled(r, "on_site") ? "En mains propres" : ""].filter(Boolean).join(" + ") || "Aucun paiement autorisé"}{modeEnabled(r, mode) && mode === "delivery" && " obligatoire avant livraison"}</dd></div>)}
+      {(["pickup", "delivery", "dine_in"] as const).map((mode) => <div key={mode} className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-3"><dt className="text-muted-foreground">{channelLabel(mode)}</dt><dd>{!modeEnabled(r, mode) ? "Désactivé" : [onlinePaymentEnabled(r, mode) ? (mobileMoneyMarket(r) ? "Mobile Money" : "En ligne") : "", mode !== "delivery" && paymentEnabled(r, "on_site") ? "En mains propres" : ""].filter(Boolean).join(" + ") || "Aucun paiement autorisé"}{modeEnabled(r, mode) && mode === "delivery" && " obligatoire avant livraison"}</dd></div>)}
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-3"><dt className="text-muted-foreground">Borne</dt><dd>{config.kiosk?.cardOnly ? "CB terminal uniquement (Voie B)" : [paymentEnabled(r, "counter") ? "Comptoir" : "", paymentEnabled(r, "card_terminal") ? "CB terminal" : "", config.payments?.qr === true ? "QR en ligne" : ""].filter(Boolean).join(" + ") || "Aucun paiement autorisé"}</dd></div>
     </dl><p className="mt-3 text-xs text-muted-foreground">Autorisation configurée ; disponibilité du prestataire et du terminal non vérifiée ici.</p></div>
     <div><h3 className="mb-3 font-semibold">Frais client et commission · réglages actuels</h3><dl className="space-y-3 text-sm">

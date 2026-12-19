@@ -29,4 +29,11 @@ describe("paiement en ligne et livraison", () => {
   it("réactiver le paiement avec la livraison déjà active ne demande pas de confirmation", () => {
     expect(onlineReactivateChoices(r({ online: false }, true))).toHaveLength(0);
   });
+  it("hors zone euro, le Mobile Money vaut pour tous les modes, même si le paiement était réservé à la livraison", () => {
+    const africa = { config: { currency: "XAF", payments: { onlineDeliveryOnly: true }, modes: { delivery: true, pickup: true } } } as unknown as Restaurant;
+    for (const mode of ["delivery", "pickup", "dine_in"] as const) expect(onlinePaymentEnabled(africa, mode)).toBe(true);
+    const off = { config: { currency: "XAF", payments: { online: false }, modes: { delivery: true } } } as unknown as Restaurant;
+    expect(onlinePaymentEnabled(off, "pickup")).toBe(false);
+    expect(modeEnabled(off, "delivery")).toBe(false);
+  });
 });

@@ -125,7 +125,7 @@ async function createCalculatedOrder(supabaseAdmin: Awaited<typeof import("@/int
         data.slot = next; data.asap = false;
       }
     }
-    if (!testUserId && data.payment_method === "online" && !onlinePaymentEnabled(r, data.mode)) throw new Error(onlinePaymentEnabled(r) ? "Le paiement en ligne est réservé à la livraison." : "Le paiement en ligne est désactivé par ce restaurant.");
+    if (!testUserId && data.payment_method === "online" && !onlinePaymentEnabled(r, data.mode)) throw new Error(onlinePaymentEnabled(r) ? "Le paiement en ligne est réservé à la livraison." : legacyPaymentsSupported(r) ? "Le paiement en ligne est désactivé par ce restaurant." : "Le paiement Mobile Money est désactivé par ce restaurant.");
     const { stripeForRestaurant, stripeCall, startOnlinePayment } = await import("./payments.functions");
     const provider = !testUserId && data.payment_method === "online" ? (data.provider ?? "stripe") : null;
     if (provider && provider !== "mollie" && (await import("./shop")).preauthEnabled(r.config)) throw new Error("Ce restaurant accepte uniquement la carte bancaire avec pré-autorisation (Mollie).");

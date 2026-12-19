@@ -27,7 +27,7 @@ import { AddressAutocomplete } from "@/components/AddressAutocomplete";
 import { matchCpZone, type BanAddress } from "@/lib/address-autocomplete";
 import { geocodeAddress } from "@/lib/delivery.functions";
 import { computeServiceFee, serviceFeeLabel, type ServiceFeeChannel } from "@/lib/service-fee";
-import { asapSlot, availableSlots, deliveryFee, fmtTime, isOpenNow, modeEnabled, onlinePaymentEnabled, pickupMinOrder, timingOf } from "@/lib/shop";
+import { asapSlot, availableSlots, deliveryFee, fmtTime, isOpenNow, mobileMoneyMarket, modeEnabled, onlinePaymentEnabled, pickupMinOrder, timingOf } from "@/lib/shop";
 import { createOrder } from "@/lib/orders.functions";
 import { deliverySlotLoad } from "@/lib/delivery.functions";
 import { capacityBucket } from "@/lib/shop";
@@ -425,7 +425,7 @@ function Checkout() {
           <section>
             <h2 className="text-3xl">4. Paiement</h2>
             <div className="mt-3 grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2 sm:gap-3">
-              {isDelivery && <p className="rounded-lg bg-muted p-2 text-xs text-muted-foreground">Livraison : paiement en ligne uniquement (aucun paiement à la remise).</p>}
+              {isDelivery && <p className="rounded-lg bg-muted p-2 text-xs text-muted-foreground">{mobileMoneyMarket(restaurant) ? "Livraison : paiement par Mobile Money à la commande (aucun paiement à la remise)." : "Livraison : paiement en ligne uniquement (aucun paiement à la remise)."}</p>}
               {options.map(({ v, Icon, t, s, ok }) => (
                 <Button variant="outline" key={v} disabled={!ok || !!payment || !!mmPayment} onClick={() => setPay(v)} className={cn("h-auto min-w-0 flex-col items-start whitespace-normal break-words rounded-lg border p-3 text-left sm:p-4", !ok && "cursor-not-allowed opacity-50", pay === v ? "border-primary bg-primary/10" : "border-border")}>
                   <Icon className="mb-2 h-6 w-6 text-primary" />

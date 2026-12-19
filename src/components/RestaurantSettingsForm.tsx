@@ -75,6 +75,8 @@ export function RestaurantSettingsForm({ restaurant, onSaved, agency = true }: {
   const activeGroup = useSettingsGroup();
   const [savedSettings, setSavedSettings] = useState(() => JSON.stringify(initialSettings(restaurant)));
   const unit = currencyUnit(s.config.currency ?? "EUR");
+  // Hors zone euro, le paiement en ligne du site est le Mobile Money, proposé pour tous les modes.
+  const mm = (s.config.currency ?? "EUR") !== "EUR";
   const dirty = JSON.stringify(s) !== savedSettings;
   const [testResult, setTestResult] = useState<null | "ok" | "failed">(null);
   const [previewKind, setPreviewKind] = useState<"kitchen" | "receipt">("kitchen");
@@ -238,6 +240,11 @@ export function RestaurantSettingsForm({ restaurant, onSaved, agency = true }: {
           <div>
             <p className="mb-2 text-sm font-semibold">Site de commande en ligne</p>
             <div className="space-y-1 rounded-lg border border-border p-3">
+{mm ? <>
+              <Toggle label="Paiement en mains propres au retrait / comptoir" hint="Le client commande sur le site et paie au retrait ou au comptoir. Non disponible pour la livraison, qui se règle toujours par Mobile Money à la commande." checked={s.config.payments.on_site} onChange={(v) => cfg({ payments: { ...s.config.payments, on_site: v } })} />
+              <Toggle label="Paiement par Mobile Money sur le site" hint="Proposé pour tous les modes : livraison, à emporter et sur place. Le client valide le paiement sur son téléphone, sans quitter le site. Le désactiver coupe aussi la livraison ; la réactivation est immédiate." checked={s.config.payments.online !== false} onChange={(v) => { if (v && s.config.modes.delivery === false) setConfirmOnlineOn(true); else if (v) cfg({ payments: { ...s.config.payments, online: true } }); else setConfirmOnlineOff(true); }} />
+              <p className="pt-1 text-sm text-muted-foreground">La livraison se règle uniquement par Mobile Money à la commande. Le Mobile Money s'active en enregistrant le compte PayLiv du restaurant dans la section « Prestataires de paiement » ci-dessous.</p>
+              </> : <>
               <Toggle label="Paiement en mains propres au retrait / comptoir" hint="Le client commande sur le site et paie au retrait ou au comptoir (espèces, carte ou tickets restaurant). Non disponible pour la livraison, qui exige toujours un paiement en ligne." checked={s.config.payments.on_site} onChange={(v) => cfg({ payments: { ...s.config.payments, on_site: v } })} />
               <Toggle label="Paiement en ligne par carte" hint="Le client paie sur le site via le prestataire connecté par l'agence. Le désactiver conserve la connexion : la réactivation est immédiate." checked={s.config.payments.online !== false} onChange={(v) => { if (v && s.config.modes.delivery === false) setConfirmOnlineOn(true); else if (v) cfg({ payments: { ...s.config.payments, online: true } }); else setConfirmOnlineOff(true); }} />
               <div className="space-y-2 py-2">
@@ -250,6 +257,7 @@ export function RestaurantSettingsForm({ restaurant, onSaved, agency = true }: {
               </div>
               <Toggle label="Pré-autorisation bancaire (empreinte CB)" hint="Carte bancaire uniquement (Mollie). Le montant est bloqué à la commande et débité seulement quand vous cliquez « Accepter ». En cas de refus, d'annulation ou de dépassement des 5 minutes en livraison, l'empreinte est relâchée sans débit." checked={s.config.payments.preauth === true} onChange={(v) => { if (v) setConfirmPreauthOn(true); else cfg({ payments: { ...s.config.payments, preauth: false } }); }} />
               <p className="pt-1 text-sm text-muted-foreground">Le paiement en ligne par carte sur le site s'active en connectant un prestataire (Stripe, Mollie, PayPal ou Lyra) dans la section « Prestataires de paiement » ci-dessous.</p>
+              </>}
             </div>
           </div>
           <div>
