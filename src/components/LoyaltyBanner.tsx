@@ -1,6 +1,8 @@
 import { Wallet } from "lucide-react";
 import { featuresOf } from "@/lib/features";
 import { loyaltyProgramName } from "@/lib/loyalty";
+import { useCurrency } from "@/lib/money-context";
+import { currencyUnit } from "@/lib/money";
 
 /**
  * Shared public banner: the paid module must be explicitly enabled.
@@ -8,6 +10,8 @@ import { loyaltyProgramName } from "@/lib/loyalty";
  * agency product name is never shown to customers.
  */
 export function LoyaltyBanner({ enabledFeatures, name, label }: { enabledFeatures: unknown; name: string; label?: string | undefined }) {
+  const currency = useCurrency();
+  const reward = currency === "EUR" ? "euros" : currency === "XAF" || currency === "XOF" ? "francs CFA" : currencyUnit(currency);
   if (!featuresOf(enabledFeatures).loyalty) return null;
   const program = loyaltyProgramName(name, label);
 
@@ -31,11 +35,11 @@ export function LoyaltyBanner({ enabledFeatures, name, label }: { enabledFeature
               {program}
             </p>
             <p className="mt-1 break-words font-display text-2xl leading-none tracking-wide sm:text-3xl">
-              Gagnez des euros à chaque commande
+              Gagnez des {reward} à chaque commande
             </p>
             <p className="mt-1.5 text-sm text-muted-foreground">
-              <span className="sm:hidden">Vos points deviennent des euros.</span>
-              <span className="hidden sm:inline">Vos points deviennent des euros, utilisables à la commande suivante.</span>
+              <span className="sm:hidden">Vos points deviennent des {reward}.</span>
+              <span className="hidden sm:inline">Vos points deviennent des {reward}, utilisables à la commande suivante.</span>
             </p>
           </div>
           <div aria-hidden className="hidden shrink-0 md:block">
