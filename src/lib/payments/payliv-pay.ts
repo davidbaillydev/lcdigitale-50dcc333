@@ -89,3 +89,22 @@ export function paylivCreateError(status: number, code: unknown): { message: str
   if (status === 409 || status === 429) return { definite: true, message: "Une demande de paiement vient déjà d'être envoyée. Patientez un instant avant de réessayer." };
   return { definite: false, message: "L'opérateur Mobile Money n'a pas répondu. Si une demande de paiement arrive malgré tout sur votre téléphone, ne la validez pas, puis réessayez dans quelques minutes." };
 }
+
+/**
+ * Confiance accordée à une notification PayLiv. Avec un secret enregistré, la signature est exigée ;
+ * sans secret, la notification n'est qu'un signal : rien n'est cru de son contenu, le statut est relu chez PayLiv.
+ */
+export function paylivWebhookTrust(secret: string | null | undefined, signatureValid: boolean): "signed" | "ping" | "refused" {
+  if (!secret) return "ping";
+  return signatureValid ? "signed" : "refused";
+}
+
+/** Commande déclarée par PayLiv lui-même dans le statut relu avec la clé du restaurant (jamais lue dans la notification). */
+export function paylivStatusOrderId(body: unknown, paymentId: string): string | null {
+  if (!body || typeof body !== "object") return null;
+  const b = body as Record<string, unknown>;
+  if (b["id"] !== paymentId) return null;
+  const m = b["metadata"];
+  const id = m && typeof m === "object" ? (m as Record<string, unknown>)["order_id"] : null;
+  return typeof id === "string" && id ? id : null;
+}

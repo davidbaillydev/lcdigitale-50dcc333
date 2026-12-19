@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-// Confirmation PayLiv (Mobile Money) : la signature est vérifiée sur le corps brut avec le secret du restaurant,
-// puis le statut réel est relu chez PayLiv avec la clé du restaurant avant toute écriture.
+// Notification PayLiv (Mobile Money) : elle ne prouve jamais un paiement. Si le restaurant a un secret, la signature du corps brut
+// est exigée ; sinon c'est un simple signal. Dans tous les cas le statut réel est relu chez PayLiv avec la clé du restaurant.
 export const Route = createFileRoute("/api/public/payliv-webhook")({
   server: {
     handlers: {

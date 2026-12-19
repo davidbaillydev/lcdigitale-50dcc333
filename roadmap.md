@@ -44,6 +44,7 @@ Choix de l'agence : un compte PayLiv par restaurant, paiement intégré au site,
 - [x] Clés PayLiv par restaurant (test, production, secret de confirmation) et bouton « Tester la connexion » dans la console agence ; proposé d'office aux restaurants hors zone euro. Refus d'une clé invalide constaté auprès de PayLiv ; acceptation d'une vraie clé non essayée (aucune clé fournie).
 - [x] Clé de test PayLiv saisie par l'agence : « Connexion réussie · mode Test » constaté en production.
 - [x] Paiement Mobile Money intégré au site : opérateur et numéro, demande envoyée au téléphone, attente sur la page, code reçu ou page sécurisée selon l'opérateur, confirmation signée + statut relu chez PayLiv. Règles testées et écran contrôlé ; aucun paiement réel ni de test effectué (PayLiv pas encore activé sur un restaurant).
-- [ ] En attente de l'agence : enregistrer le secret de confirmation (whsec_…) de la clé de test, coller l'adresse de confirmation dans PayLiv → Callbacks, activer PayLiv sur Express Saveur, puis faire une commande d'essai en mode Test.
+- [x] Paiement vérifié directement auprès de PayLiv avec la clé secrète du restaurant ; secret de notification facultatif (la clé de test n'en fournit pas) ; relecture planifiée des paiements en attente.
+- [ ] En attente de l'agence : activer PayLiv sur Express Saveur après publication, puis faire une commande d'essai en mode Test (valide la forme réelle des réponses PayLiv).
 - [ ] Borne et caisse (QR code), remboursements Mobile Money.
 - [ ] Publier l'application : en attente de l'accord de l'agence.

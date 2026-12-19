@@ -1,21 +1,20 @@
-// PayLiv : encaissement Mobile Money intégré au site (création, relecture du statut, code OTP, confirmation signée).
+// PayLiv : encaissement Mobile Money intégré au site (création, relecture du statut avec la clé du restaurant, code OTP, notification facultative).
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { currencyOf, type Currency } from "../money";
 import { countryOf } from "../country";
 import { admin, getRow, markPaid } from "./shared";
 import { PAYLIV_API, paylivKeyFor } from "./payliv-config";
-import { normalizePaylivPhone, paylivCountry, paylivCreateError, paylivOutcome, paylivStep, type PaylivStep } from "./payliv-pay";
+import { normalizePaylivPhone, paylivCountry, paylivCreateError, paylivOutcome, paylivStatusOrderId, paylivStep, paylivWebhookTrust, type PaylivStep } from "./payliv-pay";
 
-export type PaylivCfg = { key: string; mode: "test" | "live"; secret: string };
+export type PaylivCfg = { key: string; mode: "test" | "live"; secret: string | null };
 
-/** Compte PayLiv utilisable : activé, clé du mode choisi et secret de confirmation enregistrés. */
+/** Compte PayLiv utilisable : activé et clé secrète du mode choisi enregistrée. Le secret de notification est facultatif. */
 export async function paylivForRestaurant(restaurantId: string, requireEnabled = true): Promise<PaylivCfg | null> {
   const row = await getRow(restaurantId, "payliv");
   if (!row || (requireEnabled && !row.enabled)) return null;
   const { mode, key } = paylivKeyFor(row.credentials);
-  const secret = row.credentials["webhookSecret"];
-  return key && secret ? { key, mode, secret } : null;
+  return key ? { key, mode, secret: row.credentials["webhookSecret"] || null } : null;
 }
 
 /** Mobile Money proposé sur le site : pays couvert, devise du pays et compte PayLiv prêt. */
@@ -70,7 +69,7 @@ export async function startPaylivPayment(
       metadata: { order_id: o.id },
     });
   } catch {
-    // Issue inconnue : la commande reste en attente, une confirmation signée pourra encore la rattacher.
+    // Issue inconnue : la commande reste en attente, une notification PayLiv pourra encore la rattacher.
     throw new Error(paylivCreateError(0, null).message);
   }
   const created = res.status < 300 ? paylivStep(res.body) : null;
@@ -117,9 +116,12 @@ export async function paylivSignatureValid(raw: string, signature: string, secre
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** Confirmation reçue de PayLiv : signature vérifiée avec le secret du restaurant, puis statut relu chez PayLiv. */
+/**
+ * Notification reçue de PayLiv. Elle ne prouve jamais un paiement : avec un secret enregistré la signature est exigée,
+ * sans secret elle sert seulement de signal, et dans les deux cas le statut est relu chez PayLiv avec la clé du restaurant.
+ */
 export async function handlePaylivWebhook(raw: string, signature: string): Promise<number> {
-  let body: { payment_id?: unknown; data?: { id?: unknown }; metadata?: { order_id?: unknown; orderId?: unknown } } | null = null;
+  let body: { payment_id?: unknown; data?: { id?: unknown }; metadata?: { order_id?: unknown } } | null = null;
   try { body = JSON.parse(raw); } catch { return 400; }
   const paymentId = String(body?.payment_id ?? body?.data?.id ?? "");
   if (!UUID.test(paymentId)) return 200; // événement sans paiement (retrait…) : ignoré
@@ -135,10 +137,33 @@ export async function handlePaylivWebhook(raw: string, signature: string): Promi
     attach = true;
   }
   const cfg = await paylivForRestaurant(o.restaurant_id, false);
-  if (!cfg || !(await paylivSignatureValid(raw, signature, cfg.secret))) return 401;
-  if (attach) await db.from("orders").update({ payment_ref: `payliv:${paymentId}` }).eq("id", o.id).is("payment_ref", null);
+  if (!cfg) return 200;
+  const trust = paylivWebhookTrust(cfg.secret, cfg.secret ? await paylivSignatureValid(raw, signature, cfg.secret) : false);
+  if (trust === "refused") return 401;
+  if (attach) {
+    if (trust === "ping") {
+      // Sans signature, le rattachement n'est accepté que si PayLiv déclare lui-même cette commande pour ce paiement.
+      const res = await paylivFetch(cfg.key, `/api-payments-status?payment_id=${encodeURIComponent(paymentId)}`);
+      if (res.status !== 200 || paylivStatusOrderId(res.body, paymentId) !== o.id) return 200;
+    }
+    await db.from("orders").update({ payment_ref: `payliv:${paymentId}` }).eq("id", o.id).is("payment_ref", null);
+  }
   await handlePaylivPayment(paymentId);
   return 200;
+}
+
+/** Filet de sécurité sans notification : relit chez PayLiv les paiements encore en attente (client reparti avant la confirmation). */
+export async function sweepPaylivPending(limit = 20): Promise<number> {
+  const db = await admin();
+  const now = Date.now();
+  const { data } = await db.from("orders").select("payment_ref").like("payment_ref", "payliv:%").eq("payment_method", "online").eq("payment_status", "pending").eq("status", "awaiting_payment")
+    .gte("created_at", new Date(now - 6 * 3600_000).toISOString()).lte("created_at", new Date(now - 60_000).toISOString()).order("created_at", { ascending: true }).limit(limit);
+  let settled = 0;
+  for (const row of data ?? []) {
+    const outcome = await handlePaylivPayment(String(row.payment_ref).slice(7)).catch(() => "pending" as const);
+    if (outcome !== "pending") settled++;
+  }
+  return settled;
 }
 
 /** Transmet à PayLiv le code reçu par le client (opérateurs à validation par code). */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createHmac } from "crypto";
 import { moneyDecimals } from "@/lib/money";
-import { PAYLIV_COUNTRIES, normalizePaylivPhone, paylivCountry, paylivCreateError, paylivOutcome, paylivStep } from "@/lib/payments/payliv-pay";
+import { PAYLIV_COUNTRIES, normalizePaylivPhone, paylivCountry, paylivCreateError, paylivOutcome, paylivStatusOrderId, paylivStep, paylivWebhookTrust } from "@/lib/payments/payliv-pay";
 import { paylivSignatureValid } from "@/lib/payments/payliv-checkout";
 
 const ID = "550e8400-e29b-41d4-a716-446655440000";
@@ -70,5 +70,19 @@ describe("PayLiv — Mobile Money sur le site", () => {
     const total = (n: number, c: "XAF" | "EUR") => Math.round(n * 10 ** moneyDecimals(c)) / 10 ** moneyDecimals(c);
     expect(total(1281.25, "XAF")).toBe(1281);
     expect(total(12.345, "EUR")).toBe(12.35);
+  });
+
+  it("sans secret enregistré, une notification n'est qu'un signal ; avec un secret, la signature est exigée", () => {
+    expect(paylivWebhookTrust(null, false)).toBe("ping");
+    expect(paylivWebhookTrust("", false)).toBe("ping");
+    expect(paylivWebhookTrust("whsec_restaurant_a", true)).toBe("signed");
+    expect(paylivWebhookTrust("whsec_restaurant_a", false)).toBe("refused");
+  });
+
+  it("ne rattache une commande sans signature que si PayLiv la déclare lui-même pour ce paiement", () => {
+    expect(paylivStatusOrderId({ id: ID, metadata: { order_id: "commande-1" } }, ID)).toBe("commande-1");
+    expect(paylivStatusOrderId({ id: "autre", metadata: { order_id: "commande-1" } }, ID)).toBeNull();
+    expect(paylivStatusOrderId({ id: ID }, ID)).toBeNull();
+    expect(paylivStatusOrderId(null, ID)).toBeNull();
   });
 });

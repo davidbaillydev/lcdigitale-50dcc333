@@ -15,8 +15,8 @@ export const testPayliv = createServerFn({ method: "POST" })
     const label = mode === "live" ? "Production" : "Test";
     if (!key) return { ok: false, msg: `Enregistrez d'abord la clé PayLiv du mode ${label}.` };
     const hook = row?.credentials?.["webhookSecret"]
-      ? "Le secret de confirmation sera vérifié à la première confirmation signée reçue."
-      : "Le secret de confirmation (whsec_…) reste à enregistrer avant tout encaissement.";
+      ? "Chaque paiement est vérifié auprès de PayLiv avec cette clé ; les notifications devront en plus porter la signature du secret enregistré."
+      : "Chaque paiement est vérifié auprès de PayLiv avec cette clé ; aucun secret de notification n'est nécessaire.";
     try {
       // Paiement volontairement inexistant : PayLiv contrôle la clé puis répond « introuvable ».
       const response = await fetch(`${PAYLIV_API}/api-payments-status?payment_id=00000000-0000-4000-8000-000000000000`, {

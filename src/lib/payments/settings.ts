@@ -66,9 +66,8 @@ export const savePaymentProvider = createServerFn({ method: "POST" })
       credentials["mode"] = credentials["mode"] === "live" ? "live" : "test";
       const parsed = paylivCredentialsSchema.safeParse(credentials);
       if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Clés PayLiv invalides.");
-      // Encaissement : la clé du mode choisi et le secret de confirmation doivent exister.
+      // Encaissement : seule la clé secrète du mode choisi est exigée ; le paiement est vérifié auprès de PayLiv avec elle.
       if (data.enabled && !credentials[credentials["mode"] === "live" ? "apiKeyLive" : "apiKeyTest"]) throw new Error(`Renseignez la clé PayLiv ${credentials["mode"] === "live" ? "de production" : "de test"} avant d'activer l'encaissement.`);
-      if (data.enabled && !credentials["webhookSecret"]) throw new Error("Renseignez le secret de confirmation PayLiv (whsec_…) avant d'activer l'encaissement.");
     }
     if (data.enabled && data.provider === "sumup" && (!credentials["apiKey"] || !credentials["merchantCode"]))
       throw new Error("Renseignez la clé API et le code marchand SumUp.");
