@@ -1,5 +1,5 @@
 import { trustedOrigin } from "./trusted-origin";
-import { currencyOf, formatMoney, legacyPaymentsSupported } from "./money";
+import { currencyOf, formatMoney, legacyPaymentsSupported, moneyDecimals } from "./money";
 import { featuresOf } from "./features";
 import { assertItemAvailable, itemOrderDate } from "./shop";
 import { createServerFn } from "@tanstack/react-start";
@@ -226,7 +226,7 @@ async function createCalculatedOrder(supabaseAdmin: Awaited<typeof import("@/int
         discount: promo.discount,
         promo_code: promo.discount ? promo.code : null,
         ...(loyalty ?? {}),
-        total: Math.round((subtotal - promo.discount - (loyalty?.loyalty_discount ?? 0) + fee + serviceFee) * 100) / 100,
+        total: Math.round((subtotal - promo.discount - (loyalty?.loyalty_discount ?? 0) + fee + serviceFee) * 10 ** moneyDecimals(currencyOf(r))) / 10 ** moneyDecimals(currencyOf(r)), // FCFA : total entier, comme l'affichage et le montant Mobile Money
         payment_method: data.payment_method,
         ...(testUserId ? { is_test: true, test_created_by: testUserId, test_created_at: new Date().toISOString(), payment_status: "paid", payment_ref: `admin-test:${crypto.randomUUID()}` } : {}),
         source: dineIn && (data.table || data.room || data.qr) ? "qr" : (data.source ?? "web"),

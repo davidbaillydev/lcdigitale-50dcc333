@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createHmac } from "crypto";
+import { moneyDecimals } from "@/lib/money";
 import { PAYLIV_COUNTRIES, normalizePaylivPhone, paylivCountry, paylivCreateError, paylivOutcome, paylivStep } from "@/lib/payments/payliv-pay";
 import { paylivSignatureValid } from "@/lib/payments/payliv-checkout";
 
@@ -63,5 +64,11 @@ describe("PayLiv — Mobile Money sur le site", () => {
     expect(await paylivSignatureValid(raw, good, "whsec_restaurant_b")).toBe(false);
     expect(await paylivSignatureValid(`${raw} `, good, secret)).toBe(false);
     expect(await paylivSignatureValid(raw, "", secret)).toBe(false);
+  });
+
+  it("arrondit le total en francs CFA à l'unité et garde les centimes en euros", () => {
+    const total = (n: number, c: "XAF" | "EUR") => Math.round(n * 10 ** moneyDecimals(c)) / 10 ** moneyDecimals(c);
+    expect(total(1281.25, "XAF")).toBe(1281);
+    expect(total(12.345, "EUR")).toBe(12.35);
   });
 });
