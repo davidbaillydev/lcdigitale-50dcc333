@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { PROVIDERS, PUBLIC_FIELDS, admin, assertManager, getRow, mask, type Provider, type Row } from "./shared";
 import { cinetpayCredentialsSchema } from "./cinetpay-config";
+import { paylivCredentialsSchema } from "./payliv-config";
 
 /** État des prestataires d'un restaurant (clés masquées). */
 export const listPaymentProviders = createServerFn({ method: "POST" })
@@ -18,7 +19,7 @@ export const listPaymentProviders = createServerFn({ method: "POST" })
       return {
         provider: p,
         enabled: r?.enabled ?? false,
-        credentials: Object.fromEntries(Object.entries(r?.credentials ?? {}).map(([k, v]) => [k, PUBLIC_FIELDS.includes(k) ? v : p === "cinetpay" ? (v ? "••••••••" : "") : mask(v)])),
+        credentials: Object.fromEntries(Object.entries(r?.credentials ?? {}).map(([k, v]) => [k, PUBLIC_FIELDS.includes(k) ? v : p === "cinetpay" || p === "payliv" ? (v ? "••••••••" : "") : mask(v)])),
         settings: r?.settings ?? {},
       };
     });
@@ -32,6 +33,7 @@ const CALLER_FIELDS: Record<Provider, readonly string[]> = {
   lyra: ["siteId", "key", "gateway", "mode"],
   mollie: ["apiKeyTest", "apiKeyLive", "profileId", "terminalId", "mode"],
   cinetpay: ["siteId", "apiKey", "secretKey", "mode"],
+  payliv: ["apiKeyTest", "apiKeyLive", "webhookSecret", "mode"],
 };
 
 export const credSchema = z.record(z.string().max(40), z.string().trim().max(300));
@@ -59,6 +61,12 @@ export const savePaymentProvider = createServerFn({ method: "POST" })
       const parsed = cinetpayCredentialsSchema.partial().safeParse(credentials);
       if (!parsed.success) throw new Error("Renseignez un Site ID numérique, la clé API, la clé secrète et un mode CinetPay valide.");
       if (data.enabled) throw new Error("CinetPay peut être configuré, mais l’encaissement n’est pas encore intégré.");
+    }
+    if (data.provider === "payliv") {
+      credentials["mode"] = credentials["mode"] === "live" ? "live" : "test";
+      const parsed = paylivCredentialsSchema.safeParse(credentials);
+      if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Clés PayLiv invalides.");
+      if (data.enabled) throw new Error("PayLiv peut être configuré et testé, mais l’encaissement Mobile Money n’est pas encore ouvert.");
     }
     if (data.enabled && data.provider === "sumup" && (!credentials["apiKey"] || !credentials["merchantCode"]))
       throw new Error("Renseignez la clé API et le code marchand SumUp.");

@@ -38,3 +38,10 @@
 - [x] Volet 2 : agent de réponse aux e-mails (arrêté par défaut), page « Factures automatiques » dans la console agence, anti-doublon, passage toutes les 15 minutes. Règles testées ; aucun e-mail réel traité.
 - [ ] Relier la boîte contact@lcdigitale.fr à l'application (validation de l'agence), rattacher les adresses des restaurants dans « Boîtes surveillées », puis allumer l'agent.
 - [ ] Publier l'application : en attente de l'accord de l'agence.
+
+## PayLiv — Mobile Money Afrique (19 décembre 2026)
+Choix de l'agence : un compte PayLiv par restaurant, paiement intégré au site, frais à la charge du restaurant.
+- [x] Clés PayLiv par restaurant (test, production, secret de confirmation) et bouton « Tester la connexion » dans la console agence ; proposé d'office aux restaurants hors zone euro. Refus d'une clé invalide constaté auprès de PayLiv ; acceptation d'une vraie clé non essayée (aucune clé fournie).
+- [ ] En attente de l'agence : saisir une clé de test PayLiv (sk_test_…) sur un restaurant africain et lancer le test.
+- [ ] Paiement Mobile Money intégré au site (numéro, opérateur, validation sur le téléphone, code reçu, confirmation signée + vérification du statut) — à construire avec la clé de test.
+- [ ] Borne et caisse (QR code), remboursements.

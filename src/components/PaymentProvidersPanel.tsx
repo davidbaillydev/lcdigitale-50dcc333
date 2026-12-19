@@ -4,9 +4,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { hasKioskPin, setKioskPin } from "@/lib/kitchen-pin.functions";
-import { getKioskTerminal, listMolliePayments, startMollieConnect, disconnectMollie, setKioskTerminal, testKioskTerminal, listPaymentProviders, pairSumupReader, savePaymentProvider, testLyra, testMollie, testPaypal, testStripe, testSumup, testCinetpay, type Provider } from "@/lib/payments.functions";
+import { getKioskTerminal, listMolliePayments, startMollieConnect, disconnectMollie, setKioskTerminal, testKioskTerminal, listPaymentProviders, pairSumupReader, savePaymentProvider, testLyra, testMollie, testPaypal, testStripe, testSumup, testCinetpay, testPayliv, type Provider } from "@/lib/payments.functions";
 
 const MODES: Partial<Record<Provider, { options: [string, string][]; hint?: string }>> = {
+  payliv: { options: [["test", "Test (aucun débit réel)"], ["live", "Production"]], hint: "Seule la clé du mode choisi est utilisée. Clés à créer dans PayLiv → Clés API, secret dans PayLiv → Callbacks." },
   cinetpay: { options: [["sandbox", "Sandbox / Test"], ["production", "Production"]], hint: "Le mode Test conserve les identifiants sans appeler la production. La connexion se vérifie en Production avec une transaction existante." },
   stripe: { options: [["test", "Test (aucun vrai paiement)"], ["live", "Réel (live)"]], hint: "Apple Pay et Google Pay s'affichent automatiquement s'ils sont activés dans votre compte Stripe." },
   paypal: { options: [["sandbox", "Sandbox (test)"], ["live", "Live (réel)"]], hint: "Identifiants à créer dans PayPal Developer → Apps & Credentials." },
@@ -27,6 +28,14 @@ const META: Record<Provider, { name: string; desc: string; fields: { key: string
       { key: "siteId", label: "Identifiant du site (Site ID)", secret: false, placeholder: "Site ID du compte CinetPay" },
       { key: "apiKey", label: "Clé API (API Key)", secret: true, placeholder: "Clé API CinetPay" },
       { key: "secretKey", label: "Clé secrète (Secret Key)", secret: true, placeholder: "Clé secrète des notifications CinetPay" },
+    ],
+  },
+  payliv: {
+    name: "PayLiv", desc: "Mobile Money (Orange, MTN, Moov, Wave, Airtel…) · Encaissement pas encore ouvert", available: true,
+    fields: [
+      { key: "apiKeyTest", label: "Clé secrète de test", secret: true, placeholder: "sk_test_..." },
+      { key: "apiKeyLive", label: "Clé secrète de production", secret: true, placeholder: "sk_live_..." },
+      { key: "webhookSecret", label: "Secret de confirmation (Callbacks)", secret: true, placeholder: "whsec_..." },
     ],
   },
   sumup: {
@@ -99,6 +108,7 @@ function ProviderCard({ restaurantId, p, onChange }: { restaurantId: string; p: 
   const testP = useServerFn(testPaypal);
   const testL = useServerFn(testLyra);
   const testC = useServerFn(testCinetpay);
+  const testPl = useServerFn(testPayliv);
   const [transactionId, setTransactionId] = useState("");
   const pair = useServerFn(pairSumupReader);
   const testM = useServerFn(testMollie);
@@ -124,7 +134,7 @@ function ProviderCard({ restaurantId, p, onChange }: { restaurantId: string; p: 
           <p className="text-xl font-semibold">{m.name} {!m.available && <span className="ml-2 rounded bg-muted px-2 py-0.5 text-xs">Bientôt</span>}</p>
           <p className="text-sm text-muted-foreground">{m.desc}</p>
         </div>
-        <Switch aria-label={`Activer ${m.name}`} disabled={!m.available || p.provider === "cinetpay"} checked={enabled} onCheckedChange={setEnabled} />
+        <Switch aria-label={`Activer ${m.name}`} disabled={!m.available || p.provider === "cinetpay" || p.provider === "payliv"} checked={enabled} onCheckedChange={setEnabled} />
       </div>
       {m.available && (
         <div className="mt-4 space-y-3">
@@ -174,6 +184,9 @@ function ProviderCard({ restaurantId, p, onChange }: { restaurantId: string; p: 
             {p.provider === "cinetpay" && <Button variant="secondary" disabled={busy || Object.values(creds).some(Boolean)} onClick={() => run(async () => {
               const r = await testC({ data: { restaurantId, transactionId: transactionId || undefined } });
               setResult(r);
+            })}>Tester la connexion</Button>}
+            {p.provider === "payliv" && <Button variant="secondary" disabled={busy || Object.values(creds).some(Boolean)} onClick={() => run(async () => {
+              setResult(await testPl({ data: { restaurantId } }));
             })}>Tester la connexion</Button>}
             {p.provider === "stripe" && (
               <Button variant="secondary" disabled={busy} onClick={() => run(async () => {

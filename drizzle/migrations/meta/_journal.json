@@ -589,6 +589,13 @@
       "when": 1797626576431,
       "tag": "0083_invoice_self_service_and_agent",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1797667752417,
+      "tag": "0084_allow_payliv_payment_provider",
+      "breakpoints": true
     }
   ]
 }
