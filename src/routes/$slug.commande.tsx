@@ -4,7 +4,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Bike, CalendarClock, Clock, ShoppingBag, CreditCard, Store, Wallet, Landmark, MapPin, LocateFixed, CheckCircle2, XCircle } from "lucide-react";
+import { Bike, CalendarClock, Clock, ShoppingBag, CreditCard, Smartphone, Store, Wallet, Landmark, MapPin, LocateFixed, CheckCircle2, XCircle } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { LoyaltyBanner } from "@/components/LoyaltyBanner";
 import { CartLines } from "@/components/CartSheet";
@@ -32,6 +32,10 @@ import { createOrder } from "@/lib/orders.functions";
 import { deliverySlotLoad } from "@/lib/delivery.functions";
 import { capacityBucket } from "@/lib/shop";
 import { onlinePaymentInfo } from "@/lib/payments.functions";
+import { MobileMoneyPayment } from "@/components/MobileMoneyPayment";
+import { paylivCountry, normalizePaylivPhone, type PaylivStep } from "@/lib/payments/payliv-pay";
+import { countryOf } from "@/lib/country";
+import { currencyOf } from "@/lib/money";
 // Stripe Elements chargé seulement à l'étape de paiement (allège l'ouverture mobile)
 const StripePayment = lazy(() => import("@/components/StripePayment").then((m) => ({ default: m.StripePayment })));
 import { cn } from "@/lib/utils";
@@ -79,7 +83,7 @@ function Checkout() {
   const [openNow, setOpenNow] = useState(false);
   const [when, setWhen] = useState<"asap" | "later">(timing.asap ? "asap" : "later");
   const [f, setF] = useState({ first_name: "", last_name: "", phone: "", email: "", address: "", postal_code: "", notes: "" });
-  const [pay, setPay] = useState<"on_site" | "stripe" | "paypal" | "lyra" | "mollie">("on_site");
+  const [pay, setPay] = useState<"on_site" | "stripe" | "paypal" | "lyra" | "mollie" | "payliv">("on_site");
   const [busy, setBusy] = useState(false);
   const [cgv, setCgv] = useState(false);
   const [pro, setPro] = useState(false);
@@ -87,8 +91,14 @@ function Checkout() {
   const setB = (k: keyof typeof bill) => (e: { target: { value: string } }) => setBill((b) => ({ ...b, [k]: k === "siren" ? e.target.value.replace(/\D/g, "").slice(0, 9) : k === "vatNumber" ? e.target.value.toUpperCase().replace(/\s/g, "") : e.target.value }));
   const proOk = !pro || (bill.company.trim().length >= 2 && /^\d{9}$/.test(bill.siren) && bill.address.trim().length >= 3 && /^\d{5}$/.test(bill.postalCode) && !!bill.city.trim());
   const infoFn = useServerFn(onlinePaymentInfo);
-  const [online, setOnline] = useState<{ stripe: string | null; paypal: boolean; lyra: boolean; mollie: boolean; preauth?: boolean }>({ stripe: null, paypal: false, lyra: false, mollie: false });
+  const [online, setOnline] = useState<{ stripe: string | null; paypal: boolean; lyra: boolean; mollie: boolean; payliv: boolean; preauth?: boolean }>({ stripe: null, paypal: false, lyra: false, mollie: false, payliv: false });
   const [payment, setPayment] = useState<{ id: string; access: string; clientSecret: string; back?: string | undefined } | null>(null);
+  // Mobile Money (PayLiv) : opérateurs du pays du restaurant, numéro à débiter et attente de confirmation sur place.
+  const mmCountry = paylivCountry(countryOf(restaurant), currencyOf(restaurant));
+  const [mm, setMm] = useState({ operator: "", phone: "", touched: false });
+  const [mmPayment, setMmPayment] = useState<{ id: string; access: string; step: PaylivStep; back?: string | undefined } | null>(null);
+  const mmOperator = mmCountry?.operators.find((o) => o.id === mm.operator) ?? mmCountry?.operators[0];
+  const mmPhone = mmCountry ? normalizePaylivPhone(mmCountry, mm.touched ? mm.phone : f.phone) : null;
   const [promo, setPromo] = useState<{ d: AppliedDiscount | null; code?: string | undefined }>({ d: null });
   const loyaltyOn = featuresOf(restaurant.enabled_features).loyalty;
   const { token: loyaltyToken, card: loyaltyCard } = useLoyaltyCard(restaurant.slug, loyaltyOn);
@@ -98,7 +108,7 @@ function Checkout() {
 
   const isDelivery = mode === "delivery" && !table;
   const onlineOk = onlinePaymentEnabled(restaurant, table ? "dine_in" : mode);
-  const firstOnline = (r: typeof online) => (r.mollie ? "mollie" : r.stripe ? "stripe" : r.paypal ? "paypal" : r.lyra ? "lyra" : null);
+  const firstOnline = (r: typeof online) => (r.mollie ? "mollie" : r.stripe ? "stripe" : r.paypal ? "paypal" : r.lyra ? "lyra" : r.payliv ? "payliv" : null);
   const firstCard = (r: typeof online) => (r.mollie ? "mollie" : r.stripe ? "stripe" : r.lyra ? "lyra" : null);
   const linkedOffer = campaignOffer(restaurant.config.marketing, campaignOfferId);
   useEffect(() => {
@@ -212,12 +222,14 @@ function Checkout() {
           ...orderSource(restaurant.slug),
           ...(embedded && back ? back : {}),
           ...(pay !== "on_site" ? { provider: pay } : {}),
+          ...(pay === "payliv" && mmOperator ? { mobile_money: { phone: mmPhone ?? "", operator: mmOperator.id } } : {}),
           lines: lines.map((l) => ({ itemId: l.itemId, qty: l.qty, sel: l.sel })),
         },
       });
       safeSession.remove(upsellKey);
       if (embedded && (res.clientSecret || res.redirectUrl || res.form)) { try { safeSession.set(pendingOrderKey(restaurant.slug), res.id); } catch { /* */ } }
       if (res.clientSecret) { setPayment({ id: res.id, access: res.access, clientSecret: res.clientSecret, back: back?.returnTo }); return; }
+      if (res.mobileMoney) { setMmPayment({ id: res.id, access: res.access, step: res.mobileMoney, back: back?.returnTo }); return; }
       if (res.redirectUrl) {
         leaving = true;
         if (!embedded) { window.location.assign(res.redirectUrl); return; }
@@ -253,7 +265,8 @@ function Checkout() {
     ...(onlineOk && online.mollie ? [{ v: "mollie" as const, Icon: CreditCard, t: online.preauth ? "Carte bancaire" : "Carte · Bancontact · Apple Pay", s: online.preauth ? "Montant bloqué, débité seulement quand le restaurant accepte" : "Page de paiement sécurisée Mollie", ok: true }] : []),
     ...(onlineOk && online.paypal ? [{ v: "paypal" as const, Icon: Wallet, t: "PayPal", s: "Compte PayPal ou carte via PayPal", ok: true }] : []),
     ...(onlineOk && online.lyra ? [{ v: "lyra" as const, Icon: Landmark, t: "Carte bancaire (banque)", s: "Page de paiement sécurisée Lyra / PayZen", ok: true }] : []),
-  ].filter((o) => o.ok || (!online.paypal && !online.lyra && !online.mollie));
+    ...(onlineOk && online.payliv && mmCountry ? [{ v: "payliv" as const, Icon: Smartphone, t: "Mobile Money", s: mmCountry.operators.map((o) => o.name).join(" · "), ok: true }] : []),
+  ].filter((o) => o.ok || (!online.paypal && !online.lyra && !online.mollie && !online.payliv));
 
   if (!lines.length)
     return (
@@ -414,13 +427,32 @@ function Checkout() {
             <div className="mt-3 grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2 sm:gap-3">
               {isDelivery && <p className="rounded-lg bg-muted p-2 text-xs text-muted-foreground">Livraison : paiement en ligne uniquement (aucun paiement à la remise).</p>}
               {options.map(({ v, Icon, t, s, ok }) => (
-                <Button variant="outline" key={v} disabled={!ok || !!payment} onClick={() => setPay(v)} className={cn("h-auto min-w-0 flex-col items-start whitespace-normal break-words rounded-lg border p-3 text-left sm:p-4", !ok && "cursor-not-allowed opacity-50", pay === v ? "border-primary bg-primary/10" : "border-border")}>
+                <Button variant="outline" key={v} disabled={!ok || !!payment || !!mmPayment} onClick={() => setPay(v)} className={cn("h-auto min-w-0 flex-col items-start whitespace-normal break-words rounded-lg border p-3 text-left sm:p-4", !ok && "cursor-not-allowed opacity-50", pay === v ? "border-primary bg-primary/10" : "border-border")}>
                   <Icon className="mb-2 h-6 w-6 text-primary" />
                   <p className="font-semibold">{t}</p>
                   <p className="text-xs text-muted-foreground">{s}</p>
                 </Button>
               ))}
             </div>
+            {pay === "payliv" && mmCountry && mmOperator && (
+              <fieldset disabled={!!mmPayment} className="mt-3 space-y-3 rounded-lg border border-border p-3 sm:p-4">
+                <legend className="px-1 text-sm font-semibold">Votre compte Mobile Money</legend>
+                <div role="radiogroup" aria-label="Opérateur Mobile Money" className="flex flex-wrap gap-2">
+                  {mmCountry.operators.map((o) => (
+                    <button type="button" key={o.id} role="radio" aria-checked={mmOperator.id === o.id} onClick={() => setMm((m) => ({ ...m, operator: o.id }))}
+                      className={cn("min-h-11 rounded-lg border px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60", mmOperator.id === o.id ? "border-primary bg-primary/10 text-primary" : "border-border hover:border-primary/60")}>{o.name}</button>
+                  ))}
+                </div>
+                <div>
+                  <Label htmlFor="mm-phone">Numéro {mmOperator.name} à débiter *</Label>
+                  <Input id="mm-phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} placeholder={`+${mmCountry.prefix} …`} value={mm.touched ? mm.phone : f.phone}
+                    aria-invalid={!mmPhone && (mm.touched ? !!mm.phone : !!f.phone)} aria-describedby="mm-phone-help" onChange={(e) => setMm((m) => ({ ...m, phone: e.target.value, touched: true }))} />
+                  <p id="mm-phone-help" className={cn("mt-1 text-xs", mmPhone || !(mm.touched ? mm.phone : f.phone) ? "text-muted-foreground" : "text-destructive")}>
+                    {mmPhone ? `La demande de paiement sera envoyée au ${mmPhone}. Vous la validez sur votre téléphone, sans quitter cette page.` : `Saisissez un numéro du pays (indicatif +${mmCountry.prefix}).`}
+                  </p>
+                </div>
+              </fieldset>
+            )}
             {(pay === "paypal" || pay === "lyra" || pay === "mollie") && <p className="mt-2 text-xs text-muted-foreground">Vous serez redirigé vers la page de paiement sécurisée, puis ramené au suivi de votre commande.</p>}
             {!!cardOffer && !promo.code && (cardPayment
               ? promo.d?.code === `AUTO-${linkedOffer?.id}` && <p role="status" className="mt-3 rounded-lg bg-primary/10 p-3 text-sm font-medium text-primary">Remise de {euro(cardOffer.discount)} incluse avec le paiement par carte.</p>
@@ -448,7 +480,11 @@ function Checkout() {
             <div className="flex justify-between pt-2 text-lg font-bold"><span>Total</span><span className="text-primary">{euro(total)}</span></div>
           </div>
           {belowMin && <p className="mt-3 text-sm text-destructive">{mode === "pickup" ? `Minimum ${euro(pickupMin ?? 0)} à emporter.` : `Minimum ${euro(geoZones.length ? (geo?.zone?.minOrder ?? 0) : DELIVERY.minOrder)} en livraison.`}</p>}
-          {payment && online.stripe ? (
+          {mmPayment && mmOperator ? (
+            <MobileMoneyPayment orderId={mmPayment.id} access={mmPayment.access} step={mmPayment.step} amount={euro(total)} operator={mmOperator.name}
+              onRetry={() => setMmPayment(null)}
+              onPaid={() => { navigate({ to: "/$slug/suivi/$id", params: { slug: restaurant.slug, id: mmPayment.id }, search: orderTrackingSearch(mmPayment.access, mmPayment.back) }); }} />
+          ) : payment && online.stripe ? (
             <div className="mt-4">
               <Suspense fallback={<p className="py-6 text-center text-sm text-muted-foreground">Chargement du paiement sécurisé…</p>}>
               <StripePayment publishableKey={online.stripe} clientSecret={payment.clientSecret} label={`Payer ${euro(total)}`}
@@ -460,9 +496,9 @@ function Checkout() {
               <span>J'accepte les <Link to="/$slug/cgv" params={{ slug: restaurant.slug }} target="_blank" className="underline">conditions générales de vente</Link> et la <Link to="/$slug/confidentialite" params={{ slug: restaurant.slug }} target="_blank" className="underline">politique de confidentialité</Link>.</span>
             </label>
             {paused && <p role="alert" className="mt-3 rounded-lg bg-destructive/10 p-2 text-sm font-semibold text-destructive">{ordering.paused ? "Le restaurant ne prend pas de commandes pour le moment" : ordering.onlineOff ? "Commandes en ligne désactivées pour le moment" : "Restaurant actuellement fermé"}</p>}
-            {embed && pay !== "on_site" && <p className="mt-3 rounded-lg bg-muted p-2 text-xs text-muted-foreground">Vous allez être redirigé vers la page de paiement sécurisée.</p>}
-            <Button size="lg" className="mt-4 w-full font-semibold" disabled={paused || !canSubmit || !proOk || !cgv || busy || (pay === "on_site" ? !onSiteOk || isDelivery : !onlineOk || !online[pay])} onClick={validate}>
-              {busy ? "Envoi…" : pay === "on_site" ? `Valider la commande · ${euro(total)}` : pay === "paypal" ? `Payer avec PayPal · ${euro(total)}` : `Continuer vers le paiement · ${euro(total)}`}
+            {embed && pay !== "on_site" && pay !== "payliv" && <p className="mt-3 rounded-lg bg-muted p-2 text-xs text-muted-foreground">Vous allez être redirigé vers la page de paiement sécurisée.</p>}
+            <Button size="lg" className="mt-4 w-full font-semibold" disabled={paused || !canSubmit || !proOk || !cgv || busy || (pay === "on_site" ? !onSiteOk || isDelivery : !onlineOk || !online[pay]) || (pay === "payliv" && !mmPhone)} onClick={validate}>
+              {busy ? "Envoi…" : pay === "on_site" ? `Valider la commande · ${euro(total)}` : pay === "paypal" ? `Payer avec PayPal · ${euro(total)}` : pay === "payliv" ? `Payer par Mobile Money · ${euro(total)}` : `Continuer vers le paiement · ${euro(total)}`}
             </Button>
           </>)}
         </aside>

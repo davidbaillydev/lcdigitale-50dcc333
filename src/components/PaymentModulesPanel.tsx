@@ -23,7 +23,7 @@ const LABELS: [keyof PaymentModules, string, string][] = [
   ["mollie", "Mollie", "Paiement en ligne (carte, Bancontact, iDEAL), Mollie Connect et terminal Mollie POS de la borne."],
   ["paypal", "PayPal", "Paiement en ligne avec compte PayPal ou carte via PayPal."],
   ["lyra", "Lyra / PayZen", "Paiement par carte sur la page sécurisée de la banque (PayZen, Systempay, Sogecommerce…)."],
-  ["payliv", "PayLiv — Mobile Money", "Orange, MTN, Moov, Wave, Airtel… Clés par restaurant et test de connexion. Encaissement pas encore ouvert."],
+  ["payliv", "PayLiv — Mobile Money", "Orange, MTN, Moov, Wave, Airtel… Paiement intégré au site de commande, un compte par restaurant."],
   ["cinetpay", "CinetPay", "Identifiants du site, clés sécurisées et vérification d’une transaction existante. Encaissement non activé."],
   ["mobileMoney", "Mobile Money — préparation", "Wave, Airtel Money, Orange Money, MTN et Moov. Emplacements uniquement : aucun encaissement activé."],
   ["sumup", "SumUp", "Terminal SumUp Solo relié à la borne."],

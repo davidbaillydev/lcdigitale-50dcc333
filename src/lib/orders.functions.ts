@@ -36,7 +36,8 @@ const orderSchema = z.object({
   loyalty_use: z.boolean().optional(),
   campaign_offer: z.string().regex(/^[a-z0-9-]{1,30}$/).optional(),
   cgv: z.literal(true, { message: "Merci d'accepter les conditions générales de vente." }),
-  provider: z.enum(["stripe", "paypal", "lyra", "mollie"]).optional(),
+  provider: z.enum(["stripe", "paypal", "lyra", "mollie", "payliv"]).optional(),
+  mobile_money: z.object({ phone: z.string().trim().min(6).max(20), operator: z.string().regex(/^[a-z]{2,12}$/) }).optional(),
   origin: z.string().url().max(200).regex(/^https?:\/\/[^/]+$/).optional(),
   source: z.enum(["web", "embed", "facebook", "link", "qr"]).optional(),
   returnTo: z.string().max(300).regex(/^https:\/\/[^\s]+$/).optional(),
@@ -87,7 +88,8 @@ async function createCalculatedOrder(supabaseAdmin: Awaited<typeof import("@/int
     const { data: rRow } = await supabaseAdmin.from("restaurants").select(RESTAURANT_COLUMNS).eq("slug", data.restaurant).eq("active", true).maybeSingle();
     const r = rRow as unknown as Restaurant | null;
     if (!r) throw new Error("Restaurant introuvable");
-    if (!testUserId && data.payment_method === "online" && !legacyPaymentsSupported(r)) throw new Error("Les paiements connectés ne sont pas encore disponibles dans cette devise.");
+    // Hors zone euro, le seul paiement en ligne est le Mobile Money PayLiv ; en euros, PayLiv n'est pas proposé.
+    if (!testUserId && data.payment_method === "online" && legacyPaymentsSupported(r) === (data.provider === "payliv")) throw new Error(data.provider === "payliv" ? "Le paiement Mobile Money n'est pas proposé par ce restaurant." : "Les paiements connectés ne sont pas encore disponibles dans cette devise.");
     if (ordersPaused(r) && !testUserId) throw new Error(ORDERS_PAUSED_MSG);
     const catalog = withOptions(getCatalog(r), await loadOptionData(supabaseAdmin, r.id));
 
@@ -127,9 +129,12 @@ async function createCalculatedOrder(supabaseAdmin: Awaited<typeof import("@/int
     const { stripeForRestaurant, stripeCall, startOnlinePayment } = await import("./payments.functions");
     const provider = !testUserId && data.payment_method === "online" ? (data.provider ?? "stripe") : null;
     if (provider && provider !== "mollie" && (await import("./shop")).preauthEnabled(r.config)) throw new Error("Ce restaurant accepte uniquement la carte bancaire avec pré-autorisation (Mollie).");
+    const paylivCheckout = provider === "payliv" ? await import("./payments/payliv-checkout") : null;
+    const mobileMoney = paylivCheckout ? paylivCheckout.paylivCustomer(r, data.mobile_money) : null;
+    if (paylivCheckout && !(await paylivCheckout.paylivAvailable(r))) throw new Error("Le paiement Mobile Money n'est pas disponible pour ce restaurant.");
     const stripe = provider === "stripe" ? await stripeForRestaurant(r.id) : null;
     if (provider === "stripe" && !stripe) throw new Error("Le paiement en ligne n'est pas disponible pour ce restaurant.");
-    if ((provider === "paypal" || provider === "lyra" || provider === "mollie") && !data.origin) throw new Error("Paiement en ligne indisponible.");
+    if ((provider === "paypal" || provider === "lyra" || provider === "mollie" || provider === "payliv") && !data.origin) throw new Error("Paiement en ligne indisponible.");
     if (!testUserId) {
     if (!dineIn && !modeEnabled(r, data.mode)) throw new Error(data.mode === "delivery" ? "La livraison n'est pas proposée par ce restaurant." : "La vente à emporter n'est pas proposée.");
     if (data.payment_method === "online" && !onlinePaymentEnabled(r)) throw new Error("Le paiement en ligne est désactivé par ce restaurant.");
@@ -183,7 +188,7 @@ async function createCalculatedOrder(supabaseAdmin: Awaited<typeof import("@/int
       if (min != null && subtotal < min) throw new Error(`Minimum de commande à emporter : ${formatMoney(min, currencyOf(r))}`);
     }
     const { resolveDiscount } = await import("./promo.server");
-    const cardPayment = data.payment_method === "online" && provider !== "paypal";
+    const cardPayment = data.payment_method === "online" && provider !== "paypal" && provider !== "payliv";
     const promo = await resolveDiscount(supabaseAdmin, r, subtotal, { code: data.promo_code, email: data.email, phone: data.phone, channel: "web", lines: items, categoryIdOf: categoryIdOf(catalog), mode: data.mode as "delivery" | "pickup" | "dine_in", offerId: data.campaign_offer, paymentMethod: cardPayment ? "card" : "other" });
     const serviceFee = computeServiceFee(r.config.serviceFee, subtotal, data.mode as ServiceFeeChannel);
     if (promo.error) throw new Error(promo.error);
@@ -248,7 +253,10 @@ async function createCalculatedOrder(supabaseAdmin: Awaited<typeof import("@/int
     const { grantAccess, issueAccessToken } = await import("./customer-access.server");
     grantAccess("order", row.id);
     const access = issueAccessToken("order", row.id);
-    const base = { id: row.id, order_number: row.order_number, access, clientSecret: null as string | null, redirectUrl: null as string | null, form: null as { action: string; fields: Record<string, string> } | null };
+    const base = { id: row.id, order_number: row.order_number, access, clientSecret: null as string | null, redirectUrl: null as string | null, form: null as { action: string; fields: Record<string, string> } | null, mobileMoney: null as import("./payments/payliv-pay").PaylivStep | null };
+    if (paylivCheckout && mobileMoney) {
+      return { ...base, mobileMoney: await paylivCheckout.startPaylivPayment({ id: row.id, order_number: row.order_number, total: Number(row.total), restaurant_id: r.id, currency: currencyOf(r) }, r.name, mobileMoney, data.origin!) };
+    }
     if (provider === "paypal" || provider === "lyra" || provider === "mollie") {
       const res = await startOnlinePayment(provider, { id: row.id, order_number: row.order_number, total: Number(row.total), restaurant_id: r.id,
         currency: currencyOf(r), email: data.email || null }, r.name, `${data.origin}/${r.slug}/suivi/${row.id}?access=${encodeURIComponent(access)}`, data.mode,

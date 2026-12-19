@@ -88,6 +88,7 @@ export function paymentProvider(ref?: string | null): string {
   if (ref?.startsWith("pi_") || ref?.startsWith("cs_")) return "Stripe";
   if (ref?.startsWith("paypal:")) return "PayPal";
   if (ref?.startsWith("lyra:")) return "Lyra";
+  if (ref?.startsWith("payliv:")) return "PayLiv Mobile Money";
   return "Non identifié";
 }
 

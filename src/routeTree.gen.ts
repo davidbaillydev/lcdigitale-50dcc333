@@ -62,6 +62,7 @@ import { Route as ApiPublicLyraIpnRouteImport } from './routes/api/public/lyra-i
 import { Route as ApiPublicManifestRouteImport } from './routes/api/public/manifest'
 import { Route as ApiPublicMollieOauthCallbackRouteImport } from './routes/api/public/mollie-oauth-callback'
 import { Route as ApiPublicMollieWebhookRouteImport } from './routes/api/public/mollie-webhook'
+import { Route as ApiPublicPaylivWebhookRouteImport } from './routes/api/public/payliv-webhook'
 import { Route as ApiPublicVersionRouteImport } from './routes/api/public/version'
 import { Route as ApplicationsAppConditionsRouteImport } from './routes/applications.$app.conditions'
 import { Route as ApplicationsAppConfidentialiteRouteImport } from './routes/applications.$app.confidentialite'
@@ -371,6 +372,11 @@ const ApiPublicMollieWebhookRoute = ApiPublicMollieWebhookRouteImport.update({
   path: '/api/public/mollie-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicPaylivWebhookRoute = ApiPublicPaylivWebhookRouteImport.update({
+  id: '/api/public/payliv-webhook',
+  path: '/api/public/payliv-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicVersionRoute = ApiPublicVersionRouteImport.update({
   id: '/api/public/version',
   path: '/api/public/version',
@@ -588,6 +594,7 @@ export interface FileRoutesByFullPath {
   '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/mollie-oauth-callback': typeof ApiPublicMollieOauthCallbackRoute
   '/api/public/mollie-webhook': typeof ApiPublicMollieWebhookRoute
+  '/api/public/payliv-webhook': typeof ApiPublicPaylivWebhookRoute
   '/api/public/version': typeof ApiPublicVersionRoute
   '/applications/$app/conditions': typeof ApplicationsAppConditionsRoute
   '/applications/$app/confidentialite': typeof ApplicationsAppConfidentialiteRoute
@@ -668,6 +675,7 @@ export interface FileRoutesByTo {
   '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/mollie-oauth-callback': typeof ApiPublicMollieOauthCallbackRoute
   '/api/public/mollie-webhook': typeof ApiPublicMollieWebhookRoute
+  '/api/public/payliv-webhook': typeof ApiPublicPaylivWebhookRoute
   '/api/public/version': typeof ApiPublicVersionRoute
   '/applications/$app/conditions': typeof ApplicationsAppConditionsRoute
   '/applications/$app/confidentialite': typeof ApplicationsAppConfidentialiteRoute
@@ -752,6 +760,7 @@ export interface FileRoutesById {
   '/api/public/manifest': typeof ApiPublicManifestRoute
   '/api/public/mollie-oauth-callback': typeof ApiPublicMollieOauthCallbackRoute
   '/api/public/mollie-webhook': typeof ApiPublicMollieWebhookRoute
+  '/api/public/payliv-webhook': typeof ApiPublicPaylivWebhookRoute
   '/api/public/version': typeof ApiPublicVersionRoute
   '/applications/$app/conditions': typeof ApplicationsAppConditionsRoute
   '/applications/$app/confidentialite': typeof ApplicationsAppConfidentialiteRoute
@@ -836,6 +845,7 @@ export interface FileRouteTypes {
     | '/api/public/manifest'
     | '/api/public/mollie-oauth-callback'
     | '/api/public/mollie-webhook'
+    | '/api/public/payliv-webhook'
     | '/api/public/version'
     | '/applications/$app/conditions'
     | '/applications/$app/confidentialite'
@@ -916,6 +926,7 @@ export interface FileRouteTypes {
     | '/api/public/manifest'
     | '/api/public/mollie-oauth-callback'
     | '/api/public/mollie-webhook'
+    | '/api/public/payliv-webhook'
     | '/api/public/version'
     | '/applications/$app/conditions'
     | '/applications/$app/confidentialite'
@@ -999,6 +1010,7 @@ export interface FileRouteTypes {
     | '/api/public/manifest'
     | '/api/public/mollie-oauth-callback'
     | '/api/public/mollie-webhook'
+    | '/api/public/payliv-webhook'
     | '/api/public/version'
     | '/applications/$app/conditions'
     | '/applications/$app/confidentialite'
@@ -1052,6 +1064,7 @@ export interface RootRouteChildren {
   ApiPublicManifestRoute: typeof ApiPublicManifestRoute
   ApiPublicMollieOauthCallbackRoute: typeof ApiPublicMollieOauthCallbackRoute
   ApiPublicMollieWebhookRoute: typeof ApiPublicMollieWebhookRoute
+  ApiPublicPaylivWebhookRoute: typeof ApiPublicPaylivWebhookRoute
   ApiPublicVersionRoute: typeof ApiPublicVersionRoute
   ApplicationsAppConditionsRoute: typeof ApplicationsAppConditionsRoute
   ApplicationsAppConfidentialiteRoute: typeof ApplicationsAppConfidentialiteRoute
@@ -1440,6 +1453,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicMollieWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/payliv-webhook': {
+      id: '/api/public/payliv-webhook'
+      path: '/api/public/payliv-webhook'
+      fullPath: '/api/public/payliv-webhook'
+      preLoaderRoute: typeof ApiPublicPaylivWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/version': {
       id: '/api/public/version'
       path: '/api/public/version'
@@ -1789,6 +1809,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicManifestRoute: ApiPublicManifestRoute,
   ApiPublicMollieOauthCallbackRoute: ApiPublicMollieOauthCallbackRoute,
   ApiPublicMollieWebhookRoute: ApiPublicMollieWebhookRoute,
+  ApiPublicPaylivWebhookRoute: ApiPublicPaylivWebhookRoute,
   ApiPublicVersionRoute: ApiPublicVersionRoute,
   ApplicationsAppConditionsRoute: ApplicationsAppConditionsRoute,
   ApplicationsAppConfidentialiteRoute: ApplicationsAppConfidentialiteRoute,

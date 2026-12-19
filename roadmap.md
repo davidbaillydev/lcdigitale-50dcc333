@@ -42,6 +42,8 @@
 ## PayLiv — Mobile Money Afrique (19 décembre 2026)
 Choix de l'agence : un compte PayLiv par restaurant, paiement intégré au site, frais à la charge du restaurant.
 - [x] Clés PayLiv par restaurant (test, production, secret de confirmation) et bouton « Tester la connexion » dans la console agence ; proposé d'office aux restaurants hors zone euro. Refus d'une clé invalide constaté auprès de PayLiv ; acceptation d'une vraie clé non essayée (aucune clé fournie).
-- [ ] En attente de l'agence : saisir une clé de test PayLiv (sk_test_…) sur un restaurant africain et lancer le test.
-- [ ] Paiement Mobile Money intégré au site (numéro, opérateur, validation sur le téléphone, code reçu, confirmation signée + vérification du statut) — à construire avec la clé de test.
-- [ ] Borne et caisse (QR code), remboursements.
+- [x] Clé de test PayLiv saisie par l'agence : « Connexion réussie · mode Test » constaté en production.
+- [x] Paiement Mobile Money intégré au site : opérateur et numéro, demande envoyée au téléphone, attente sur la page, code reçu ou page sécurisée selon l'opérateur, confirmation signée + statut relu chez PayLiv. Règles testées et écran contrôlé ; aucun paiement réel ni de test effectué (PayLiv pas encore activé sur un restaurant).
+- [ ] En attente de l'agence : enregistrer le secret de confirmation (whsec_…) de la clé de test, coller l'adresse de confirmation dans PayLiv → Callbacks, activer PayLiv sur Express Saveur, puis faire une commande d'essai en mode Test.
+- [ ] Borne et caisse (QR code), remboursements Mobile Money.
+- [ ] Publier l'application : en attente de l'accord de l'agence.

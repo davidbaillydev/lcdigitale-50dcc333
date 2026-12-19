@@ -9,6 +9,7 @@ import { handleStripeSession, stripeCall, stripeForRestaurant } from "./stripe";
 import { paypalCall, paypalForRestaurant } from "./paypal";
 import { handleMolliePayment, mollieCall, mollieForRestaurant } from "./mollie";
 import { handleLyraResult, lyraForRestaurant, lyraSign } from "./lyra";
+import { handlePaylivPayment, paylivAvailable } from "./payliv-checkout";
 
 /** Prépare le paiement en ligne choisi pour une commande déjà enregistrée (appelé par createOrder). */
 export async function startOnlinePayment(provider: "paypal" | "lyra" | "mollie", o: { id: string; order_number: number; total: number; restaurant_id: string; currency?: string; email?: string | null }, restaurantName: string, returnBase: string, channel: PlatformFeeChannel, cardOnly = false) {
@@ -76,10 +77,11 @@ export const onlinePaymentInfo = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const db = await admin();
     const { data: r } = await db.from("restaurants").select("id, config").eq("slug", data.slug).eq("active", true).maybeSingle();
-    if (!r || !legacyPaymentsSupported(r)) return { stripe: null as string | null, paypal: false, lyra: false, mollie: false };
+    // Hors zone euro : seul le Mobile Money PayLiv du restaurant est proposé.
+    if (!r || !legacyPaymentsSupported(r)) return { stripe: null as string | null, paypal: false, lyra: false, mollie: false, payliv: !!r && (await paylivAvailable(r).catch(() => false)) };
     const [s, p, l, m] = await Promise.all([stripeForRestaurant(r.id), paypalForRestaurant(r.id), lyraForRestaurant(r.id), mollieForRestaurant(r.id)]);
-    if (preauthEnabled(r.config)) return { stripe: null as string | null, paypal: false, lyra: false, mollie: !!m, preauth: true };
-    return { stripe: s?.publishable ?? null, paypal: !!p, lyra: !!l, mollie: !!m };
+    if (preauthEnabled(r.config)) return { stripe: null as string | null, paypal: false, lyra: false, mollie: !!m, payliv: false, preauth: true };
+    return { stripe: s?.publishable ?? null, paypal: !!p, lyra: !!l, mollie: !!m, payliv: false };
   });
 
 /** Vérifie auprès du prestataire le paiement d'une commande en ligne et l'envoie en cuisine si payé. */
@@ -113,6 +115,8 @@ export const confirmOnlinePayment = createServerFn({ method: "POST" })
       const r = await handleMolliePayment(ref.slice(7));
       return { status: r === "failed" ? "failed" as const : r === "pending" && data.cancelled ? "retry" as const : r };
     }
+
+    if (ref.startsWith("payliv:")) return { status: await handlePaylivPayment(ref.slice(7)) };
 
     if (ref.startsWith("paypal:")) {
       const p = await paypalForRestaurant(o.restaurant_id, false);
